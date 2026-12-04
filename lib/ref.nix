@@ -295,13 +295,6 @@ in
   declarationOf =
     target: if builtins.isString target then mkDeferredRef target else mkCoercingRefType target;
 
-  # ── THE RETIRED NAME ──
-  # A tombstone rather than a silent alias: the old name inverted the primary (the values of this
-  # type are declarations, and `ref` names the use side), so it is refused by name and the refusal
-  # names the new one. A published value, not a lambda, so reaching the name refuses as well as
-  # applying it; the message interpolates nothing, so no argument can turn it into a coercion abort.
-  ref = throw "gen-schema: `ref` is renamed `declarationOf`. A value denoting a node is a declaration and the name written at a use site is a reference (Neron et al. 2015), so the type of a field holding either is `declarationOf <kind-or-registry>`; the argument and the behaviour are unchanged.";
-
   inherit
     getRefKind
     bindRefType

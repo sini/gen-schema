@@ -266,7 +266,6 @@ in
   inherit (validate) validateInstances mkFieldValidator filterValidators;
   inherit (refLib)
     declarationOf
-    ref
     setOf
     toSet
     ;
@@ -275,10 +274,6 @@ in
     isFieldDeclaration
     fieldDeclarationsIn
     fieldDeclarationMarker
-    fieldRef
-    isFieldRef
-    fieldRefsIn
-    fieldRefMarker
     ;
   inherit (refinedLib) refinements checkRefinements;
   inherit (refinedLib.types) refined;

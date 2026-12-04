@@ -279,7 +279,8 @@ in
   # ★ THE COMPARISON IS SHOWN ABLE TO FAIL, in the same run. Without this, an `attrNames` equality
   # between two values that happen to be the same import is a tautology nobody has checked.
   flake.tests.entry.test-control-the-comparison-discriminates = {
-    expr = builtins.attrNames standalone == builtins.attrNames (removeAttrs genSchema [ "ref" ]);
+    expr =
+      builtins.attrNames standalone == builtins.attrNames (removeAttrs genSchema [ "declarationOf" ]);
     expected = false;
   };
 
