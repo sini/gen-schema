@@ -27,9 +27,7 @@ let
     };
 
   # ── the fixture ──────────────────────────────────────────────────────────────────────────────
-  # base carries `description`; derived carries `spool` and composes base. The deprecated idiom, the
-  # child reading the parent out of the tree it is declared in, is read as `inherits`; its cells
-  # are at the end of this file.
+  # base carries `description`; derived carries `spool` and composes base.
 
   # The relocated form: the parent travels as a name, resolved by the pass.
   relModules = withInherit: [
@@ -105,7 +103,7 @@ let
     }
   ];
 
-  # ── the deprecated spelling: `base` beside the given modules, on a tree built without `evalSchema` ──
+  # ── a plain tree: `base` beside the given modules, on a tree built without `evalSchema` ──
   spelledTree =
     modules:
     (genMerge.evalModuleTree { } (
@@ -150,24 +148,13 @@ let
     modules:
     (genMerge.evalModuleTree { } ([ { options.schema = mkSchemaOption { }; } ] ++ modules))
     .config.schema;
-  # `derived` beside `spelledTree`'s `base`: declaring its parents, or spelling `base`
+  # `derived` beside `spelledTree`'s `base`, declaring its parents
   declaredDerived = inh: {
     config.schema.derived = {
       inherits = inh;
       options.spool = str "s";
     };
   };
-  spelledDerived = [
-    (
-      { config, ... }:
-      {
-        config.schema.derived = {
-          imports = [ config.schema.base ];
-          options.spool = str "s";
-        };
-      }
-    )
-  ];
   # every observable of the pair: instance keys, option names, `inherits`, both marks, the
   # instance's `id_hash`, and the edges
   observe = s: {
@@ -198,10 +185,8 @@ let
   };
   # a diamond d -> {b, c} -> a, declared or spelled
   diamondDecl =
-    spell:
-    { config, ... }:
     let
-      up = ps: if spell then { imports = map (p: config.schema.${p}) ps; } else { inherits = ps; };
+      up = ps: { inherits = ps; };
     in
     {
       config.schema.a.options.w = str "";
@@ -254,7 +239,7 @@ let
           {
             config.schema.p.options.o_p = str "p";
             config.schema.a = {
-              imports = [ config.schema.p ];
+              inherits = [ config.schema.p ];
               options.o_a = str "a";
             };
           }
@@ -267,7 +252,7 @@ let
           {
             config.schema.q.options.o_q = str "q";
             config.schema.a = {
-              imports = [ config.schema.q ];
+              inherits = [ config.schema.q ];
               options.other = str "s2";
             };
           }
@@ -284,25 +269,12 @@ let
         {
           config.schema.p.options.o_p = str "p";
           config.schema.a = {
-            imports = [ config.schema.p ];
+            inherits = [ config.schema.p ];
             options.o_a = str x;
           };
         }
       )
     ]).a;
-
-  # The kind-shaped stand-in the path fixtures spell (ci/test-fixtures/cxlc0/kind-shaped.nix).
-  standIn = import ../test-fixtures/cxlc0/kind-shaped.nix;
-
-  spelledRecord =
-    modules:
-    let
-      s = spelledTree modules;
-    in
-    {
-      inherit (s.derived) inherits;
-      options = builtins.attrNames s.derived.options;
-    };
 
   # ── C6: `extraModules` is untouched by the relocation ────────────────────────────────────────
   shirring = {
@@ -316,7 +288,7 @@ in
       expr = builtins.elem "description" (optionSet rel.derived);
       expected = true;
     };
-    # The path member the spelling's walk imports: a path to an ordinary module still composes.
+    # The path member the `imports` walk (the kind-value refusal's) imports: a path to an ordinary module still composes.
     test-path-module-member-composes = {
       expr =
         builtins.attrNames
@@ -333,7 +305,7 @@ in
         "spool"
       ];
     };
-    # The walk the spelling makes through imported files: a two-file cycle terminates (each file is
+    # The walk the kind-value refusal makes through imported files: a two-file cycle terminates (each file is
     # walked once, keyed by its path) and composes; an ordinary nested file tree composes.
     test-path-cycle-composes = {
       expr =
@@ -532,101 +504,6 @@ in
       ];
     };
 
-    # ── THE DEPRECATED SPELLING, READ AS `inherits` (den-hoag-cxlc0) ───────────────────────────
-    # A kind VALUE in a kind entry's `imports` records in `inherits` the entry `inherits = [ <value> ]`
-    # would (den-hoag-l0y K1): its name when it is the tree's own kind, the value itself when it is
-    # foreign. It still composes where it is written. Each cell reads a tree built WITHOUT
-    # `evalSchema`, the shape den v1 declares. The warning it prints is not readable here.
-    test-deprecated-spelling-reads-as-inherits = {
-      expr = spelledRecord [
-        (
-          { config, ... }:
-          {
-            config.schema.derived = {
-              imports = [ config.schema.base ];
-              options.spool = str "s";
-            };
-          }
-        )
-      ];
-      expected = {
-        inherits = [ "base" ];
-        options = [
-          "description"
-          "spool"
-        ];
-      };
-    };
-    # An imported file is walked in turn: a kind two files down is read (fixtures in
-    # ci/test-fixtures/cxlc0). The fixture's kind is kind-SHAPED, not a module, so nothing composes;
-    # its mark is not the mark of any kind the tree holds, so it is foreign and recorded as the value.
-    test-deprecated-nested-path-spelling-reads-as-inherits = {
-      expr = spelledRecord [
-        { config.schema.derived.imports = [ ../test-fixtures/cxlc0/nested-kind-top.nix ]; }
-      ];
-      expected = {
-        inherits = [ standIn ];
-        options = [ ];
-      };
-    };
-    # Two files importing one kind file: the file is walked once, and the name is recorded once.
-    test-deprecated-diamond-path-spelling-reads-as-inherits = {
-      expr = spelledRecord [
-        {
-          config.schema.derived.imports = [
-            ../test-fixtures/cxlc0/diamond-left.nix
-            ../test-fixtures/cxlc0/diamond-right.nix
-          ];
-        }
-      ];
-      expected = {
-        inherits = [ standIn ];
-        options = [
-          "left"
-          "right"
-        ];
-      };
-    };
-    test-deprecated-path-spelling-reads-as-inherits = {
-      expr = spelledRecord [
-        {
-          config.schema.derived.imports = [
-            (builtins.toFile "cxlc0-kind-path.nix" ''{ kind = "base"; __mint.minted = "m"; }'')
-          ];
-        }
-      ];
-      expected = {
-        inherits = [ standIn ];
-        options = [ ];
-      };
-    };
-    # THE EQUIVALENCE: the spelling on a plain tree is the same kind as a hand-written `inherits`
-    # resolved by `evalSchema` — same mark, same instance identity.
-    test-deprecated-spelling-is-the-inherits-kind = {
-      expr =
-        let
-          spelled = spelledTree [
-            (
-              { config, ... }:
-              {
-                config.schema.derived = {
-                  imports = [ config.schema.base ];
-                  options.spool = str "s";
-                };
-              }
-            )
-          ];
-        in
-        {
-          mark = spelled.derived.__mint.minted == rel.derived.__mint.minted;
-          idHash = (instanceOf spelled.derived { }).id_hash == (instanceOf rel.derived { }).id_hash;
-        };
-      expected = {
-        mark = true;
-        idHash = true;
-      };
-    };
-
     # den-hoag-fwoa8: an `mkType` kind whose result publishes no collections still carries its
     # declared parents, so `evalSchema` resolves them and the parent's option reaches an instance.
     # The discriminator is the same tree with `inherits` dropped.
@@ -676,8 +553,8 @@ in
       };
 
     # ── den-hoag-8c8pr: a declared `inherits` on a plain tree (one `evalSchema` did not build) ─────
-    # It means what `imports = [ config.schema.<p> ]` means there: it is desugared onto the same
-    # import, so the parent composes. Its declaration reads as before.
+    # It is desugared onto the import of the parent's applied functor, read off the same tree, so
+    # the parent composes. Its declaration reads as before.
     test-plain-inherits-reads-its-declaration-and-composes =
       let
         t = spelledTree [ (declaredDerived [ "base" ]) ];
@@ -702,21 +579,6 @@ in
           ];
         };
       };
-
-    # Cell (2): the declaration IS the spelling on a plain tree — every observable byte-identical.
-    # The discriminator is the same tree declaring no parent.
-    test-plain-inherits-is-the-import = {
-      expr = {
-        same =
-          observe (spelledTree [ (declaredDerived [ "base" ]) ]) == observe (spelledTree spelledDerived);
-        discriminator =
-          observe (spelledTree [ (declaredDerived [ ]) ]) == observe (spelledTree spelledDerived);
-      };
-      expected = {
-        same = true;
-        discriminator = false;
-      };
-    };
 
     # Cell (3): the plain desugar composes the kind `evalSchema` stages — the pair, and a 3-chain's
     # mark and instance identity.
@@ -784,16 +646,15 @@ in
     };
 
     # A diamond (`d` inherits `b` and `c`, both inherit `a`) composes each parent once, and the
-    # plain tree, `evalSchema` and the spelling agree.
+    # plain tree and `evalSchema` agree.
     test-plain-diamond-composes = {
       expr =
         let
-          plain = optionSet (plainTree [ (diamondDecl false) ]).d;
+          plain = optionSet (plainTree [ diamondDecl ]).d;
         in
         {
           inherit plain;
-          staged = plain == optionSet (evalSchema { } [ (diamondDecl false) ]).d;
-          spelled = plain == optionSet (plainTree [ (diamondDecl true) ]).d;
+          staged = plain == optionSet (evalSchema { } [ diamondDecl ]).d;
         };
       expected = {
         plain = [
@@ -807,21 +668,18 @@ in
           "z"
         ];
         staged = true;
-        spelled = true;
       };
     };
 
     # ── the kind value publishes its parents and its witness (8c8pr Q-b arm (i), 2026-09-30) ─────
-    # `__kindImports` holds the parent kind VALUES in either spelling; the cycle walk reads them.
+    # `__kindImports` holds the parent kind VALUES; the ancestor map reads them.
     test-kind-value-publishes-its-parents = {
       expr = {
         declared = map (k: k.kind) (spelledTree [ (declaredDerived [ "base" ]) ]).derived.__kindImports;
-        spelled = map (k: k.kind) (spelledTree spelledDerived).derived.__kindImports;
-        root = (spelledTree spelledDerived).base.__kindImports;
+        root = (spelledTree [ (declaredDerived [ "base" ]) ]).base.__kindImports;
       };
       expected = {
         declared = [ "base" ];
-        spelled = [ "base" ];
         root = [ ];
       };
     };
@@ -914,7 +772,7 @@ in
                   {
                     config.schema.p.options.o_p = str "p";
                     config.schema.a = {
-                      imports = [ config.schema.p ];
+                      inherits = [ config.schema.p ];
                       options.o_a = str "x";
                       config.o_l = [ "one" ];
                     };
@@ -1032,7 +890,7 @@ in
     test-another-trees-same-named-kind-is-not-a-cycle = {
       expr =
         builtins.attrNames
-          (spelledTree [ { config.schema.a.imports = [ twoTreesA.two ]; } ]).a.options;
+          (spelledTree [ { config.schema.a.inherits = [ twoTreesA.two ]; } ]).a.options;
       expected = [
         "o_q"
         "other"

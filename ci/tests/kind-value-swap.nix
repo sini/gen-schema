@@ -69,7 +69,8 @@ let
         };
       }
     ]).sub;
-  aliasOf =
+  # a kind entry whose `imports` holds `parents` as plain modules
+  importsOf =
     parents:
     (tree [
       {
@@ -84,7 +85,7 @@ let
     (tree [
       {
         config.schema.mid = {
-          imports = parents;
+          inherits = parents;
           options.m = intOpt;
         };
       }
@@ -167,8 +168,7 @@ in
       expr = builtins.length (leaves k80) > 0;
       expected = true;
     };
-    # the controls of the `inherits` refusals: a value, by name and foreign, in both spellings,
-    # through a diamond and through a parent
+    # the controls of the `inherits` refusals: a value, by name and foreign, and through a parent
     test-same-tree-value-composes = {
       expr = opts sameTreeChild;
       expected = [
@@ -177,27 +177,10 @@ in
       ];
     };
     test-foreign-value-composes = {
-      expr = map opts [
-        (childOf [ foreign ])
-        (aliasOf [ foreign ])
-        (aliasOf [
-          foreign
-          foreign
-        ])
-      ];
+      expr = opts (childOf [ foreign ]);
       expected = [
-        [
-          "b"
-          "extra"
-        ]
-        [
-          "b"
-          "extra"
-        ]
-        [
-          "b"
-          "extra"
-        ]
+        "b"
+        "extra"
       ];
     };
     test-foreign-value-through-a-parent-composes = {
@@ -213,7 +196,7 @@ in
     # reached through either door composes the ORIGINAL silently. These cells assert today's
     # admission: the closure reds them on purpose.
     test-swapped-kind-in-a-function-module-composes-unread = {
-      expr = opts (aliasOf [ ({ ... }: { imports = [ (foreign // { options = { }; }) ]; }) ]);
+      expr = opts (importsOf [ ({ ... }: { imports = [ (foreign // { options = { }; }) ]; }) ]);
       expected = [
         "b"
         "extra"

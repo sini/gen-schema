@@ -27,8 +27,6 @@
   keySemanticsRecords,
 }:
 let
-  # `builtins.warn` where the evaluator has it (it honours `abort-on-warn`), a trace otherwise.
-  warn = builtins.warn or (msg: v: builtins.trace "evaluation warning: ${msg}" v);
   # One partial application for every kind, so the constant tags it mints are minted once per
   # evaluation, not once per kind (den-hoag-a7c9r).
   preimageOf = componentsPreimage identity.hashIdentity;
@@ -401,31 +399,13 @@ let
 
   # A kind's OWN defs (den-hoag-a7c9r), for its plane's `modules`: the first `n` of `strippedDefs` (its
   # declared defs; the desugared parents follow them) less every parent `evalSchema` injected (decided by
-  # `file` alone, as the `mkType` arm's nesting decides them), and less every kind VALUE the deprecated
-  # spelling imports inline (`kindImports`, through the attrset modules `declListOf` walks), so both
-  # spellings read one plane. A parent enters the plane by its mark. ★ A kind value reached only through
-  # an imported FILE stays in the file, sealed there: finer, never coarser. At library scope, so a kind
-  # with no parent allocates nothing for it.
+  # `file` alone, as the `mkType` arm's nesting decides them). A parent enters the plane by its mark. At
+  # library scope, so a kind with no parent allocates nothing for it.
   ownDefsOf =
-    kind: kindImports: n: strippedDefs:
-    let
-      ownOf =
-        v:
-        if builtins.isAttrs v && !(v ? __functor) then
-          let
-            keep =
-              l: map ownOf (builtins.filter (m: !(isSchemaKind m)) (if builtins.isList l then l else [ l ]));
-          in
-          v
-          // prelude.optionalAttrs (v ? imports) { imports = keep v.imports; }
-          // prelude.optionalAttrs (v ? require && !(isStructuredDecl v)) { require = keep v.require; }
-        else
-          v;
-      unresolved = builtins.filter (
-        d: !(prelude.hasPrefix (inheritsResolvedPrefix kind) (toString (d.file or "")))
-      ) (builtins.genList (builtins.elemAt strippedDefs) n);
-    in
-    if kindImports == [ ] then unresolved else map (d: d // { value = ownOf d.value; }) unresolved;
+    kind: n: strippedDefs:
+    builtins.filter (d: !(prelude.hasPrefix (inheritsResolvedPrefix kind) (toString (d.file or "")))) (
+      builtins.genList (builtins.elemAt strippedDefs) n
+    );
 
   planeOf =
     {
@@ -1031,8 +1011,8 @@ let
 
   # WHAT a resolved parent contributes to its child, on either tree: the parent's MODULE, its
   # `__functor` with the record channel (`__moduleKey`, `__keyEq`) carried, so gen's engine keys a parent
-  # reached through its child as it keys the parent reached directly (den-hoag-9zyp7 OQ2), never its kind value — a kind value in a kind entry's `imports` is the
-  # deprecated spelling, which the entry type reads as `inherits` and warns on (den-hoag-cxlc0). One
+  # reached through its child as it keys the parent reached directly (den-hoag-9zyp7 OQ2), never its kind value — a kind value in a kind entry's `imports` is
+  # refused by the entry type, which takes a parent only from `inherits`. One
   # derivation for `evalSchema`'s pass and the unstaged desugar, so the two compose one module.
   inheritedModule =
     kind: parent: v:
@@ -1372,8 +1352,8 @@ let
   # module, or path) away is read as instance config by gen-merge's collector, which flattens the
   # closure. gen-merge enforces a reservation over a marked module's import closure
   # (`__reservedKeys`) and names no kind or formal, so this library supplies the content as plain
-  # data: each reserved name with its refusal text, and the kind shape the cxlc0 `inherits` alias
-  # reads (`schemaKindShape`), which is exempt so a kind value in `imports` stays an inheritance.
+  # data: each reserved name with its refusal text, and the kind shape (`schemaKindShape`), which is
+  # exempt so a kind value in `imports` meets the entry type's own refusal, which names `inherits`.
   # The default branch marks the defs `merged` imports; gen-aspects marks its own `defsModules`
   # with this set and its `cnfKeys` (exported for that). A custom `mkType` that builds instance
   # modules from `defs` applies it the same way, or that route is outside the door.
@@ -1588,7 +1568,7 @@ let
 
   # THE ENTRY TYPE OF ONE KIND TREE (den-hoag-8c8pr, owner-ruled 2026-09-30: `inherits` on a tree
   # `evalSchema` did not build means what `imports = [ config.schema.<p> ]` means there). `tree` is
-  # the tree's own `config` — the kind values the deprecated spelling reads — or `null` for an entry
+  # the tree's own `config` — the kind values a declared parent is read from — or `null` for an entry
   # type built outside a tree, where a declared parent has nothing to be read from.
   mkSchemaEntryTypeIn =
     tree: entryTypeDoor (mkSchemaEntryTypeCore "gen-schema.mkSchemaEntryType" tree);
@@ -2167,7 +2147,10 @@ let
               extractedCollections = prelude.mapAttrs (
                 name: collection:
                 if name == "inherits" then
-                  map (e: builtins.seq inheritsVerdict e) (aliasedInherits declaredRendered)
+                  if kindImports != [ ] then
+                    spelledRefusal
+                  else
+                    map (e: builtins.seq inheritsVerdict e) declaredRendered
                 else if mixinResult == null then
                   declaredOf name collection [ ]
                 else
@@ -2301,7 +2284,7 @@ let
               # no answer reads an identity a copy forged.
               formOf = formOfWith true;
               inheritsVerdict = builtins.foldl' (acc: v: builtins.seq (formOfWith false v) acc) true (
-                builtins.filter (v: !(builtins.isString v)) (declaredRaw ++ kindImports)
+                builtins.filter (v: !(builtins.isString v)) declaredRaw
               );
               identityVerdict = builtins.seq lineageStamped inheritsVerdict;
               rendered = v: if builtins.isString v || formOf v == "value" then v else v.kind;
@@ -2322,21 +2305,16 @@ let
               declaredRendered = map rendered declaredRaw;
               declaredInherits = builtins.filter builtins.isString declaredRendered;
               declaredValues = builtins.filter (v: !(builtins.isString v)) declaredRendered;
-              # the spelled parents that are the tree's own, by name: a foreign spelled value is not
-              # the same-named declared parent and does not stand in for it
-              spelledNames = map (k: k.kind) (builtins.filter (k: formOf k == "name") kindImports);
               unresolvedInherits =
                 if declaredInherits == [ ] then
                   [ ]
                 else
-                  builtins.filter (
-                    p: !(builtins.any (resolvedBy kind p) defs) && !(builtins.elem p spelledNames)
-                  ) declaredInherits;
+                  builtins.filter (p: !(builtins.any (resolvedBy kind p) defs)) declaredInherits;
               # Sited on the COMPOSED value (`merged`, `treeModule`), never the kind's WHNF: `evalSchema`
               # reads `inherits` off its names read, where no parent is injected, and the collections, `kind`
               # and `_kindNames` stay readable. It carries two refusals, each at every read that would
               # compose the parent: `options`, `refs` (so `_edges`), the mark, an instance. An
-              # inheritance cycle, in either spelling, on any tree; and a declared parent on an entry
+              # inheritance cycle, on any tree; and a declared parent on an entry
               # type built outside a tree, which has no parent to read.
               # A computed field is caller-built from the raw defs as well, so it is read through the
               # guard on both branches, as the `mkType` result's own fields are.
@@ -2356,7 +2334,9 @@ let
               }]: either it inherits itself, an inheritance cycle, and a kind may inherit only kinds resolved in a strictly earlier pass; or two kinds named '${kind}' were declared from one source with the same parent names and the same directly declared option names, which the witness does not tell apart before composition, and giving each such module its own `_file` separates them (a module imported by path is named by the `_file` its own content sets, else by its path; an importing module's `_file` does not reach it)";
               resolvedOnly =
                 v:
-                if inheritanceCycle != null then
+                if kindImports != [ ] then
+                  spelledRefusal
+                else if inheritanceCycle != null then
                   cycleRefusal
                 else if unresolvedInherits != [ ] && tree == null then
                   throw "gen-schema: kind '${kind}' inherits '${builtins.head unresolvedInherits}', but nothing resolved it: this entry type was built outside a kind tree, so there is no parent to read. Declare the kind through `mkSchemaOption` or `evalSchema`"
@@ -2576,35 +2556,28 @@ let
                   ) (prelude.attrNames theirs)
                 );
 
-              # THE PARENTS THIS KIND COMPOSES, as kind VALUES, in either spelling: the spelled ones
-              # (`kindImports`) and, on a tree, each declared name the tree holds and nothing spelled.
-              # Both compose through the same applied functor, so one list carries both to the cycle
-              # walk and the ancestor map. A declared parent is published as `tree.${p}`, the value a
+              # THE PARENTS THIS KIND COMPOSES, as kind VALUES: the declared values and, on a tree,
+              # each declared name the tree holds. Both compose through the same applied functor, so
+              # one list carries both to the ancestor map. A declared parent is published as `tree.${p}`, the value a
               # caller reads off the tree, whether the desugar or `evalSchema` composed it: the parent
               # `evalSchema` injected is read off the one tree it returns, so it is the value read (K3a).
               # Published as `__kindImports`.
               kindParents =
-                kindImports
-                ++ declaredValues
+                declaredValues
                 ++ (
                   if tree == null then
                     [ ]
                   else
-                    map (p: tree.${p}) (
-                      builtins.filter (
-                        p: builtins.elem p tree._kindNames && !(builtins.elem p spelledNames)
-                      ) declaredInherits
-                    )
+                    map (p: tree.${p}) (builtins.filter (p: builtins.elem p tree._kindNames) declaredInherits)
                 );
 
-              # THE PARENTS AS WRITTEN, before `formOf` decides any of them: the spelled values, the
-              # declared values and the declared names the tree holds. Read by the witness and by the
+              # THE PARENTS AS WRITTEN, before `formOf` decides any of them: the declared values and
+              # the declared names the tree holds. Read by the witness and by the
               # cycle walk of every kind, which run before composition and so force no mark: a cycle
               # through a same-tree VALUE entry would otherwise need each partner's mark to classify
               # it, and recurse uncatchably. Published as `__kindCycleParents`.
               cycleParents =
-                kindImports
-                ++ builtins.filter isSchemaKind declaredRaw
+                builtins.filter isSchemaKind declaredRaw
                 ++ (
                   if tree == null then
                     [ ]
@@ -2665,7 +2638,7 @@ let
               # ponytail: each kind walks its own ancestry (nothing is shared across kinds, since a
               # shared reach set would itself recurse on a cycle) and copies the path per step, so a
               # depth-n chain costs O(n²) in total, the same order as composing it; carry the path as
-              # a cons list if a deep spelling-heavy tree ever makes that dominate.
+              # a cons list if a deep inheritance-heavy tree ever makes that dominate.
               cycleGo =
                 acc: stack: v:
                 let
@@ -2701,10 +2674,10 @@ let
               inheritanceCycle = if cycleParents == [ ] then null else walkFrom cycleParents;
 
               # THE DESUGAR (den-hoag-8c8pr): on a tree, a declared parent nothing else composed is
-              # imported into this kind exactly as the deprecated spelling `imports = [ config.schema.<p> ]`
-              # imports it, read off the same tree. The def is the one `evalSchema`'s pass contributes
-              # (`inheritedModule`), so a staged and an unstaged tree compose one module; no name graph,
-              # no pass: the module system's import composes it, as it composes the spelling.
+              # imported into this kind through the parent's applied functor, read off the same tree.
+              # The def is the one `evalSchema`'s pass contributes (`inheritedModule`), so a staged and
+              # an unstaged tree compose one module; no name graph, no pass: the module system's
+              # import composes it.
               # A foreign VALUE entry composes as itself, through the same applied functor, on any tree
               # or none: it is already minted, so nothing resolves it. One def per composed parent, so
               # this list's spine is the parents' classification; the `mkType` caller receives it
@@ -2733,58 +2706,14 @@ let
                     }) unresolvedInherits
                 );
 
-              # THE DEPRECATED INHERITANCE SPELLING, READ AS `inherits` (den-hoag-cxlc0): each kind
-              # value the walk below finds in this entry's `imports`/`require` contributes the entry
-              # `inherits = [ <value> ]` would (den-hoag-l0y K1): through `formOf`, its NAME if it is
-              # the tree's own and the VALUE if it is foreign, after the declared parents, in walk
-              # order, once, and never an entry already declared. The value still composes where it
-              # was written: that is the parent's module, the same one `evalSchema`'s injection
-              # composes for a declared `inherits`. The warning rides the `inherits` value, so it fires
-              # where the entry is read: the collection itself, `_edges`, and every mark and
-              # `id_hash`, whose preimage carries the collections.
-              #
-              # ★ NOT AT THE KIND'S WHNF. `formOf` forces each spelled value's mark, and so the other
-              # kind's composition, where `inherits` is read. A CYCLE is therefore refused by the
-              # cycle walk over `cycleParents` (above), which forces no mark, in the entry type's
-              # wording — under `evalSchema` too, whose names read reads `inherits` and so meets the
-              # partner's own guard before its name graph does.
-              aliasedInherits =
-                declared:
-                let
-                  entryKey = e: if builtins.isString e then "n:${e}" else "m:${e.__mint.minted}";
-                  spelled =
-                    (builtins.foldl'
-                      (
-                        acc: e:
-                        if acc.seen ? ${entryKey e} then
-                          acc
-                        else
-                          {
-                            seen = acc.seen // {
-                              ${entryKey e} = true;
-                            };
-                            out = acc.out ++ [ e ];
-                          }
-                      )
-                      {
-                        seen = { };
-                        out = [ ];
-                      }
-                      (map rendered kindImports)
-                    ).out;
-                  declaredKeys = map entryKey declared;
-                  names = builtins.filter (e: !(builtins.elem (entryKey e) declaredKeys)) spelled;
-                  quoted = prelude.concatStringsSep " " (prelude.unique (map (k: "'${k.kind}'") kindImports));
-                  literal = prelude.concatStringsSep " " (
-                    map (e: if builtins.isString e then "\"${e}\"" else "<the kind value '${e.kind}'>") spelled
-                  );
-                in
-                if kindImports == [ ] then
-                  declared
-                else
-                  warn
-                    "gen-schema: kind '${kind}': its `imports` carries the kind value ${quoted}, the deprecated spelling of kind inheritance, read as `inherits = [ ${literal} ]`; declare `inherits`"
-                    (declared ++ names);
+              # A KIND VALUE IN `imports` IS REFUSED BY NAME: a kind names its parents in `inherits`.
+              # Composed, the value would carry the parent's options while no `inherits` entry, edge,
+              # mark or `id_hash` recorded it. Read where `inherits` is and through `resolvedOnly`, at
+              # every composed read; never at the kind's WHNF, which the walk would force the spelled
+              # kind's from, so a spelled cycle reaches this refusal and not a recursion.
+              spelledRefusal = throw "gen-schema: kind '${kind}': its `imports` carries the kind value ${
+                prelude.concatStringsSep " " (prelude.unique (map (k: "'${k.kind}'") kindImports))
+              }, and a kind names its parents in `inherits`: declare the parent there (its name for a kind of this tree, the kind value for one of another), never in `imports`";
 
               # Computed fields from extracted collections + raw defs
               # kind (prelude.last loc) is passed so computed can produce entry-specific fields
@@ -2928,17 +2857,16 @@ let
               formalNamed = topKeysIn schemaEntryFormals;
               publishedNamed = topKeysIn publishedEntryKeys;
 
-              # THE DEPRECATED INHERITANCE SPELLING (den-hoag-cxlc0), found for `aliasedInherits`
-              # above: a kind VALUE in a kind entry's `imports` (or a shorthand def's `require`), found
-              # by the walk `modulesOf` makes for the plane. Inheritance travels as a NAME in
-              # `inherits`, resolved by `evalSchema`, which imports the parent's applied functor rather
+              # A KIND VALUE IN A KIND ENTRY'S `imports` (or a shorthand def's `require`), found for
+              # `spelledRefusal` above by the walk `modulesOf` makes for the plane. Inheritance travels
+              # in `inherits`; `evalSchema` and the desugar import the parent's applied functor rather
               # than its kind value. A VALUE test: a path or string member is imported, which needs no
               # argument and yields the value gen-merge would compose, and an imported attrset module
               # is walked in turn, so a kind reached through files is read too. Each file is imported
               # once per kind entry (a visited set keyed by the resolved path, as the module system
               # dedupes), so a cycle of files terminates. It applies no function, so a function module
-              # and a hand-applied functor compose unaliased and unwarned — the README's declared
-              # ADR-0025 exception. What it forces, where `inherits` is read: every `imports` and
+              # and a hand-applied functor compose unrefused — the README's declared ADR-0025
+              # exception. What it forces, where `inherits` or a composed read is: every `imports` and
               # `require` list of every attrset module reachable from the defs, every member of those
               # lists, the `__mint` record of any member carrying `kind` and `__mint`, and the import
               # of every reachable path or string member. The module system imports those files
@@ -3141,7 +3069,7 @@ let
                           if kindParents == [ ] then
                             map (d: d.value) strippedDefs
                           else
-                            map (d: d.value) (ownDefsOf kind kindImports (builtins.length defs) strippedDefs)
+                            map (d: d.value) (ownDefsOf kind (builtins.length defs) strippedDefs)
                         )
                         ++ [
                           resolvedBase
@@ -3380,7 +3308,7 @@ let
                           if kindParents == [ ] then
                             map (d: d.value) strippedDefs
                           else
-                            map (d: d.value) (ownDefsOf kind kindImports (builtins.length defs) strippedDefs)
+                            map (d: d.value) (ownDefsOf kind (builtins.length defs) strippedDefs)
                         )
                         ++ [
                           effectiveBase

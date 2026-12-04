@@ -6,8 +6,8 @@
 # payload-free edge, not a binding. The graph is read off a names-only evaluation and refused by name
 # if it is cyclic. The reference travels as a NAME — `inherits = [ "p" ]` — never as a value read out
 # of the tree being declared, and that is the whole of what separates this from the
-# `imports = [ config.schema.p ]` idiom it replaces (now deprecated, and read as `inherits` with a
-# warning).
+# `imports = [ config.schema.p ]` idiom it replaces (a kind value in a kind entry's `imports`, which
+# the entry type refuses by name).
 #
 # The tree is then evaluated ONCE, with each declared parent injected from that same evaluation, so
 # every kind is one construction (ADR-0012: a module however often imported is one node), whoever
@@ -111,7 +111,7 @@ let
       # One module per (kind, parent) pair, carrying the parent's ONE construction: the kind the tree
       # this function returns holds (ADR-0012). The tree is evaluated once, so a kind is built once
       # and every reader of it (a child's injected parent, a value another kind reads off
-      # `config.schema`, the tree returned, the deprecated spelling) holds that one value, however
+      # `config.schema`, the tree returned) holds that one value, however
       # deep the reader. Well-founded by the name graph checked above: the injection reads a parent's
       # construction only, and that reads only its own ancestors' injections. A read of a child that
       # the parent's own author writes is theirs, served or refused as on a plain tree.
@@ -122,13 +122,12 @@ let
       # refuses a conflict outright.
       #
       # What is imported is the parent's MODULE, its `__functor` applied here, never its kind
-      # value: a kind value in a kind entry's `imports` is the deprecated spelling, which the entry
-      # type reads as `inherits` and warns on (den-hoag-cxlc0). Injecting the kind value would make
-      # every declared `inherits` warn on this pass's own injection. The module system applies a
-      # functor the same way, so nothing composes differently. ★ The hand-applied functor is a
-      # member of that alias's declared exception (README, "The deprecated inheritance spelling"),
-      # and this injection composes through it: a change that decided applied functors would make
-      # `evalSchema` warn too, so it moves this first. A parent with no `__functor` (an `mkType` result that is not a module) has nothing
+      # value: a kind value in a kind entry's `imports` is refused by the entry type, so injecting
+      # the kind value would refuse every declared `inherits` on this pass's own injection. The
+      # module system applies a functor the same way, so nothing composes differently. ★ The
+      # hand-applied functor is a member of that refusal's declared exception (README, "A kind value
+      # in `imports` is refused"), and this injection composes through it: a change that decided
+      # applied functors would make `evalSchema` refuse too, so it moves this first. A parent with no `__functor` (an `mkType` result that is not a module) has nothing
       # to compose and is refused by name.
       injectFor =
         tree:

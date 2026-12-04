@@ -106,8 +106,8 @@ let
     ]).config.schema.kid;
   # den-hoag-c2836: a copy over the THIRD identity cell alone, `par // { __kindAncestors = { }; }`,
   # where `par` inherits `gpar` (so the `{ }` changes the cell), handed to the instance import
-  # (`door = "registry"`) or to a child by value (`"inherits"`) or in `imports`. The registry types
-  # `par` itself on the first door and `kid` on the other two.
+  # (`door = "registry"`) or to a child by value (`"inherits"`). The registry types `par` itself on
+  # the first door and `kid` on the other.
   ancestorsCopyTree =
     door:
     (genMerge.evalModuleTree { } [
@@ -129,14 +129,13 @@ let
             inherits = [ "gpar" ];
             options.addr = genMerge.mkOption { type = str; };
           };
-          config.schema.kid =
-            (if door == "imports" then { imports = [ copy ]; } else { inherits = [ copy ]; })
-            // {
-              options.r = genMerge.mkOption {
-                type = str;
-                default = "r";
-              };
+          config.schema.kid = {
+            inherits = [ copy ];
+            options.r = genMerge.mkOption {
+              type = str;
+              default = "r";
             };
+          };
           config.hosts.igloo.addr = "10.0.1.1";
         }
       )

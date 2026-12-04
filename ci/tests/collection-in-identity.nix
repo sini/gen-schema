@@ -20,7 +20,7 @@ let
     };
   };
   # den-hoag-c2836: a copy over `__kindAncestors` alone composes at every door that reads content (the
-  # instance import, a child by value, a child's `imports`); its identity reads are refused
+  # instance import, a child by value); its identity reads are refused
   # (`collection-in-identity-refusals`).
   ancestorsCopyComposes = door: {
     "test-ancestors-copy-${door}-composes-the-options" = {
@@ -103,7 +103,6 @@ in
     };
   }
   // ancestorsCopyComposes "inherits"
-  // ancestorsCopyComposes "imports"
   // recomputeAgrees "U"
   // recomputeAgrees "UC"
   // recomputeAgrees "GC";

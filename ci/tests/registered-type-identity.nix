@@ -289,7 +289,7 @@ in
             a: b:
             (tree [
               {
-                config.schema.d.imports = [
+                config.schema.d.inherits = [
                   a
                   b
                 ];

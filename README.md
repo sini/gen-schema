@@ -103,39 +103,6 @@ Everything above the instance layer is pure schema — no validation or hashing 
 
 ## Quick Start
 
-### As a flake-parts module
-
-```nix
-# flake.nix
-{
-  inputs.gen-schema.url = "github:sini/gen-schema";
-  inputs.flake-parts.url = "github:hercules-ci/flake-parts";
-
-  outputs = inputs: inputs.flake-parts.lib.mkFlake { inherit inputs; } {
-    imports = [ inputs.gen-schema.flakeModules.default ];
-
-    # Define a kind
-    schema.host = {
-      options.addr = lib.mkOption { type = lib.types.str; };
-      options.role = lib.mkOption { type = lib.types.str; default = "worker"; };
-    };
-
-    # Create a registry and instances
-    options.hosts = genSchema.mkInstanceRegistry {} config.schema.host;
-    hosts.igloo = { addr = "10.0.1.1"; role = "web"; };
-    hosts.iceberg = { addr = "10.0.2.1"; };  # role defaults to "worker"
-
-    # Use them
-    flake.fleet = {
-      iglooAddr = config.hosts.igloo.addr;     # → "10.0.1.1"
-      iglooHash = config.hosts.igloo.id_hash;  # → "host:<deterministic SHA-256>"
-    };
-  };
-}
-```
-
-The flake-parts module provides `schema` and `genSchema` with default settings (`strict = true`, no `baseModule`). For custom `strict`, `baseModule`, `collections`, or `computed` settings, use the programmatic API instead.
-
 ### Programmatic use
 
 ```nix
@@ -496,7 +463,7 @@ The identity is the **kind tag joined to a digest of the identity pairs**:
 id_hash = "<kind>:" + sha256(<the ⟨key, value⟩ pairs plus ⟨_identity, the kind's mark⟩, as a JSON attrset>)
 ```
 
-The kind enters the digest as one more pair, `_identity`, whose value is the kind's minted identity (`__mint.minted`), never its name. Two kinds that share a name but are different declarations — the ones `kindEq` calls distinct — therefore mint different identities for instances with equal values. The tag stays the kind's name, for display and for splitting on the first colon. What a relocation or a respelling of a kind preserves is the identity CONTENT: `identityHashForKind oldKind newInstance == oldInstance.id_hash`, over one `_identityKeys` set. The stamp itself follows `kindEq`. Migrating the deprecated `imports` spelling to `inherits` under `evalSchema` preserves the stamp too, because the spelling is already read as that `inherits`.
+The kind enters the digest as one more pair, `_identity`, whose value is the kind's minted identity (`__mint.minted`), never its name. Two kinds that share a name but are different declarations — the ones `kindEq` calls distinct — therefore mint different identities for instances with equal values. The tag stays the kind's name, for display and for splitting on the first colon. What a relocation or a respelling of a kind preserves is the identity CONTENT: `identityHashForKind oldKind newInstance == oldInstance.id_hash`, over one `_identityKeys` set. The stamp itself follows `kindEq`.
 
 **The stamp is defined only where the kind's mark is.** The mark forces an option declaration's `type` and no other attribute of it (`default`, `description`, `example`, `readOnly`, `apply`, …), nor an option's kind-level value: written in a function module, each may read instance data (`config.name`, the instance's own `id_hash` on a non-key field) that the kind level does not have, and the function module is the sealed component that distinguishes it. Their presence enters instead, by path, as sealed components: a kind with a default and one without are distinct, and two kinds whose declarations differ only in such an attribute, or two separate constructions of one declaration carrying one, are refused by `kindEq` naming the `open.*` path. The path carries no module index, so the same content stated in another module or order is the same path; `meta` and every kind-level `_module` key but `freeformType` enter the same way. A kind value carried through gen-merge's `types.anything` is rebuilt, and comparing it with itself is then refused on nix and Determinate and `true` on Lix, never `false`. So a default reading an instance identity leaves the stamp well-founded. A component the mark does force that reads instance data has no mark, and demanding one aborts uncatchably. An instance's own non-key field reading its `id_hash`, and the self-referential `mkInstanceRegistry config.schema.host` idiom, are unaffected.
 
@@ -1070,60 +1037,47 @@ parent meeting ANOTHER tree's construction of its name, reads both marks and sti
 
 `ancestorsForKind kind` lists those ancestors in order (below, [`ancestorsForKind`](#ancestorsforkind)).
 
-**The deprecated inheritance spelling is read as `inherits`, with a warning, where a value test can
-see it, and nowhere else (a declared exception to "a value or a named refusal").** A kind value
-appearing in a kind entry's `imports` (or a shorthand module's `require`), at any depth of plain
-attrset modules, as a bare non-list `imports`, or as the value of a path or string member or anywhere
-in the tree of files it imports, records in the kind's `inherits` the entry `inherits = [ <value> ]`
-would: its NAME if it is the tree's own kind, the VALUE if it is foreign (above). Entries follow any
-declared parents, in walk order, once, and never repeat one already declared. The value still composes where it is
-written, and that is the parent's module, the one `evalSchema` composes for a declared parent. So the
-spelling is the same kind as the hand-written `inherits` that `evalSchema` resolves: same options, same
-`inherits`, same `_edges` entry, same mark and same instance `id_hash`. It stays supported, and nothing
-retires it automatically: retiring it is a deliberate decision. Declare `inherits = [ "<parent>" ]`,
-which composes the same kind on either tree.
-
-Each spelled kind warns once per MODULE-TREE EVALUATION that reads its `inherits`: once on a plain
-tree, and twice under `evalSchema`, whose names read and whose one evaluation each read it. The reads that fire it are the ones that force `inherits`: the collection itself, `_edges`,
-the kind's mark (`__mint.minted`) and an instance's `id_hash`, whose preimages carry the collections.
-A read of the kind's `options` only, of `.kind`, or of `_kindNames` does not warn. The warning is `builtins.warn`, so under `abort-on-warn` the evaluation
-aborts at the first spelled kind read, and `tryEval` does not catch it; an evaluator without
-`builtins.warn` prints it through `builtins.trace`.
+**A kind value in a kind entry's `imports` is refused by name, where a value test can see it (a
+declared exception to "a value or a named refusal").** A kind names its parents in `inherits`;
+composed from `imports`, the value would carry the parent's options while no `inherits` entry, edge,
+mark or `id_hash` recorded it. A kind value appearing in a kind entry's `imports` (or a shorthand
+module's `require`), at any depth of plain attrset modules, as a bare non-list `imports`, or as the
+value of a path or string member or anywhere in the tree of files it imports, is refused where the
+kind's `inherits` is read and at every composed read (its `options`, `refs`, mark or an instance):
 
 ```nix
 config.schema.admin-user.imports = [ config.schema.user ];
-# → evaluation warning: gen-schema: kind 'admin-user': its `imports` carries the kind value 'user', the
-#   deprecated spelling of kind inheritance, read as `inherits = [ "user" ]`; declare `inherits`
+# → error: gen-schema: kind 'admin-user': its `imports` carries the kind value 'user', and a kind
+#   names its parents in `inherits`: declare the parent there (its name for a kind of this tree, the
+#   kind value for one of another), never in `imports`
 ```
 
-For a foreign value the warning names it as `inherits = [ <the kind value 'user'> ]`.
+Declare `inherits = [ "user" ]`, which composes the same kind on either tree. A cycle written that
+way, `a` importing `config.schema.b` and `b` importing `config.schema.a`, meets the refusal before
+the modules import each other.
 
-A CYCLE written in the spelling, `a` importing `config.schema.b` and `b` importing `config.schema.a`, is
-refused by the cycle walk above, on a plain tree and under `evalSchema` alike, by the kind read,
-before the spelled modules import each other: `kind 'a' reaches a kind with its own content witness through its parents (a -> b -> a), among kinds [a b]: either it inherits itself, …`.
+Four constructions compose unrefused, because deciding them needs something other than a value test:
+(1) the crossing, `mkInstanceRegistry config.schema.<k>` read off the tree that declares the kind: it
+has no kind-entry `imports` element; (2) a function module whose body imports a kind: the test does
+not apply functions, whose module arguments it does not have; (3) a kind's functor applied by hand,
+`k.__functor k`: the result carries no mark, and `evalSchema` composes a parent through exactly this
+form; (4) gen-aspects' `__defsModule`, which is not a kind value. None of them records a name, and
+none is a parent to the cycle walk: a cycle closed only through one of them is not refused by name.
+Where its other edges are kind values, the mark key closes it and it composes the union of its
+members' options.
 
-Four constructions compose as before, unaliased and unwarned, because deciding them needs something
-other than a value test: (1) the crossing, `mkInstanceRegistry config.schema.<k>` read off the tree
-that declares the kind: it has no kind-entry `imports` element, and it is the same value as the
-relocated form; (2) a function module whose body imports a kind: the test does not apply functions,
-whose module arguments it does not have; (3) a kind's functor applied by hand, `k.__functor k`: the
-result carries no mark, and `evalSchema` composes a parent through exactly this form, which is why its
-own injection does not warn; (4) gen-aspects' `__defsModule`, which is not a kind value. None of them
-records a name, and none is a parent to the cycle walk: a cycle closed only through one of them is not
-refused by name. Where its other edges are kind values, the mark key closes it and it composes the
-union of its members' options.
-
-What the test forces, stated exactly: where the kind's `inherits` is read (never at the kind's WHNF), its
-walk forces (1) every `imports` and `require` list of the kind entry's defs and of every attrset module
-reachable from them, a top-level `require` list and a nested `imports` or `require` list included; (2)
-every member of those lists, at every depth; (3) the `__mint` record of any member carrying `kind` and
-`__mint`, never the digest; (4) the `import` of every reachable path or string member, so a path to a
-file that throws, or that does not exist, raises there; and (5) the tree of files those imports reach,
-each file once (a visited set keyed by the resolved path, so a cycle of files terminates). The module
-system imports those files anyway, so for (4) and (5) what moves is when, not whether. It applies no
-function module and reads no option, `config` or other attribute value of a member. The walk is kept
-off the kind's WHNF because a spelled parent's own WHNF is forced by it: were it at WHNF, a spelled
-cycle would force each kind's WHNF from the other's and recurse before any name could be read.
+What the test forces, stated exactly: where the kind's `inherits` or a composed read is (never at the
+kind's WHNF), its walk forces (1) every `imports` and `require` list of the kind entry's defs and of
+every attrset module reachable from them, a top-level `require` list and a nested `imports` or
+`require` list included; (2) every member of those lists, at every depth; (3) the `__mint` record of
+any member carrying `kind` and `__mint`, never the digest; (4) the `import` of every reachable path or
+string member, so a path to a file that throws, or that does not exist, raises there; and (5) the
+tree of files those imports reach, each file once (a visited set keyed by the resolved path, so a
+cycle of files terminates). The module system imports those files anyway, so for (4) and (5) what
+moves is when, not whether. It applies no function module and reads no option, `config` or other
+attribute value of a member. The walk is kept off the kind's WHNF because a spelled parent's own WHNF
+is forced by it: were it at WHNF, a cycle written that way would force each kind's WHNF from the
+other's and recurse before any name could be read.
 
 `evalSchema` refuses by name a parent whose kind value is not a module (an `mkType` result with no `__functor`): there is nothing to compose.
 
@@ -1337,8 +1291,8 @@ imports" and naming the module. The defs `merged` imports carry `entryReservatio
 and their texts as plain data, on the record of a functor module wrapping each def that imports
 anything, and gen-merge's `__reservedKeys` scope applies it over their import closure; nixpkgs
 applies the functor and collects only its result, so a kind value mounted in `lib.evalModules`
-carries no marker; a kind value in `imports` (the deprecated `inherits` spelling) is exempt by the same shape
-`inherits` reads. That refusal fires where a module tree is evaluated: an instance read, or the
+carries no marker; a kind value in `imports` is exempt by its kind shape, so it meets the kind entry's
+own refusal, which names `inherits`. That refusal fires where a module tree is evaluated: an instance read, or the
 kind's `options`, `refs` and mark. A read of `kind` or `strict` still returns the construction's own
 value, which is correct, because the misread value is never consumed there; the residue is stated
 here so that it is never silent. A
@@ -1645,10 +1599,10 @@ parent's module read off that same evaluation, so every reader holds one value p
 parent declared, the names read is that evaluation). Each inheritance is an `_edges` entry with `type = "inherits"`. Refused by name: an undeclared
 parent, an inheritance cycle, `schemaOption` together with `specialArgs`, and a parent whose kind value
 has no `__functor` (an `mkType` result that is not a module). Outside `evalSchema` the kind entry
-desugars a declared parent onto the import the `imports` spelling makes, reading it off the same tree,
+desugars a declared parent onto the import of the parent's applied functor, reading it off the same tree,
 so a plain `mkSchemaOption` tree composes the same kinds; an undeclared parent and an inheritance cycle
-are refused by name there too. See [Kind Inheritance](#kind-inheritance) for the deprecated `imports`
-spelling, which the kind entry reads as `inherits` with a warning.
+are refused by name there too. A kind value in a kind entry's `imports` is refused by name; see
+[Kind Inheritance](#kind-inheritance).
 
 ### `kindEq`
 
@@ -2133,7 +2087,6 @@ lib/
   mixin.nix          — mkMixin, composeMixins, beta, applyMixin (§ Bracha 1990)
   bridge.nix         — emitModule (record-algebra → NixOS module bridge, § Cardelli 1997)
   docs.nix           — renderDocs (markdown generation)
-flakeModule.nix      — flake-parts integration (provides schema option + genSchema)
 ```
 
 Identity hashing (`mkIdentityModule`), strict validation (`mkStrictModule`), and validators (`mkValidator`, `runValidators`, `formatErrors`, `defaultOnError`) are **gen-schema-owned** module-system constructors — they relocated here from [gen-algebra](https://github.com/sini/gen-algebra) on 2026-06-26 (which is now fully pure). They are exported on the public API and consumed internally by `instance.nix`. Cross-instance references use `schema.declarationOf` (see [`ref.nix`](lib/ref.nix)); the older `mkRefType` was retired in favor of its direct mode, which is a behavioral superset. gen-schema imports only gen-algebra's pure `record` algebra.

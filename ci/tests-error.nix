@@ -58,7 +58,7 @@ let
     (genMerge.evalModuleTree { } ([ { options.schema = schemaOption; } ] ++ modules)).config.schema;
   plainTree = plainTreeWith (mkSchemaOption { });
   # A kind graph, name -> parents, each kind declaring its own option `o_<name>`: the parents
-  # declared, or written in the deprecated spelling.
+  # declared, or written as kind values in `imports`, which is refused.
   declaredKinds = g: [
     {
       config.schema = builtins.mapAttrs (n: ps: {
@@ -78,7 +78,7 @@ let
       }
     )
   ];
-  # `a` declares `b`; `b` spells `a`
+  # `a` declares `b`; `b` holds `a`'s kind value in `imports`
   mixedCycle = [
     (
       { config, ... }:
@@ -185,7 +185,7 @@ let
     ]).config.hosts.a.myPort;
 in
 {
-  # evalSchema's two refusals, one of them reached through the deprecated spelling. They are here rather
+  # evalSchema's refusals. They are here rather
   # than under ./tests for the same reason the identity cells are: `tryEval` discards the message,
   # and WHICH refusal fired is the subject.
   flake.testsError.schema-inheritance-refusals = {
@@ -205,30 +205,8 @@ in
       };
     };
 
-    # cxlc0, the deprecated spelling: a kind CYCLE written in that spelling refuses by name, never
-    # recursing. Reading the spelling as `inherits` FORCES each spelled kind's mark (den-hoag-l0y:
-    # telling the tree's own kind from a foreign one decides by mark and `kindEq`), and `evalSchema`
-    # reads `inherits` on its names read, so the cycle partner's own guard refuses first, in the entry
-    # type's wording with the path, before `evalSchema`'s name graph is reached. The members are the
-    # same `[a b]`.
-    test-deprecated-spelling-cycle-refuses-by-name = {
-      expr = evalSchema { } [
-        (
-          { config, ... }:
-          {
-            config.schema.a.imports = [ config.schema.b ];
-            config.schema.b.imports = [ config.schema.a ];
-          }
-        )
-      ];
-      expectedError = {
-        type = "ThrownError";
-        msg = "^gen-schema: kind 'a' reaches a kind with its own content witness through its parents \\(a -> b -> a\\), among kinds \\[a b\\]: either it inherits itself, an inheritance cycle, and a kind may inherit only kinds resolved in a strictly earlier pass; or two kinds named 'a' were declared from one source with the same parent names and the same directly declared option names, which the witness does not tell apart before composition, and giving each such module its own `_file` separates them \\(a module imported by path is named by the `_file` its own content sets, else by its path; an importing module's `_file` does not reach it\\)$";
-      };
-    };
-
-    # den-hoag-8c8pr: on a plain tree a declared `inherits` desugars onto the import the deprecated
-    # spelling makes, so a parent nothing declares has nothing to import and is refused by
+    # den-hoag-8c8pr: on a plain tree a declared `inherits` desugars onto the import of the parent's
+    # applied functor, so a parent nothing declares has nothing to import and is refused by
     # `evalSchema`'s own words, where the parent's options would be read and on the edge view.
     test-plain-undeclared-parent-refuses-by-name = {
       expr = (plainTree [ { config.schema.derived.inherits = [ "nosuch" ]; } ]).derived.options;
@@ -314,10 +292,154 @@ in
     };
   };
 
-  # THE INHERITANCE-CYCLE REFUSAL ON A PLAIN TREE, both spellings under one walk (8c8pr Q-b arm (i),
-  # 2026-09-30): a kind that reaches itself through its parents, declared (`inherits`, desugared onto
-  # the import) or spelled (`imports = [ config.schema.<p> ]`), is refused by name in `evalSchema`'s
-  # wording, where the module system would otherwise recurse uncatchably. The members are named in
+  # A KIND VALUE IN A KIND ENTRY'S `imports` IS REFUSED BY NAME (den-hoag-ufv7b): a kind names its
+  # parents in `inherits`. The walk reaches a kind value at any depth of attrset modules and through
+  # imported files; the refusal fires where `inherits` is read and at every composed read, so a cycle
+  # written that way meets it before any recursion. Each cell's control is the same tree with the
+  # parent declared in `inherits`, which composes.
+  flake.testsError.kind-value-in-imports-refusals =
+    let
+      refuses = kind: values: {
+        type = "ThrownError";
+        msg = "^gen-schema: kind '${kind}': its `imports` carries the kind value ${values}, and a kind names its parents in `inherits`: declare the parent there \\(its name for a kind of this tree, the kind value for one of another\\), never in `imports`$";
+      };
+      composes =
+        t:
+        let
+          r = builtins.tryEval (builtins.attrNames t.derived.options);
+        in
+        r.success
+        &&
+          r.value == [
+            "o_base"
+            "o_derived"
+          ];
+      base.config.schema.base.options.o_base = genMerge.mkOption { type = genMerge.types.str; };
+      derivedWith = up: {
+        config.schema.derived = up // {
+          options.o_derived = genMerge.mkOption { type = genMerge.types.str; };
+        };
+      };
+      declared = plainTree [
+        base
+        (derivedWith { inherits = [ "base" ]; })
+      ];
+      spelled = plainTree [
+        base
+        ({ config, ... }: derivedWith { imports = [ config.schema.base ]; })
+      ];
+      foreign = (plainTree [ base ]).base;
+      viaFiles = files: (plainTree [ { config.schema.derived.imports = files; } ]).derived.options;
+    in
+    {
+      test-a-same-tree-kind-value-is-refused-at-its-options = {
+        expr =
+          assert composes declared;
+          spelled.derived.options;
+        expectedError = refuses "derived" "'base'";
+      };
+      test-a-same-tree-kind-value-is-refused-where-inherits-is-read = {
+        expr =
+          assert composes declared;
+          spelled.derived.inherits;
+        expectedError = refuses "derived" "'base'";
+      };
+      test-a-same-tree-kind-value-is-refused-at-its-mark = {
+        expr =
+          assert composes declared;
+          spelled.derived.__mint.minted;
+        expectedError = refuses "derived" "'base'";
+      };
+      test-a-same-tree-kind-value-is-refused-under-evalSchema = {
+        expr =
+          assert composes (
+            evalSchema { } [
+              base
+              (derivedWith { inherits = [ "base" ]; })
+            ]
+          );
+          evalSchema { } [
+            base
+            ({ config, ... }: derivedWith { imports = [ config.schema.base ]; })
+          ];
+        expectedError = refuses "derived" "'base'";
+      };
+      test-a-foreign-kind-value-is-refused = {
+        expr =
+          assert composes (plainTree [ (derivedWith { inherits = [ foreign ]; }) ]);
+          (plainTree [ (derivedWith { imports = [ foreign ]; }) ]).derived.options;
+        expectedError = refuses "derived" "'base'";
+      };
+      # the walk: a nested attrset module, a kind two files down, a path member, a diamond of files
+      test-a-kind-value-in-a-nested-module-is-refused = {
+        expr =
+          (plainTree [
+            base
+            ({ config, ... }: derivedWith { imports = [ { imports = [ config.schema.base ]; } ]; })
+          ]).derived.options;
+        expectedError = refuses "derived" "'base'";
+      };
+      test-a-kind-value-two-files-down-is-refused = {
+        expr = viaFiles [ ./test-fixtures/cxlc0/nested-kind-top.nix ];
+        expectedError = refuses "derived" "'base'";
+      };
+      test-a-kind-value-as-a-path-member-is-refused = {
+        expr = viaFiles [ (builtins.toFile "kind-path.nix" ''{ kind = "base"; __mint.minted = "m"; }'') ];
+        expectedError = refuses "derived" "'base'";
+      };
+      test-a-diamond-of-files-names-the-kind-once = {
+        expr = viaFiles [
+          ./test-fixtures/cxlc0/diamond-left.nix
+          ./test-fixtures/cxlc0/diamond-right.nix
+        ];
+        expectedError = refuses "derived" "'base'";
+      };
+      # a cycle written as kind values in `imports` meets the refusal, never a recursion
+      test-a-spelled-2-cycle-is-refused = {
+        expr =
+          (plainTree (spelledKinds {
+            a = [ "b" ];
+            b = [ "a" ];
+          })).a.options;
+        expectedError = refuses "a" "'b'";
+      };
+      test-a-spelled-self-cycle-is-refused = {
+        expr =
+          (plainTree (spelledKinds {
+            a = [ "a" ];
+          })).a.options;
+        expectedError = refuses "a" "'a'";
+      };
+      test-a-spelled-3-cycle-is-refused = {
+        expr =
+          (plainTree (spelledKinds {
+            a = [ "b" ];
+            b = [ "c" ];
+            c = [ "a" ];
+          })).a.options;
+        expectedError = refuses "a" "'b'";
+      };
+      test-a-spelled-cycle-is-refused-under-evalSchema = {
+        expr = evalSchema { } (spelledKinds {
+          a = [ "b" ];
+          b = [ "a" ];
+        });
+        expectedError = refuses "a" "'b'";
+      };
+      # one edge declared, one in `imports`, read from either end: the `imports` end is named
+      test-a-mixed-cycle-from-the-declaring-end-is-refused = {
+        expr = (plainTree mixedCycle).a.options;
+        expectedError = refuses "b" "'a'";
+      };
+      test-a-mixed-cycle-from-the-imports-end-is-refused = {
+        expr = (plainTree mixedCycle).b.options;
+        expectedError = refuses "b" "'a'";
+      };
+    };
+
+  # THE INHERITANCE-CYCLE REFUSAL ON A PLAIN TREE (8c8pr Q-b arm (i), 2026-09-30): a kind that
+  # reaches itself through its declared parents (`inherits`, desugared onto the import) is refused by
+  # name in `evalSchema`'s wording, where the module system would otherwise recurse uncatchably. The members are named in
   # sorted order (`evalSchema`'s bracket, whichever member is read), with the path from the kind read.
   flake.testsError.plain-inheritance-cycle-refusals =
     let
@@ -338,24 +460,9 @@ in
           })).a.options;
         expectedError = refuses "a b" "a -> b -> a" "a";
       };
-      test-spelled-2-cycle = {
-        expr =
-          (plainTree (spelledKinds {
-            a = [ "b" ];
-            b = [ "a" ];
-          })).a.options;
-        expectedError = refuses "a b" "a -> b -> a" "a";
-      };
       test-declared-self-cycle = {
         expr =
           (plainTree (declaredKinds {
-            a = [ "a" ];
-          })).a.options;
-        expectedError = refuses "a" "a -> a" "a";
-      };
-      test-spelled-self-cycle = {
-        expr =
-          (plainTree (spelledKinds {
             a = [ "a" ];
           })).a.options;
         expectedError = refuses "a" "a -> a" "a";
@@ -368,24 +475,6 @@ in
             c = [ "a" ];
           })).a.options;
         expectedError = refuses "a b c" "a -> b -> c -> a" "a";
-      };
-      test-spelled-3-cycle = {
-        expr =
-          (plainTree (spelledKinds {
-            a = [ "b" ];
-            b = [ "c" ];
-            c = [ "a" ];
-          })).a.options;
-        expectedError = refuses "a b c" "a -> b -> c -> a" "a";
-      };
-      # one edge declared, one spelled, read from either end
-      test-mixed-cycle-from-the-declaring-end = {
-        expr = (plainTree mixedCycle).a.options;
-        expectedError = refuses "a b" "a -> b -> a" "a";
-      };
-      test-mixed-cycle-from-the-spelling-end = {
-        expr = (plainTree mixedCycle).b.options;
-        expectedError = refuses "a b" "b -> a -> b" "b";
       };
       # the declared 2-cycle read from `b`: the bracket is sorted, so it is `evalSchema`'s `[a b]`
       # from either end, and only the path starts where the read did
@@ -521,11 +610,6 @@ in
         a.inherits = [ s.b ];
         b.inherits = [ "a" ];
       };
-      # a value and the deprecated spelling
-      valdep = s: {
-        a.inherits = [ s.b ];
-        b.imports = [ s.a ];
-      };
       plain = f: builtins.attrNames (plainTree (written f)).a.options;
       staged = f: evalSchema { } (written f);
     in
@@ -542,10 +626,6 @@ in
         expr = plain valname;
         expectedError = refuses "a b" "a -> b -> a" "a";
       };
-      test-plain-value-and-spelling-cycle = {
-        expr = plain valdep;
-        expectedError = refuses "a b" "a -> b -> a" "a";
-      };
       test-evalSchema-value-2-cycle = {
         expr = staged val2;
         expectedError = refuses "a b" "a -> b -> a" "a";
@@ -558,15 +638,11 @@ in
         expr = staged valname;
         expectedError = refuses "a b" "a -> b -> a" "a";
       };
-      test-evalSchema-value-and-spelling-cycle = {
-        expr = staged valdep;
-        expectedError = refuses "a b" "a -> b -> a" "a";
-      };
     };
 
   # `inherits` VALUE ENTRIES (den-hoag-l0y N2), the refused half. A foreign value sharing the mark of
   # the tree's same-named kind is decided by `kindEq`, and an open-content twin is refused by
-  # `kindEq`'s own words, on both spellings; the type-only twin is admitted as the name
+  # `kindEq`'s own words; the type-only twin is admitted as the name
   # (ci/tests/inherits-value-entries.nix). A value that is not a kind is refused by name.
   flake.testsError.inherits-value-entry-refusals =
     let
@@ -593,10 +669,6 @@ in
     {
       test-inherits-open-twin-is-refused = {
         expr = openTwin { inherits = [ foreignO ]; };
-        expectedError = twinRefused;
-      };
-      test-alias-open-twin-is-refused = {
-        expr = openTwin { imports = [ foreignO ]; };
         expectedError = twinRefused;
       };
       # a SELF-NAMED subkind over a `//` copy of a foreign kind: decided by witness (the tree's entry
@@ -719,11 +791,11 @@ in
         options = { };
       };
       sub =
-        spelling: parents:
+        parents:
         (plainTree [
           {
             config.schema.sub = {
-              ${spelling} = parents;
+              inherits = parents;
               options.extra = intOpt;
             };
           }
@@ -732,7 +804,7 @@ in
         (plainTree [
           {
             config.schema.mid = {
-              imports = [ foreignSwapped ];
+              inherits = [ foreignSwapped ];
               options.m = intOpt;
             };
           }
@@ -841,36 +913,21 @@ in
       };
       # S7′ (gate C1): a FOREIGN value decides by no `kindEq`; `formOf` reads its stamp
       test-foreign-swapped-value-refused = {
-        expr = opts (sub "inherits" [ foreignSwapped ]);
+        expr = opts (sub [ foreignSwapped ]);
         expectedError = notBuilt "gen-schema: kind 'sub' inherits" "base";
       };
       test-foreign-added-key-value-refused = {
-        expr = opts (sub "inherits" [ (foreign // { extra2 = 1; }) ]);
+        expr = opts (sub [ (foreign // { extra2 = 1; }) ]);
         expectedError = notBuilt "gen-schema: kind 'sub' inherits" "base";
       };
       test-foreign-swapped-value-refused-where-inherits-is-read = {
-        expr = (sub "inherits" [ foreignSwapped ]).inherits;
+        expr = (sub [ foreignSwapped ]).inherits;
         expectedError = notBuilt "gen-schema: kind 'sub' inherits" "base";
       };
-      # S11 (gate P1): a diamond the fold decides, spelled in `imports`, which meets no `formOf`
-      test-foreign-swapped-diamond-refused-by-the-fold = {
-        expr = opts (
-          sub "imports" [
-            foreign
-            foreignSwapped
-          ]
-        );
-        expectedError = notBuilt "gen-schema: kind 'sub' inherits" "base";
-      };
-      # S12: one parent the fold reaches with no diamond, spelled in `imports` or reached through a
-      # parent; the fold reads every ancestor's stamp on entry
-      test-foreign-swapped-spelled-parent-refused = {
-        expr = opts (sub "imports" [ foreignSwapped ]);
-        expectedError = notBuilt "gen-schema: kind 'sub' reaches 'base' along sub -> base" "base";
-      };
+      # a swapped grandparent: `mid`'s `inherits` reads its stamp on entry
       test-foreign-swapped-grandparent-refused = {
-        expr = opts (sub "inherits" [ mid ]);
-        expectedError = notBuilt "gen-schema: kind 'mid' reaches 'base' along mid -> base" "base";
+        expr = opts (sub [ mid ]);
+        expectedError = notBuilt "gen-schema: kind 'mid' inherits" "base";
       };
       # gate C3: an instance of a swapped kind, refused at the kind's import
       test-instance-of-swapped-kind-refused = {
@@ -1435,14 +1492,14 @@ in
     # The inheritance-cycle walk's two fields are written onto every kind value on both branches
     # (8c8pr Q-b arm (i), 2026-09-30), so a SHORTHAND declaration of either, which the module engine
     # would otherwise read as no module syntax and discard, is refused by name. The control is the
-    # same tree with the parent imported the ordinary way: it composes, so the refusal is the name's.
+    # same tree with the parent declared in `inherits`: it composes, so the refusal is the name's.
     test-kind-imports-is-a-reserved-declaration-key = {
       expr =
         assert
           let
             control = builtins.tryEval (
               builtins.attrNames
-                (plainTree (spelledKinds {
+                (plainTree (declaredKinds {
                   a = [ "b" ];
                   b = [ ];
                 })).a.options
@@ -3517,7 +3574,7 @@ in
         (tree [
           {
             config.schema.${o} = {
-              imports = [ p ];
+              inherits = [ p ];
               options.${o} = intOpt;
             };
           }
@@ -3526,7 +3583,7 @@ in
         a: b:
         (tree [
           {
-            config.schema.d.imports = [
+            config.schema.d.inherits = [
               a
               b
             ];
@@ -3548,7 +3605,7 @@ in
         (plainTreeWith (mkSchemaOption { keySemantics = ks; }) [
           {
             config.schema.sub = {
-              imports = [ baseA ];
+              inherits = [ baseA ];
               options.extra = intOpt;
             };
           }
@@ -3569,7 +3626,7 @@ in
           (gen localOpt)
           {
             config.schema.sub = {
-              imports = [ (tree [ (gen foreignOpt) ]).base ];
+              inherits = [ (tree [ (gen foreignOpt) ]).base ];
               options.s = intOpt;
             };
           }
@@ -3694,14 +3751,15 @@ in
       };
       # K2eq · the same topology, the two `base`s differing only in an option DEFAULT: marks and
       # witnesses both collide, so they share a module key and `d` composed one of them silently.
-      # The ancestor map's fold refuses the pair at `d`'s composed read.
-      test-equal-mark-parents-are-refused-by-the-fold = {
+      # `sub`'s `inherits` decides the foreign `base` against the tree's own by `kindEq`, which
+      # refuses the pair at `d`'s composed read, before the ancestor map's fold meets it.
+      test-equal-mark-parents-are-refused-by-kind-eq = {
         expr =
           assert (forced k2eq.x.options.b.default).value == 443;
           k2eq.d.options.b.default;
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-schema: kind 'd' reaches 'base' along d -> sub -> base and along d -> x -> base: two declarations of 'base' mint one identity and are unequal only at sealed component\\(s\\) 'open.options.b.default': ";
+          msg = "^gen-schema: kindEq: two declarations of 'base' mint one identity and are unequal only at sealed component\\(s\\) 'open.options.b.default': ";
         };
       };
       # An ancestor named as the kind is named as the foreign kind value, at the class check and at
@@ -5352,7 +5410,7 @@ in
       };
       # den-hoag-c2836: the third identity cell. A copy over `__kindAncestors` alone composes (the
       # `collection-in-identity` tree) and is refused wherever an identity is answered, at the door
-      # that reads the parent: `id_hash` on the instance import, `kindEq` by value, the fold in `imports`.
+      # that reads the parent: `id_hash` on the instance import, `kindEq` by value.
       ancestors = door: site: {
         "test-ancestors-copy-${door}-mark-refuses-by-name" = {
           expr = (F.ancestorsCopyTree door).schema.kid.__mint.minted;
@@ -5392,8 +5450,7 @@ in
         expectedError = notBuilt "gen-schema: id_hash" "par";
       };
     }
-    // ancestors "inherits" "gen-schema: kindEq"
-    // ancestors "imports" "gen-schema: kind 'kid' reaches 'par' along kid -> par";
+    // ancestors "inherits" "gen-schema: kindEq";
 
   # A list or attrset collection is a container: a definition of the wrong shape is refused by name
   # (it reached `++`/`//` and aborted uncatchably), and an element or key whose definitions all

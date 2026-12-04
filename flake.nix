@@ -44,6 +44,5 @@
         identity = gen-identity.lib;
         graph = gen-graph.lib;
       };
-      flakeModules.default = ./flakeModule.nix;
     };
 }

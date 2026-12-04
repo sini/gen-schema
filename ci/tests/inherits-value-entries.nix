@@ -1,10 +1,8 @@
 # `inherits` ACCEPTS A KIND VALUE (den-hoag-l0y U2) — the cells that must stay GREEN.
 #
 # A same-tree value is the name (F4). A foreign value is a VALUE entry, distinct from every name in
-# `inherits` and in the `_edges` row's `to`, and composes as itself (N2). The deprecated spelling
-# `imports = [ <value> ]` reads through the same discriminator (K1), so every N2 cell runs on both
-# spellings and the two records must be identical. The by-name refusals (the open twin, a value
-# that is not a kind, the value-spelling cycles) live in `ci/tests-error.nix`.
+# `inherits` and in the `_edges` row's `to`, and composes as itself (N2). The by-name refusals (the
+# open twin, a value that is not a kind, the value-spelling cycles) live in `ci/tests-error.nix`.
 {
   genSchema,
   genMerge,
@@ -34,21 +32,19 @@ let
 
   # the foreign kind: `base` with `b : int`, from a tree of its own
   foreign = (tree [ { config.schema.base.options.b = intOpt; } ]).base;
-  entry =
-    spelling: v:
-    (if spelling == "alias" then { imports = [ v ]; } else { inherits = [ v ]; })
-    // {
-      options.extra = intOpt;
-    };
+  entry = v: {
+    inherits = [ v ];
+    options.extra = intOpt;
+  };
   # a consumer tree holding its OWN `base` (typed `own`), whose `sub` takes `parent` by value
   treeOf =
-    spelling: own: parent:
+    own: parent:
     tree [
       { config.schema.base.options.b = own; }
       (
         { config, ... }:
         {
-          config.schema.sub = entry spelling (if parent == "same" then config.schema.base else parent);
+          config.schema.sub = entry (if parent == "same" then config.schema.base else parent);
         }
       )
     ];
@@ -69,19 +65,17 @@ let
     isAForeign = isA foreign t.sub;
     isALocal = isA t.base t.sub;
   };
-  n2For = spelling: {
+  n2 = {
     # the consumer's `base` is `str`: the foreign `base` is another kind
-    distinct = recordOf (treeOf spelling strOpt foreign);
+    distinct = recordOf (treeOf strOpt foreign);
     # the tree's own kind, by value: the name (F4)
-    same = recordOf (treeOf spelling intOpt "same");
+    same = recordOf (treeOf intOpt "same");
     # the consumer's `base` is an independent construction of the same declaration: one kind by
     # identity law (ADR-0034), so the name
-    typeTwin = recordOf (treeOf spelling intOpt foreign);
-    distinctEntryIsTheValue = kindEq (builtins.head
-      (treeOf spelling strOpt foreign).sub.inherits
-    ) foreign;
+    typeTwin = recordOf (treeOf intOpt foreign);
+    distinctEntryIsTheValue = kindEq (builtins.head (treeOf strOpt foreign).sub.inherits) foreign;
   };
-  n2 = {
+  n2Expected = {
     distinct = {
       inherits = [ "value:foreign" ];
       edges = [ "value:foreign" ];
@@ -107,12 +101,10 @@ let
   };
 
   # the `evalSchema` arm (OQ7): a value entry stages nothing, and composes as itself
-  esOf =
-    spelling:
-    evalSchema { } [
-      { config.schema.base.options.b = strOpt; }
-      { config.schema.sub = entry spelling foreign; }
-    ];
+  esOf = evalSchema { } [
+    { config.schema.base.options.b = strOpt; }
+    { config.schema.sub = entry foreign; }
+  ];
   esRecordOf = t: {
     inherits = map (render t) t.sub.inherits;
     bType = t.sub.options.b.type.name;
@@ -123,32 +115,17 @@ in
 {
   flake.tests.inherits-value-entries = {
     test-inherits-value-entry-is-distinct-from-a-name = {
-      expr = n2For "inherits";
-      expected = n2;
-    };
-    # K1: the deprecated spelling records exactly what `inherits = [ <value> ]` records
-    test-alias-value-entry-is-distinct-from-a-name = {
-      expr = n2For "alias";
-      expected = n2;
+      expr = n2;
+      expected = n2Expected;
     };
     test-evalSchema-arm-accepts-a-value-entry = {
-      expr = {
-        inherits = esRecordOf (esOf "inherits");
-        alias = esRecordOf (esOf "alias");
+      expr = esRecordOf esOf;
+      expected = {
+        inherits = [ "value:foreign" ];
+        bType = "int";
+        isAForeign = true;
+        isALocal = false;
       };
-      expected =
-        let
-          r = {
-            inherits = [ "value:foreign" ];
-            bType = "int";
-            isAForeign = true;
-            isALocal = false;
-          };
-        in
-        {
-          inherits = r;
-          alias = r;
-        };
     };
     # A SELF-NAMED SUBKIND: the declaring kind keeps the foreign value's name (`base` inherits the
     # foreign `base`). The tree's entry at that name is the declaring kind itself, whose mark is in
@@ -162,12 +139,13 @@ in
             options = builtins.attrNames t.base.options;
             isAForeign = isA foreign t.base;
           };
-          decl = spelling: { config.schema.base = entry spelling foreign; };
+          decl = {
+            config.schema.base = entry foreign;
+          };
         in
         {
-          inherits = rec' (tree [ (decl "inherits") ]);
-          alias = rec' (tree [ (decl "alias") ]);
-          evalSchema = rec' (evalSchema { } [ (decl "inherits") ]);
+          inherits = rec' (tree [ decl ]);
+          evalSchema = rec' (evalSchema { } [ decl ]);
         };
       expected =
         let
@@ -183,7 +161,6 @@ in
         in
         {
           inherits = r;
-          alias = r;
           evalSchema = r;
         };
     };
@@ -209,7 +186,7 @@ in
           k =
             (genMerge.evalModuleTree { } [
               { options.schema = mkSchemaOption { inherit mkType; }; }
-              { config.schema.base = entry "inherits" foreign; }
+              { config.schema.base = entry foreign; }
             ]).config.schema.base;
         in
         {
@@ -228,17 +205,15 @@ in
     test-name-held-by-a-descendant-composes-a-foreign-value = {
       expr =
         let
-          t =
-            spelling:
-            tree [
-              {
-                config.schema.base = {
-                  inherits = [ "sub" ];
-                  options.lb = intOpt;
-                };
-              }
-              { config.schema.sub = entry spelling foreign; }
-            ];
+          t = tree [
+            {
+              config.schema.base = {
+                inherits = [ "sub" ];
+                options.lb = intOpt;
+              };
+            }
+            { config.schema.sub = entry foreign; }
+          ];
           rec' = t: {
             inherits = map (render t) t.sub.inherits;
             sub = builtins.attrNames t.sub.options;
@@ -246,30 +221,20 @@ in
             isAForeign = isA foreign t.sub;
           };
         in
-        {
-          inherits = rec' (t "inherits");
-          alias = rec' (t "alias");
-        };
-      expected =
-        let
-          r = {
-            inherits = [ "value:foreign" ];
-            sub = [
-              "b"
-              "extra"
-            ];
-            base = [
-              "b"
-              "extra"
-              "lb"
-            ];
-            isAForeign = true;
-          };
-        in
-        {
-          inherits = r;
-          alias = r;
-        };
+        rec' t;
+      expected = {
+        inherits = [ "value:foreign" ];
+        sub = [
+          "b"
+          "extra"
+        ];
+        base = [
+          "b"
+          "extra"
+          "lb"
+        ];
+        isAForeign = true;
+      };
     };
     # The same topology on the `mkType` arm, with a caller `mkType` whose result shape reads the defs
     # (den-hoag-24zdh): the kind has a WHNF before any parent is classified, so the reach walk reads
@@ -299,7 +264,7 @@ in
                   options.lb = intOpt;
                 };
               }
-              { config.schema.sub = entry "inherits" foreign; }
+              { config.schema.sub = entry foreign; }
             ]).config.schema;
         in
         {
@@ -356,7 +321,7 @@ in
                 options.kinds = genMerge.mkOption {
                   type = T.lazyAttrsOf (mkSchemaEntryType { });
                 };
-                config.kinds.sub = entry "inherits" foreign;
+                config.kinds.sub = entry foreign;
               }
             ]).config.kinds.sub;
         in

@@ -5,8 +5,8 @@
 # node, so `base` reached on two paths composes once, and a second construction of it at that node
 # is refused by name.
 #
-# The readers: a mixed-depth diamond's child, the tree returned mounted beside a child, both
-# deprecated spellings, and a SHALLOWER kind holding a deeper kind of its own tree (an option default,
+# The readers: a mixed-depth diamond's child, the tree returned mounted beside a child, the value
+# spelling of `inherits`, and a SHALLOWER kind holding a deeper kind of its own tree (an option default,
 # an instance type), whose closure must read the same tree its caller does.
 {
   lib,
@@ -108,32 +108,29 @@ let
       }
     ];
 
-  # `x` reaches `base` through a VALUE read off the tree being declared, in either spelling; `d`
-  # declares both by name
-  spelledBy =
-    spelling:
-    evalSchema { } [
-      root
-      { config.schema.base = baseDecl true; }
-      (
-        { config, ... }:
-        {
-          config.schema.x = {
-            ${spelling} = [ config.schema.base ];
-            config.trail = [ "x" ];
-          };
-        }
-      )
+  # `x` reaches `base` through a VALUE read off the tree being declared; `d` declares both by name
+  spelled = evalSchema { } [
+    root
+    { config.schema.base = baseDecl true; }
+    (
+      { config, ... }:
       {
-        config.schema.d = {
-          inherits = [
-            "base"
-            "x"
-          ];
-          config.trail = [ "d" ];
+        config.schema.x = {
+          inherits = [ config.schema.base ];
+          config.trail = [ "x" ];
         };
       }
-    ];
+    )
+    {
+      config.schema.d = {
+        inherits = [
+          "base"
+          "x"
+        ];
+        config.trail = [ "d" ];
+      };
+    }
+  ];
   spelledRead = t: {
     x = count "base" (compose [ t.x ]).trail;
     d = count "base" (compose [ t.d ]).trail;
@@ -332,19 +329,9 @@ in
       };
     };
 
-    # G6: the deprecated spelling `imports = [ config.schema.base ]` reads the one `base`.
-    test-the-imports-spelling-reads-the-one-construction = {
-      expr = spelledRead (spelledBy "imports");
-      expected = {
-        x = 1;
-        d = 1;
-        beside = 1;
-      };
-    };
-
     # G6b: the value spelling `inherits = [ config.schema.base ]` reads the one `base`.
     test-the-value-spelled-inherits-reads-the-one-construction = {
-      expr = spelledRead (spelledBy "inherits");
+      expr = spelledRead spelled;
       expected = {
         x = 1;
         d = 1;

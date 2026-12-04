@@ -33,14 +33,14 @@ let
     else
       v.__kindAncestors ? ${mark k} && kindEq v.__kindAncestors.${mark k} k;
 
-  # ── C3 · a depth-2 diamond: `d` spells `x` and `y`, each spelling a `p` from its own tree ─────────
+  # ── C3 · a depth-2 diamond: `d` inherits `x` and `y`, each inheriting a `p` from its own tree ─────────
   pOf = d: (tree [ { config.schema.p.options.base = openInt d; } ]).p;
   mid =
     p: o:
     (tree [
       {
         config.schema.${o} = {
-          imports = [ p ];
+          inherits = [ p ];
           options.${o} = intOpt;
         };
       }
@@ -49,7 +49,7 @@ let
     a: b:
     (tree [
       {
-        config.schema.d.imports = [
+        config.schema.d.inherits = [
           a
           b
         ];
@@ -72,7 +72,7 @@ let
     (treeWith (mkSchemaOption { keySemantics = ks; }) [
       {
         config.schema.sub = {
-          imports = [ baseA ];
+          inherits = [ baseA ];
           options.extra = intOpt;
         };
       }
@@ -91,7 +91,7 @@ let
     (gen T.str)
     {
       config.schema.sub = {
-        imports = [ baseInt ];
+        inherits = [ baseInt ];
         options.s = intOpt;
       };
     }
