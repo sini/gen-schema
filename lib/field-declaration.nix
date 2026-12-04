@@ -52,16 +52,6 @@ in
   # importing this module directly, which is what the suite does.
   inherit renderAt;
 
-  # ── THE RETIRED NAMES ──
-  # Tombstones rather than silent aliases, as `ref` in ./ref.nix: the old names inverted the primary
-  # (a value denoting a node is a declaration; the name written at a use site is a reference, Neron
-  # et al. 2015), so each is refused by name and the refusal names its replacement. Published values,
-  # not lambdas, so reaching a name refuses as well as applying it; no message interpolates anything.
-  fieldRef = throw "gen-schema: `fieldRef` is renamed `mkFieldDeclaration`. The value it builds is a declaration (Neron et al. 2015), so its constructor is `mkFieldDeclaration <instance> <path>`; the arguments and the behaviour are unchanged.";
-  isFieldRef = throw "gen-schema: `isFieldRef` is renamed `isFieldDeclaration`; the predicate and its behaviour are unchanged.";
-  fieldRefsIn = throw "gen-schema: `fieldRefsIn` is renamed `fieldDeclarationsIn`; the scan and its behaviour are unchanged.";
-  fieldRefMarker = throw "gen-schema: `fieldRefMarker` is renamed `fieldDeclarationMarker`; the marker key is now `__genSchemaFieldDeclaration`.";
-
   # mkFieldDeclaration aspect path -> field declaration record
   #   `aspect` is the TARGET INSTANCE. Parameter and record field carry that name because the
   #   incumbent consumer addresses aspects and states its provenance records over it; nothing here

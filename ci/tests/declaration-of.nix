@@ -3,9 +3,7 @@
 # declaration value (a registry instance), a `setOf` over the same kind with a duplicate, and the
 # direct mode over a registry. Both written forms resolve to the instance.
 #
-# The old name `ref` is a tombstone: reaching it and applying it are both refused, catchably. WHICH
-# refusal fired is pinned in ../tests-error.nix (`declaration-of-refusals`) and at the root seam by
-# the harness-generated `root-surface-retired.test-retired-ref`.
+# The old name `ref` is no published name (den-hoag-ufv7b).
 {
   genSchema,
   genMerge,
@@ -108,20 +106,14 @@ in
         direct = "declarationOf";
       };
     };
-    # The tombstone refuses on access and on application, and an argument that cannot be coerced to
-    # a string still meets a catchable refusal (the message interpolates nothing). The live control
-    # beside them is the new name answering in the same shape.
-    test-old-name-refused-catchably = {
+    # The old name is absent, not refused; the live control beside it is the new name answering.
+    test-old-name-is-no-name = {
       expr = {
-        access = refused genSchema.ref;
-        apply = refused (genSchema.ref "host");
-        lambdaArg = refused (genSchema.ref (x: x));
+        old = genSchema ? ref;
         control = refused (declarationOf "host");
       };
       expected = {
-        access = false;
-        apply = false;
-        lambdaArg = false;
+        old = false;
         control = true;
       };
     };
