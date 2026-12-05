@@ -6456,4 +6456,65 @@ in
         expectedError = err "gen-merge: a definition for option `collections.c.default' is not of type `non-empty (list of string)'.";
       };
     };
+
+  # A REGISTRY IS AN OPTION DECLARATION, AND A DECLARATION IN A `type` SLOT IS REFUSED (den-hoag-glzkb).
+  # `mkInstanceRegistry` returns `merge.mkOption { … }`, a `_type = "option"` record; its type is `.type`.
+  # The declaration in an option's `type` slot is a category error on both engines: gen-merge's engine
+  # refuses it by name (`typeDefect`), and nixpkgs' engine reads `type.deprecationMessage` off the
+  # record and aborts, uncatchably, exactly as it does on its own twin (`lib.mkOption` inside
+  # `lib.mkOption`'s `type`). The nixpkgs abort is parity (ADR-0039: nixpkgs does not serve its twin),
+  # not a gen defect. The outer constructor of the nixpkgs cell is gen-merge's `mkOption`, so a guard
+  # added there moves that cell and not its twin. The served crossings are pinned in
+  # `ci/tests/registry-foreign-mount.nix`.
+  flake.testsError.registry-in-a-type-slot =
+    let
+      schema = evalSchema { } [
+        { config.schema.node.options.addr = genMerge.mkOption { type = genMerge.types.str; }; }
+      ];
+      reg = mkInstanceRegistry { } schema.node;
+      defs = {
+        config.nodes.n1.addr = "10.0.0.1";
+      };
+      nixpkgsRead =
+        decl:
+        (lib.evalModules {
+          modules = [
+            { options.nodes = decl; }
+            defs
+          ];
+        }).config.nodes.n1.addr;
+      aborts = {
+        type = "EvalError";
+        msg = "attribute 'deprecationMessage' missing";
+      };
+    in
+    {
+      test-a-registry-in-a-type-slot-is-refused-in-gen = {
+        expr =
+          (genMerge.evalModuleTree { } [
+            { options.nodes = genMerge.mkOption { type = reg; }; }
+            defs
+          ]).config.nodes.n1.addr;
+        expectedError = {
+          type = "ThrownError";
+          msg = "^gen-merge: option `nodes' declares a `type' that is a tagged `option' value, not a type$";
+        };
+      };
+      test-a-registry-in-a-type-slot-aborts-in-nixpkgs-as-its-twin = {
+        expr = nixpkgsRead (genMerge.mkOption { type = reg; });
+        expectedError = aborts;
+      };
+      test-the-nixpkgs-twin-in-a-type-slot-aborts = {
+        expr = nixpkgsRead (
+          lib.mkOption {
+            type = lib.mkOption {
+              type = lib.types.attrsOf (
+                lib.types.submodule { options.addr = lib.mkOption { type = lib.types.str; }; }
+              );
+            };
+          }
+        );
+        expectedError = aborts;
+      };
+    };
 }
