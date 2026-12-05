@@ -17,8 +17,9 @@ let
     isRefined
     getRefinements
     checkRefinements
-    refinements
     ;
+  # The stock refinements are gen-types' value, which gen-schema publishes (P3 row 17).
+  inherit (genSchema) refinements;
 
   # Single refinement
   refinedPort = types.refined genMerge.types.int {

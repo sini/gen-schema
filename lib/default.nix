@@ -11,6 +11,7 @@ let
   methods = import ./methods.nix { inherit prelude merge; };
   validate = import ./validate.nix {
     inherit prelude;
+    inherit (merge) types;
     inherit (entryType) isSchemaKind;
   };
   # Named for the field it produces, and for the one thing both its bindings agree on. It was
@@ -275,7 +276,9 @@ in
     fieldDeclarationsIn
     fieldDeclarationMarker
     ;
-  inherit (refinedLib) refinements checkRefinements;
+  inherit (refinedLib) checkRefinements;
+  # gen-types' stock refinements, the one value (den-hoag-7gp66 P3 row 17); `refined` stays gen-schema's.
+  inherit (merge.types) refinements;
   inherit (refinedLib.types) refined;
   inherit (blameLib) blame;
   inherit (mixinLib)

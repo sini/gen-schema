@@ -463,20 +463,6 @@ let
       ) refs
     );
 
-  refinements = {
-    tcpPort = {
-      check = self: self > 0 && self < 65536;
-      message = "must be a valid TCP port (1-65535)";
-    };
-    nonEmpty = {
-      check = self: self != "";
-      message = "must not be empty";
-    };
-    positive = {
-      check = self: self > 0;
-      message = "must be positive";
-    };
-  };
 in
 {
   inherit
@@ -485,7 +471,6 @@ in
     getRefinements
     isRefined
     checkRefinements
-    refinements
     ;
   types.refined = mkRefinedType;
 }

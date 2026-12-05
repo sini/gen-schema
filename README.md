@@ -1844,7 +1844,7 @@ genSchema.formatErrors failures                      # → human-readable string
 genSchema.defaultOnError left                        # throws with formatted errors
 ```
 
-The base validator constructors, **gen-schema-owned** (relocated from [gen-algebra](https://github.com/sini/gen-algebra) on 2026-06-26). `mkValidator`'s `pred` receives the instance config and returns bool; declare via `schema.<kind>.validators = [ (genSchema.mkValidator ...) ]`. `runValidators` evaluates them across a registry into an Either; `validateInstances` (below) is the kind-driven wrapper most consumers use.
+The base validator constructors (relocated from [gen-algebra](https://github.com/sini/gen-algebra) on 2026-06-26). `runValidators` and `formatErrors` are [gen-types](https://github.com/sini/gen-types)' values, reached through gen-merge's `types` and published unchanged; `mkValidator` and `defaultOnError` are gen-schema's own, so their refusals name gen-schema (`gen-schema.mkValidator`, `schema validation failed`). `mkValidator`'s `pred` receives the instance config and returns bool; declare via `schema.<kind>.validators = [ (genSchema.mkValidator ...) ]`. `runValidators` evaluates them across a registry into an Either; `validateInstances` (below) is the kind-driven wrapper most consumers use.
 
 ### `mkIdentityModule` / `mkStrictModule`
 
@@ -1965,7 +1965,7 @@ construction serves the accepted value.
 
 ### `refinements`
 
-Built-in reusable refinements: `tcpPort`, `nonEmpty`, `positive`. Use with `genSchema.refined` to avoid repeating common predicates.
+Built-in reusable refinements: `tcpPort`, `nonEmpty`, `positive`. Use with `genSchema.refined` to avoid repeating common predicates. They are gen-types' records, reached through gen-merge's `types`, so `genSchema.refinements` and gen-types' `refinements` are one value.
 
 ### `blame`
 
@@ -2081,7 +2081,7 @@ lib/
   strict.nix         — mkStrictModule (closed-world freeform rejection)
   ref.nix            — schema.declarationOf (dual-mode cross-instance references, getRefKind)
   methods.nix        — schemaFn, mkMethodsModule (method option/config generation)
-  validate.nix       — mkValidator, runValidators, formatErrors, defaultOnError (base) + validateInstances, mkFieldValidator, filterValidators (schema-specific)
+  validate.nix       — mkValidator, defaultOnError (base; runValidators, formatErrors bound from gen-types) + validateInstances, mkFieldValidator, filterValidators (schema-specific)
   refined.nix        — refined (refinement contracts, § Findler 2002 / § Rondon 2008)
   blame.nix          — blame (field-level error attribution)
   mixin.nix          — mkMixin, composeMixins, beta, applyMixin (§ Bracha 1990)

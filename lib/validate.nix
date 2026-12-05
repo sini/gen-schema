@@ -8,11 +8,19 @@
 #
 # Base constructors relocated from gen-algebra/module so gen-schema owns its full
 # module-system surface; gen-algebra is the pure algebra root.
+#
+# `runValidators` and `formatErrors` are gen-types' values, reached through gen-merge's `types`
+# (den-hoag-7gp66 P3 row 17): the two libraries' definitions were measured equal, so gen-schema
+# binds the one value rather than keeping a copy. `mkValidator` and `defaultOnError` stay here,
+# because their refusals name gen-schema's door and wording, which callers and cells pin.
 {
   prelude,
+  types,
   isSchemaKind,
 }:
 let
+  inherit (types) runValidators formatErrors;
+
   # --- Base constructors (gen-schema-owned) ---
 
   # ONE REQUIRED RECORD (den-hoag-7gp66 P2, R7(a), the shape of gen-types' own `mkValidator`): the
@@ -34,36 +42,6 @@ let
       (v: {
         inherit (v) name pred message;
       });
-
-  runValidators =
-    kind: validators: instances:
-    let
-      failures = prelude.concatLists (
-        prelude.mapAttrsToList (
-          name: instance:
-          prelude.concatMap (
-            v:
-            if v.pred instance then
-              [ ]
-            else
-              [
-                {
-                  inherit kind name;
-                  validator = v.name;
-                  inherit (v) message;
-                }
-              ]
-          ) validators
-        ) instances
-      );
-    in
-    if failures == [ ] then { right = instances; } else { left = failures; };
-
-  formatErrors =
-    failures:
-    prelude.concatMapStringsSep "\n" (
-      f: "  ${f.kind} '${f.name}': ${f.validator} — ${f.message}"
-    ) failures;
 
   defaultOnError =
     left:
