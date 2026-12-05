@@ -321,28 +321,28 @@ otherwise exempt them for carrying the prefix that marks a key as none of gen-sc
 **Instance value shape**: `{ _identity; id_hash; name; <declared options>; <methods>; }`. `name`
 defaults to the registry key.
 
-**`__` keys crossing the boundary** (R12 stated contracts; the census that reads these lines takes the
+**`__` and `_` keys crossing the boundary** (R12 stated contracts; the census that reads these lines takes the
 first line of each). This library also writes gen-types' checker identity fields (`__mint`,
 `__payload`, `__sealed`, `__okAt`) on `refined` through gen-types' `mkIdentity` (`lib/refined.nix`),
 and `__okAt` on every kind value through gen-types' `identityGuard` (`lib/entry-type.nix`, both
 branches, binding `kindOkAt`; reserved as a collection and computed-field key); their owner states
 those contracts.
 
-- `__sealed` — writer `mkSchemaEntryType` (`lib/entry-type.nix`), reader `kindEq` (same file); read by gen-select (`lib/default.nix`, its kind comparison):
+- `__sealed`: its contract line is gen-algebra's. Here it is written by `mkSchemaEntryType` (`lib/entry-type.nix`) and read by `kindEq` (same file):
   the sealed subjects of a kind value, a thunk forced only when two kinds are compared: sealed types
   and functions, and one per-construction closure per open-module content path (`open.*`). A kind
   value carries `__mint`, so gen-merge's `types.anything` (and `attrsOf`/`listOf anything`) carries
   it whole and comparing it with itself decides `true` on every evaluator
   (`kind-mark-cplus.test-kind-reflexive-under-anything-transport`). Kind values
   also carry caller-computed fields, so the key stays under `__` to stay disjoint from them.
-- `__kindImports` — writer `mkSchemaEntryType` (`lib/entry-type.nix`, both branches), reader `kindAncestors` (same file):
+- `__kindImports` — writer `mkSchemaEntryType` (`lib/entry-type.nix`, both branches), reader `kindAncestors` (same file); read by gen-select (ci, `ci/tests/subkind.nix`), which has no gen-schema input:
   a kind's parent kind VALUES in either spelling, spelled (`kindImports`), the foreign value entries
   and, on a tree, the declared names it holds. Reserved as a collection, computed-field and declaration key.
 - `__kindCycleParents` — writer `mkSchemaEntryType` (`lib/entry-type.nix`, both branches, binding `cycleParents`), readers `inheritanceCycle` and `formOf`'s reach step (`reachesThis`, same file, one walk):
   a kind's parents as written, before `formOf` decides any value, so reading it forces no mark; the
   inheritance-cycle walk of every kind below reads it (den-hoag-l0y G1). Reserved as a collection,
   computed-field and declaration key.
-- `__kindAncestors` — writer `mkSchemaEntryType` (`lib/entry-type.nix`, both branches, binding `kindAncestors`), reader the class check (`classDefects`, same file) and the selector operator to come:
+- `__kindAncestors` — writer `mkSchemaEntryType` (`lib/entry-type.nix`, both branches, binding `kindAncestors`), reader the class check (`classDefects`, same file) and the selector operator to come; named by gen-select (`lib/match.nix`, the `sel.subkind` refusal, and its ci), which has no gen-schema input, so plain data is its interface:
   the kind's transitive ancestors as a map from mark to ancestor kind VALUE, read per kind value and
   never memoised by mark; a mark reached twice is decided by `sealedCollisionEq` (den-hoag-l0y).
   Reserved as a collection, computed-field and declaration key.
@@ -353,7 +353,7 @@ those contracts.
   per-field witness (gen-merge's `_checkWitness`) beside gen-types' own stamp (`__typeSelf`); both are
   declared through `__witness` (below), so gen-algebra's `conservativeEq` reads either. Reserved as a
   collection, computed-field and declaration key.
-- `__witness` — writer `mkSchemaEntryType` (`lib/entry-type.nix`, both branches, binding `completed`, beside `__kindSelf`); read by gen-algebra `conservativeEq` (`lib/intensional.nix`):
+- `__witness`: its contract line is gen-algebra's. Here it is written by `mkSchemaEntryType` (`lib/entry-type.nix`, both branches, binding `completed`, beside `__kindSelf`):
   the kind value's witness declaration, `{ completion = "__kindSelf"; }` (`kindWitness`, private): it
   names the completion stamp for gen-algebra's one equality, which refuses a `//` copy of a kind value
   by name, as `kindEq` does through `stampOk`. Data, so inert under `==` and in every walker. Reserved
@@ -366,6 +366,42 @@ those contracts.
 - `__schema` — writer `types.refined` (`lib/refined.nix`), readers `getRefinements`, `isRefined` and the bridge (`lib/refined.nix`, `lib/bridge.nix`):
   refinement metadata added onto a FOREIGN option-type record, so it must stay disjoint from that
   record's own keys.
+- `__kindContextFree` — writer `mkSchemaEntryType` (`lib/entry-type.nix`, the default branch, binding `contextFree`), reader the same binding on each kind below, through the parent's `__kindSelf`; read by gen-demo (C85, `cells/dunder-contracts.nix`):
+  whether the kind's own construction read no context (no inheritance cycle, no injected module, no
+  layer-refused key, every parent context-free), so a kind below may build its introspection as a
+  layer over its parents'. Reserved as a computed-field key (`kindResultKeys`).
+- `__kindLineage` — writer `mkSchemaEntryType` (`lib/entry-type.nix`, both branches), reader `kindAncestors` (same file) on each kind below, through the parent's `__kindSelf`; read by gen-demo (C85, `cells/dunder-contracts.nix`):
+  the kind's decided ancestors BY NAME, behind `resolvedOnly`: what a child merges instead of
+  re-walking the ancestry, so a kind pays its parents, not its ancestry (den-hoag-f1iza M2). Reserved
+  as a computed-field key.
+- `__isMixin` — writers `mkMixinCore` and `composeMixins` (`lib/mixin.nix`), reader `beta` (same file), which asserts it:
+  the mark of a mixin value, a record a consumer composes and applies (`applyMixin`); under `__` so it
+  stays disjoint from the mixin's own `requires`, `provides`, `kinds` and `name`.
+- `_kindNames` — writer `mkSchemaOptionCore` (`lib/entry-type.nix`, from `kindNames`), readers `mkSchemaEntryTypeCore`'s tree reads (same file), `evalSchemaCore` (`lib/eval-schema.nix`) and `renderDocs` (`lib/docs.nix`); read by gen-aspects (ci, `ci/tests/schema-integration.nix`), gen (`ci/rehost-den-parity.nix`) and gen-scope (`examples/sql-schema`):
+  every kind name in the schema. It and the six options below are schema introspection: each is an
+  option with `internal = true`, `readOnly = true` and a `description`, set from one derivation. The
+  `_` reserves the name against a user's kind names in the same freeform attrset: a kind named with a
+  leading `_` is refused by name on every kind-derived read.
+- `_topology` — writer `mkSchemaOptionCore` (`lib/entry-type.nix`, from `topology`); read by gen (`ci/rehost-den-parity.nix`) and gen-scope (`examples/sql-schema`):
+  the parent-child nesting, `{ <kind> = { parent; children; }; }`.
+- `_edges` — writer `mkSchemaOptionCore` (`lib/entry-type.nix`, from `edges`); read by gen (`ci/rehost-den-parity.nix`) and gen-scope (`examples/sql-schema`):
+  parent, inherits and ref edges in one list, each tagged `type` (Neron 2015's P and I edges); the
+  graph gen-graph's combinators traverse.
+- `_roots` — writer `mkSchemaOptionCore` (`lib/entry-type.nix`, from `roots`); read by gen (`ci/rehost-den-parity.nix`) and gen-scope (`examples/sql-schema`):
+  the kinds with no parent in the topology.
+- `_leaves` — writer `mkSchemaOptionCore` (`lib/entry-type.nix`, from `leaves`); read by gen (`ci/rehost-den-parity.nix`):
+  the kinds with no children in the topology.
+- `_declarationKeys` — writer `mkSchemaOptionCore` (`lib/entry-type.nix`, from `declarationKeys`, the guard's own derivation); read by gen-aspects (ci, `ci/tests/construction-formals.nix`):
+  the admissible non-collection keys of a kind declaration (gen-merge's `moduleSyntax.structured`).
+- `_reservedCollectionKeys` — writer `mkSchemaOptionCore` (`lib/entry-type.nix`, from `reservedCollectionKeys`); read by gen-aspects (ci, `ci/tests/construction-formals.nix`):
+  the collection names refused by name at construction, for a consumer that GENERATES collection names.
+- `_identityKeys` — writer `mkInstanceTypeCore` (`lib/instance.nix`, a read-only internal option, default `identityKeys`), reader `isCanonicalOf` (`lib/ref.nix`, `resolve`'s canonical test); written by gen-prelude's ci fixtures (`ci/tests/door.nix`):
+  the closed identity-key set an instance is minted over. A registry member without it is refused by
+  name as a resolve target.
+- `_identity` — writer `mkIdentityModule` (`lib/id-hash.nix`, `options._identity`), readers `mkIdentityModule`'s `id_hash` and `identityHashForKind` (same file):
+  an instance's identity record, a `lazyAttrsOf (listOf str)` leaf closed to `keys`; `keys` names the
+  identity keys explicitly. The hash takes `"_identity"` as the label of the kind's component, which
+  no identity key can spell.
 
 ## Entry points by task
 
