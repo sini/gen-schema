@@ -15,11 +15,14 @@
 # because their refusals name gen-schema's door and wording, which callers and cells pin.
 {
   prelude,
-  types,
+  merge,
   isSchemaKind,
 }:
 let
-  inherit (types) runValidators formatErrors;
+  # Selected off `merge`: threading `merge.types` in as an argument and inheriting from it counted
+  # one thunk more on the process plane.
+  runValidators = merge.types.runValidators;
+  formatErrors = merge.types.formatErrors;
 
   # --- Base constructors (gen-schema-owned) ---
 
