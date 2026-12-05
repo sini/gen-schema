@@ -73,7 +73,7 @@ The authoring surface is small — most schemas are built from these constructor
 | Constructor                         | Role                                                                                                               |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `mkSchemaOption`                    | Declares the `schema` option (holds all kinds; carries `strict`, `baseModule`, `collections`, `computed` settings) |
-| `mkInstanceRegistry`                | Turns a kind into an `attrsOf` registry of instances, with `refs`, `derive`, and validator pipeline                |
+| `mkInstanceRegistry`                | An option declaration (not a type; its type is `.type`) for a kind's instances, with `refs`, `derive`, validators  |
 | `mkInstanceType`                    | The single-instance submodule type (identity + strict injected), used by registries                                |
 | `declarationOf` / `setOf` / `toSet` | Cross-instance references (deferred or direct) and identity-deduplicated collections                               |
 | `schemaFn`                          | Declarative methods on a kind, with named args auto-resolved from instance config                                  |
@@ -2137,10 +2137,10 @@ refinement record's `check` (a refinement that is not such a record is refused a
 
 ## Testing
 
-511 tests via nix-unit across 112 suites in `ci/tests/` — both figures are command output rather
-than hand-maintained prose: `nix-unit --flake ./ci#tests` ⇒ `511/511 successful` (exit 0, `00ba0d8`), and
-`git ls-tree --name-only HEAD ci/tests/ | grep -c '\.nix$'` ⇒ `112`, which is also the number of
-distinct suites the runner reports. Covering kinds, extension, strict validation, instances, identity hashing, cross-instance refs (deferred/direct/self-referential coerce, `listOf`/`setOf`/`nullOr` wrappers), collections and computed fields, methods, mixins, refinement contracts, blame, validators, derive hooks, codec round-trips, topology/edges introspection, and docs generation.
+1436 tests via nix-unit across 186 suites, collected from 181 files in `ci/tests/` — all three figures are command
+output rather than hand-maintained prose: `nix-unit --flake ./ci#tests` ⇒ `1436/1436 successful` (exit 0) in 186
+distinct suites, and `git ls-tree --name-only HEAD ci/tests/ | grep -c '\.nix$'` ⇒ `181`. The suite count is not
+the file count: a file may declare more than one suite. Covering kinds, extension, strict validation, instances, identity hashing, cross-instance refs (deferred/direct/self-referential coerce, `listOf`/`setOf`/`nullOr` wrappers), collections and computed fields, methods, mixins, refinement contracts, blame, validators, derive hooks, codec round-trips, topology/edges introspection, and docs generation.
 
 Run the itemized suite, behind the read-roots guard:
 
