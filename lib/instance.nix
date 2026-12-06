@@ -27,7 +27,7 @@
   refinedLib,
 }:
 let
-  # OPTIONS FIRST, then the kind (den-hoag-7gp66 P2, rules 2 and 4): `mkInstanceType { extraModules?;
+  # OPTIONS FIRST, then the kind: `mkInstanceType { extraModules?;
   # strict?; specialArgs?; } kind`. The options are one closed set, a `prelude.door` refused by name
   # and catchably at `mkInstanceType opts`'s own WHNF; the kind value is the subject, last. The core
   # below keeps its native defaulted formals (`strict` defaults from the kind), now reached only
@@ -80,25 +80,25 @@ let
       identityKeys = identityKeysForKind { inherit specialArgs; } kindValue;
       # Once per TYPE, not once per instance: the operand check and the module value are shared.
       identityModule = mkIdentityModule kindValue identityKeys;
-      # THE COMPLETION STAMP (den-hoag-1a4f6), read where the kind's module is imported: the import
+      # THE COMPLETION STAMP, read where the kind's module is imported: the import
       # is the kind's `__functor`, the original module, so a `//` copy of the kind would otherwise
       # build instances of the original and drop the caller's change. Lazy and once per TYPE, forced
       # at the first instance's import, at config-demand time; never at the guard above, which runs
       # at option-DECLARATION time and must not force the kind's slots. `stampOk` here is the CONTENT stamp
-      # (`stampImportOk`, den-hoag-9zyp7): no identity cell (`__mint`, `__sealed`, `__kindAncestors`) is read, so none is demanded.
+      # (`stampImportOk`): no identity cell (`__mint`, `__sealed`, `__kindAncestors`) is read, so none is demanded.
       importedKind =
         if kindValue ? __kindSelf && !(stampOk kindValue) then
           stampRefusal "gen-schema: mkInstanceType" kindValue
         else
           kindValue;
-      # THE INSTANCE TYPE IS MINTED OVER WHAT ITS MODULE SET IS BUILT FROM (den-hoag-dwln8, ADR-0034):
+      # THE INSTANCE TYPE IS MINTED OVER WHAT ITS MODULE SET IS BUILT FROM (ADR-0034):
       # the kind (a member, by its mark, its sealed subjects propagating), `strict` inert, `extraModules`
       # sealed per component; `specialArgs` and the refused keys enter through gen-merge's own args. Never
       # over the module list this file constructs from them, which is one sealed function gen-schema wrote
       # and so minted every instance type, of any kind, one type. The statement is TOTAL over the module
       # function below: it reads nothing else but library code, and an input added there is owed here.
       # Two reads in it are not inputs of their own: `refused` is a library constant, and the guard's
-      # `args.specialArgs` read (den-hoag-b7v1h) is the type's own `specialArgs`, which enters the mint
+      # `args.specialArgs` read is the type's own `specialArgs`, which enters the mint
       # through gen-merge's `specialArgs` arg and only refuses, never changing a value.
       # A `//` copy of the kind failing the completion stamp enters as a record with no mark, so it never
       # claims the original's identity; its import is refused below as before.
@@ -128,7 +128,7 @@ let
     # behind an `if specialArgs == { }` — one path, so every instance gen-schema builds goes through
     # the same construction and the empty case is not a second, untested one.
     #
-    # ★ THE INSTANCE REFUSES A CALLER'S `config`, `options` AND `prefix` (den-hoag-58bib β). Its own modules read
+    # ★ THE INSTANCE REFUSES A CALLER'S `config`, `options` AND `prefix`. Its own modules read
     # `config` to bind the kind argument and the identity, and gen-merge serves a caller's base module
     # args as nixpkgs serves them, so the type states the three keys and gen-merge refuses each by name
     # on presence wherever a caller's args join it: this `withArgs`, a returned type's `withArgs`, a
@@ -147,7 +147,7 @@ let
       (merge.refusingSubmodule stated refused (
         # The stated set, enforced where it protects: the instance's own evaluation, whichever engine runs it
         # and whichever join reached it, including a redeclaration beside a nixpkgs `submoduleWith', whose join
-        # is nixpkgs' record and carries no set (den-hoag-b7v1h). The test spells the three keys rather than
+        # is nixpkgs' record and carries no set. The test spells the three keys rather than
         # closing over `refused`, so an instance allocates nothing for it (perf-bench `schemaHosts`); the
         # list is read only on the refusal's path.
         { name, config, ... }@args:
@@ -437,7 +437,7 @@ let
       deferredCoerce = deferredBindings;
     };
 
-  # OPTIONS FIRST, then the kind (den-hoag-7gp66 P2, rules 2 and 4): `mkInstanceRegistry { … } kind`,
+  # OPTIONS FIRST, then the kind: `mkInstanceRegistry { … } kind`,
   # the self-referential idiom reading `mkInstanceRegistry { } config.schema.host`. The options are one
   # closed set, a `prelude.door` refused by name and catchably at `mkInstanceRegistry opts`'s own WHNF,
   # which never reads the kind, so the deferred guard below keeps its timing.
@@ -445,7 +445,7 @@ let
   # The kind-first call `mkInstanceRegistry kindValue { … }` is refused by name when the kind comes
   # through the module's own `config` (gen-merge's declaration guard) or from a closed evaluation
   # (this door). Through a `let` knot over the SAME evaluation, `eval.config.schema.host`, it aborts
-  # uncatchably (den-hoag-ht5ar). Argued impossibility (ADR-0013 form): the option record's WHNF is in
+  # uncatchably. Argued impossibility (ADR-0013 form): the option record's WHNF is in
   # the declaration spine `eval.config` waits on, and telling a kind from an options set needs a read
   # of an operand at that WHNF, so the knot on whichever operand is read is the cycle. Reading the
   # first operand (this door) puts the abort on the kind-first order. Reading the second puts it on the
@@ -757,9 +757,9 @@ let
       # forces, so building the record against the self-referential idiom
       # `options.hosts = mkInstanceRegistry {} eval.config.schema.host` still needs no `kindValue`
       # (constructing the record reads a config value before `eval`'s options phase has run; an
-      # eager guard here recurses infinitely, den-hoag-fvxh measured it). A raw `.default` read
+      # eager guard here recurses infinitely, as measured). A raw `.default` read
       # that bypasses `apply` forces the thunk, so it refuses by name on a non-kind, where it once
-      # returned `{ }` (den-hoag-cxlc0). A registry nothing reads costs nothing new, and a registry
+      # returned `{ }`. A registry nothing reads costs nothing new, and a registry
       # over a genuine kind still defaults to `{ }`. Every other in-contract read goes through
       # `apply` (below): a name-set read there answers the definitions' names and reads no kind, and
       # an element read carries the unconditional guard.
@@ -770,7 +770,7 @@ let
           inherit strict specialArgs;
         }
       );
-      # ★ THE NAME SET IS THE DEFINITIONS', as the `mkInstanceType` sibling's is (den-hoag-2vo1m).
+      # ★ THE NAME SET IS THE DEFINITIONS', as the `mkInstanceType` sibling's is.
       # Every stage of the pipeline maps over `instances` and adds or drops no name, so its output's
       # key set is stated here as the input's rather than read off the pipeline, which reads the kind.
       # A kind decided by the registry's own names (`config.reg ? h1`) therefore composes; every

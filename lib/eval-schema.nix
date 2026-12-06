@@ -23,7 +23,7 @@
   inheritedModule,
 }:
 let
-  # OPTIONS FIRST, `modules` LAST (den-hoag-7gp66 P2, R7, as gen-merge's `evalModuleTree`):
+  # OPTIONS FIRST, `modules` LAST (as gen-merge's `evalModuleTree`):
   # `evalSchema { schemaOption?; specialArgs?; } modules`. The options are one closed set, a
   # `prelude.door` refused by name and catchably at `evalSchema opts`'s own WHNF, so `evalSchema
   # { specialArgs = …; }` is a value a caller can map over module lists. The module list is the
@@ -53,7 +53,7 @@ let
       # was given, so args stated here would be threaded nowhere and the kind tree would diverge
       # exactly as if none had been supplied — the very failure this channel exists to remove,
       # reappearing at the one call that states both. Refused where the caller states it, as a
-      # `refusingSubmodule`'s `withArgs` refuses a key the type states (den-hoag-58bib β).
+      # `refusingSubmodule`'s `withArgs` refuses a key the type states.
       resolvedSchemaOption =
         if schemaOption == null then
           mkSchemaOption { inherit specialArgs; }
@@ -80,7 +80,7 @@ let
       names = evalAt [ ];
       kindNames = names._kindNames;
       # Every kind value carries `inherits`: the entry type writes it on both branches. A VALUE entry
-      # (a foreign kind, den-hoag-l0y) is already minted, so it is strictly earlier and stages
+      # (a foreign kind) is already minted, so it is strictly earlier and stages
       # nothing: the entry type composes it, and the name graph reads names only.
       parentsOf = k: builtins.filter builtins.isString names.${k}.inherits;
 
@@ -135,7 +135,7 @@ let
           k:
           map (p: {
             # the resolver's provenance: the kind entry reads it to tell a resolved parent from one
-            # nothing read (den-hoag-8c8pr)
+            # nothing read
             _file = inheritsResolvedFile k p;
             config.schema.${k} = {
               imports = [ (inheritedModule k p tree.${p}) ];

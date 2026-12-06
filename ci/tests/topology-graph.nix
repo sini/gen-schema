@@ -1,4 +1,4 @@
-# den-hoag-4kh.53.51. The containment topology is gen-graph's computation, and its answers are the
+# The containment topology is gen-graph's computation, and its answers are the
 # ones the hand-rolled folds it replaced gave.
 #
 # The DELEGATION cell is the only one that can tell "computed by gen-graph" from "computed

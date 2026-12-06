@@ -1,4 +1,4 @@
-# den-hoag-px98p: a schema option declared twice as ONE construction is one option. Its introspection
+# A schema option declared twice as ONE construction is one option. Its introspection
 # is defined once and reads as it does declared once; two constructions are refused at the option.
 # Before it, the type merge unioned the two module sets, the introspection module was imported twice,
 # and every read-only introspection field refused "defined 2 times".
@@ -67,8 +67,7 @@ in
     };
     # `readOnly` is what refuses a well-typed write to a derived output, declared once or twice;
     # with it dropped the write is published as a derived key. The attrset-kind input is a COMPANION,
-    # not a discriminator: `listOf str` refuses it whatever `readOnly` says
-    # (den-hoag-collectionkeys-collision-oracle-25mae, O6).
+    # not a discriminator: `listOf str` refuses it whatever `readOnly` says.
     test-introspection-stays-read-only = {
       expr = {
         typedWriteOnce = read (once ++ typedWrite) "_collectionKeys";
@@ -84,7 +83,7 @@ in
       };
     };
     # The option's type is its entry type's construction only while the two constructors accept one
-    # formal set. Before P1 (den-hoag-7gp66) that was a runtime `builtins.functionArgs` comparison;
+    # formal set. Before the door checks that was a runtime `builtins.functionArgs` comparison;
     # both doors are now bare `args:` lambdas (P1's catchable-refusal door shape), so `functionArgs`
     # reads `{}` for both and the comparison would hold vacuously rather than state anything.
     # Retargeted to the behavior the invariant is FOR: both doors admit the identical known field set,

@@ -1,4 +1,4 @@
-# den-hoag-registry-types-outside-kind-d24lq: a deferred `declarationOf "<kind>"` resolves only through
+# A deferred `declarationOf "<kind>"` resolves only through
 # a registry binding, so a value merged where nothing binds it is refused rather than admitted raw.
 # The in-kind rows are the controls: a refuse-everything implementation reds them.
 {

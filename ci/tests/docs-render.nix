@@ -30,7 +30,7 @@ let
 
   rendered = renderDocs eval.config.schema;
 
-  # den-hoag-p2ld: docs.nix used to drop any field named with a leading underscore,
+  # docs.nix used to drop any field named with a leading underscore,
   # regardless of whether it was actually marked `internal`. A user-declared field
   # that merely happens to start with `_` must render like any other field — only
   # the `internal` flag (and the always-excluded `id_hash`) may exclude it.

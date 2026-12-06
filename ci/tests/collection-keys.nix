@@ -1,4 +1,4 @@
-# den-hoag-4kh.53.55: the collection key set is a projection gen-schema derives, consumes
+# The collection key set is a projection gen-schema derives, consumes
 # and never named. `_collectionKeys` publishes it at the post-evaluation position, from the
 # same `mkAllCollections` derivation the entry type extracts with — so a consumer standing on
 # `config.schema` reads the set instead of re-declaring it (den-hoag's `schemaCollectionKeys`
@@ -83,7 +83,7 @@ let
     };
   };
 
-  # den-hoag-6vgwm. THE ANTI-OVER-FIRE CENSUS. `mkAllCollections` refuses 21 names that
+  # THE ANTI-OVER-FIRE CENSUS. `mkAllCollections` refuses 21 names that
   # collide with gen-schema's own vocabulary, and a door that refuses too much is exactly as much a
   # failure as one that refuses too little — a guard that threw on every collection would satisfy
   # every error-plane cell of that class and fail only here. These six are the census of every
@@ -111,7 +111,7 @@ let
     }
   ];
 
-  # den-hoag-25mae. A user kind NAMED AFTER a declared internal introspection option. Every
+  # A user kind NAMED AFTER a declared internal introspection option. Every
   # existing cell for this behaviour observes the internal names as OPTION DECLARATIONS, on a
   # schema where no user kind carries one -- this is the collision input, and nothing exercised
   # it. `host` is load-bearing: without it `_kindNames` reads `[ ]`, which is also what a fixture
@@ -216,7 +216,7 @@ in
     ];
   };
 
-  # O7 (den-hoag-6vgwm) -- the DISCRIMINATING half of the reserved-collection door. O5 above and the
+  # O7 -- the DISCRIMINATING half of the reserved-collection door. O5 above and the
   # three cells at `ci/tests-error.nix`'s `collection-key-collision-refusals` all say the door
   # REFUSES; only this one says what it must still ADMIT, and every live consumer name in the
   # ecosystem is in the list. Red it by widening `reservedCollectionKeys` with any of these ten:
@@ -237,10 +237,10 @@ in
     ];
   };
 
-  # The reserved set is PUBLISHED for the reason `_collectionKeys` and `_declarationKeys` are
-  # (den-hoag-4kh.53.55): a consumer that generates collection names needs the set it must avoid
+  # The reserved set is PUBLISHED for the reason `_collectionKeys` and `_declarationKeys` are:
+  # a consumer that generates collection names needs the set it must avoid
   # without re-deriving it from `lib/entry-type.nix`. One part is `declarationKeys`, one part
-  # gen-merge's published `moduleSyntax.shorthandMeta` (den-hoag-1n12c: DERIVED here, not restated
+  # gen-merge's published `moduleSyntax.shorthandMeta` (DERIVED here, not restated
   # — the module-key half is gen-merge's to name, not a literal frozen against it), and one part
   # restated as `kindResultKeys` and `schemaEntryFormals` -- pinned here so no part moves unremarked.
   flake.tests.collection-keys.test-reserved-collection-keys-published = {
@@ -270,7 +270,7 @@ in
           "refinements"
           "refs"
           "strict"
-          # the construction formals not already above (den-hoag-q17cc)
+          # the construction formals not already above
           "baseModule"
           "collections"
           "computed"

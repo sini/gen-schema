@@ -1,4 +1,4 @@
-# AN INSTANCE TYPE IS IDENTIFIED BY WHAT IT IS CONSTRUCTED FROM (den-hoag-dwln8, ADR-0034). The instance
+# AN INSTANCE TYPE IS IDENTIFIED BY WHAT IT IS CONSTRUCTED FROM (ADR-0034). The instance
 # type mints over its constructor `gen-schema.instance`, the kind (a member, by its mark), `strict`
 # (inert) and `extraModules` (sealed), never over the module list gen-schema writes from them. So
 # instance types of different kinds mint apart, twins of one kind are one type, and a kind embedding an
@@ -7,7 +7,7 @@
 # name at gen-types' depth bound; the kinds around it still mint, guarded by the kind's `__okAt`.
 #
 # An embedding option declared TWICE, or redeclared beside a plain submodule (A10), reaches the mark through
-# gen-merge's union, which states its join (`gen-merge.submodule-join`, den-hoag-2vtgj) over the two
+# gen-merge's union, which states its join (`gen-merge.submodule-join`) over the two
 # declarations, each a member by its mark: two such kinds embedding different kinds read two marks, `kindEq`
 # decides them, and the foreign key splits where the mark does. Instances of the two kinds holding the same
 # data read two `id_hash`es; that reading keys off a kind mark whose `__sealed` is non-empty (the rebuilt

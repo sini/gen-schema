@@ -1,5 +1,5 @@
-# A declaration value resolves only when it IS a member of the target registry (den-hoag-a4158;
-# den-hoag-2zjg1 arm (B)). One fixture, all three modes: direct (`declarationOf <registry>`),
+# A declaration value resolves only when it IS a member of the target registry.
+# One fixture, all three modes: direct (`declarationOf <registry>`),
 # immediate (`refs.f = config.X`) and deferred (`refs.f = { deferred = true; … }`). Member cells stop
 # an implementation that refuses every value; refusal cells stop one that admits every value; the
 # canonical-entry cell stops one that checks membership but still serves the value it was handed.

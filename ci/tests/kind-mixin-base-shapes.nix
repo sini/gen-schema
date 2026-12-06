@@ -1,5 +1,5 @@
 # A kind's mixins over each shape of `baseModule`, and on the `mkType` arm: carried, or refused by name,
-# never dropped (den-hoag-8kdu2). The fixture kind `user` holds `lst = [ "own" ]`; the mixin reads
+# never dropped. The fixture kind `user` holds `lst = [ "own" ]`; the mixin reads
 # nothing off the base and contributes `lst = [ "mx" ]` and an option `mxo`. Five readers, which must
 # agree: `pub` the published collection, `seen` a `computed` hook, `opt` `mxo` among `options`, `inst`
 # `config.mxo` of an instance in gen's engine, `mark` the provenance mark.

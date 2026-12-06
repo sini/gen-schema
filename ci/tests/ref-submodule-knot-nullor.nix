@@ -7,12 +7,12 @@ let
   inherit (genSchema) evalSchema mkInstanceRegistry declarationOf;
   t = genMerge.types;
 
-  # A kind option whose submodule's module set reads back into the registry being built (den-hoag-dqw5z):
+  # A kind option whose submodule's module set reads back into the registry being built:
   # its imports are a function of every host's value. The completion stamp compares the kind's `refs`
   # at the first instance import, and `refs` asks every option type whether it carries a ref, so a
   # reading of the submodule's `nestedTypes` (its own module set evaluated) re-enters the registry.
   # Here the submodule is a member, under nullOr: deciding the container's identity reads the
-  # member's stamp, which must force no cell its completion's identity does not cover (den-hoag-6d5r3).
+  # member's stamp, which must force no cell its completion's identity does not cover.
   schema = evalSchema { } [
     {
       config.schema.host = {

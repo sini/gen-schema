@@ -1,4 +1,4 @@
-# `_identity` is a closed `lazyAttrsOf (listOf str)` leaf, not a submodule (den-hoag-xzchx arm 4).
+# `_identity` is a closed `lazyAttrsOf (listOf str)` leaf, not a submodule.
 #
 # The record is closed to `keys` by the option's own `apply`, not by a nested declaration plane, so
 # the cells below pin the three things the leaf owns that nothing else in this suite pinned: the

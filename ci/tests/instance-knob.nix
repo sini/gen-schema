@@ -13,7 +13,7 @@ let
       default = d;
     };
 
-  # den-hoag-2vo1m: THE KNOB. A kind read off the tree that declares the construct can be defined by
+  # THE KNOB. A kind read off the tree that declares the construct can be defined by
   # that tree's own config. The registry and its `mkInstanceType` sibling answer every shape the same.
   kindDecl = {
     options.schema = mkSchemaOption { };

@@ -1,4 +1,4 @@
-# A REGISTRY MOUNTED IN NIXPKGS' `lib.evalModules`: the crossings that serve (den-hoag-glzkb).
+# A REGISTRY MOUNTED IN NIXPKGS' `lib.evalModules`: the crossings that serve.
 #
 # `mkInstanceRegistry` returns an option DECLARATION (`merge.mkOption { … }`, `_type = "option"`), and
 # its type is the record's `.type`. The type carries nixpkgs' option-type protocol, so it mounts in a

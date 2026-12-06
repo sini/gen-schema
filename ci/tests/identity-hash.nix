@@ -88,10 +88,10 @@ let
   intAt2 = mkFloatEval genIntOpt 2;
   intAt3 = mkFloatEval genIntOpt 3;
 
-  # den-hoag-376hw. A leading underscore is not a reservation in FIELD space: the schema's
+  # A leading underscore is not a reservation in FIELD space: the schema's
   # reserved-name mechanism ranges over KIND names (`lib/entry-type.nix`, `reservedKindNames`),
   # while a kind's primitive options leave identity only by the declared `identity = false` opt-out
-  # (`internal` is presentation only, den-hoag-udh9m). A declared primitive `_legacyId` is
+  # (`internal` is presentation only). A declared primitive `_legacyId` is
   # distinguishing content and must enter the preimage; before the prefix clause left
   # `isPrimitiveOption` these two instances hashed identically, and identically to
   # `evalNoUnderscore` below, which never declares the field at all.

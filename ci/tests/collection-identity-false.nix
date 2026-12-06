@@ -7,7 +7,7 @@
 let
   inherit (genSchema) mkSchemaOption mkInstanceRegistry kindEq;
 
-  # den-hoag-ux9xg: a kind's collection holds a value that reads an instance the kind types. Declared
+  # A kind's collection holds a value that reads an instance the kind types. Declared
   # `identity = false`, the collection is outside the kind's identity, so importing the kind into
   # `igloo` reads none of it, as nixpkgs' twin (a submodule beside a list option) never does. Three
   # shapes, one per read that took the contents through the mark: `plain` (the import's completion

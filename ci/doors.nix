@@ -1,4 +1,4 @@
-# THE DOOR TABLE (den-hoag-7gp66 P1, then P2) — one row per record-taking step gen-schema publishes,
+# THE DOOR TABLE — one row per record-taking step gen-schema publishes,
 # read by `ci/tests/door-checks.nix` (catchability) and `ci/tests-error.nix` (the refusal bytes). It
 # lives outside ./tests so the harness does not collect it as a test module.
 #

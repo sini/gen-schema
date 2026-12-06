@@ -1,9 +1,9 @@
-# `declarationOf` — the type of a field holding a declaration (den-hoag-2zjg1). One fixture, both
+# `declarationOf` — the type of a field holding a declaration. One fixture, both
 # modes: a deferred field bound through `refs`, written once by identifier (a reference) and once by
 # declaration value (a registry instance), a `setOf` over the same kind with a duplicate, and the
 # direct mode over a registry. Both written forms resolve to the instance.
 #
-# The old name `ref` is no published name (den-hoag-ufv7b).
+# The old name `ref` is no published name.
 {
   genSchema,
   genMerge,

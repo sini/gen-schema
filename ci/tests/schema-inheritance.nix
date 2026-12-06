@@ -115,7 +115,7 @@ let
       ]
       ++ modules
     )).config.schema;
-  # An `mkType` result that publishes no collections (den-hoag-fwoa8's shape).
+  # An `mkType` result that publishes no collections.
   bareMkTypeOpt = mkSchemaOption {
     mkType =
       { defs, ... }:
@@ -143,7 +143,7 @@ let
       // collections;
   };
 
-  # ── den-hoag-8c8pr: the plain tree's desugar ─────────────────────────────────────────────────
+  # ── the plain tree's desugar ─────────────────────────────────────────────────
   plainTree =
     modules:
     (genMerge.evalModuleTree { } ([ { options.schema = mkSchemaOption { }; } ] ++ modules))
@@ -504,7 +504,7 @@ in
       ];
     };
 
-    # den-hoag-fwoa8: an `mkType` kind whose result publishes no collections still carries its
+    # An `mkType` kind whose result publishes no collections still carries its
     # declared parents, so `evalSchema` resolves them and the parent's option reaches an instance.
     # The discriminator is the same tree with `inherits` dropped.
     test-mktype-without-collections-composes =
@@ -524,7 +524,7 @@ in
         };
       };
 
-    # den-hoag-8c8pr, S1: the same kind shape carries its `parent`, so `_topology` reads the declared
+    # The same kind shape carries its `parent`, so `_topology` reads the declared
     # container rather than `null`. The discriminator is a published-collections `mkType`, which
     # read it before.
     test-mktype-without-collections-publishes-parent = {
@@ -552,7 +552,7 @@ in
         expected = true;
       };
 
-    # ── den-hoag-8c8pr: a declared `inherits` on a plain tree (one `evalSchema` did not build) ─────
+    # ── a declared `inherits` on a plain tree (one `evalSchema` did not build) ─────
     # It is desugared onto the import of the parent's applied functor, read off the same tree, so
     # the parent composes. Its declaration reads as before.
     test-plain-inherits-reads-its-declaration-and-composes =
@@ -686,7 +686,7 @@ in
     # Two trees' same-named kinds that each compose a parent carry two marks, so two module keys, and
     # both compose where one instance imports both; and a kind importing another tree's same-named
     # kind is not a cycle (the cycle walk compares witnesses, which differ too). `_module` is the
-    # engine-owned group gen-merge serves, as nixpkgs does (den-hoag-a67l3).
+    # engine-owned group gen-merge serves, as nixpkgs does.
     test-same-named-kinds-of-two-trees-both-compose = {
       expr =
         builtins.attrNames
@@ -847,8 +847,8 @@ in
           forgeBefore = "REFUSED";
         };
       };
-    # Every kind publishes `__keyEq` on its RECORD, never in the module its functor returns
-    # (den-hoag-e5whp): nixpkgs collects only the result, where `__keyEq` is an unsupported attribute.
+    # Every kind publishes `__keyEq` on its RECORD, never in the module its functor returns:
+    # nixpkgs collects only the result, where `__keyEq` is an unsupported attribute.
     # The result carries the reference key and nothing gen-merge alone reads; a parentless kind's
     # record carries the same comparison, so the record's names never depend on its parents.
     test-the-keyed-kind-publishes-key-eq-on-its-record = {
@@ -896,7 +896,7 @@ in
         "other"
       ];
     };
-    # An instance read composes beside another tree's kind (den-hoag-9zyp7 OQ2): `host`'s collection
+    # An instance read composes beside another tree's kind: `host`'s collection
     # reads an instance of `host`, and `host` inherits another tree's kind. Named `box`, it meets
     # nothing by name, so no mark is read at the import. The CONTROL of `tests-process`'s
     # `inheriting-same-name-residue`, where the other kind is named `host` and the read still recurses.
@@ -954,7 +954,7 @@ in
         held = [ "10.0.1.1" ];
       };
     };
-    # THE CALLER'S `defs` SHAPE IS ONE SHAPE ON BOTH PATHS (den-hoag-4d2zs): the raw defs, then the
+    # THE CALLER'S `defs` SHAPE IS ONE SHAPE ON BOTH PATHS: the raw defs, then the
     # parents as ONE nested def, whether the desugar or `evalSchema`'s pass resolved them. The
     # discriminator is `leaf`, which inherits nothing and so receives no nested def. It reads the
     # per-def count and the nesting only: the nested def's inner order is each resolver's own.
@@ -1153,7 +1153,7 @@ in
           ];
         };
       };
-    # The resolver's provenance counts on the resolver's def alone (den-hoag-5n8ey). A def that carries
+    # The resolver's provenance counts on the resolver's def alone. A def that carries
     # the string for a DECLARED parent with a value the resolver never writes does not make the desugar
     # skip that parent: the parent composes beside the def's own keys, on the default arm, an `mkType`
     # arm and the staged path. The control is a module with a `_file` of its own choosing.
@@ -1214,7 +1214,7 @@ in
           };
       };
     # The three conjuncts of the resolver's shape and its file are each pinned by a cell that a
-    # build dropping that conjunct fails (den-hoag-5n8ey). Every def below keeps its declared parent
+    # build dropping that conjunct fails. Every def below keeps its declared parent
     # `site` and gains the def's own imported option, so a skipped parent or a lost import shows.
     test-a-def-under-its-own-file-with-the-resolver-shape-keeps-the-parent =
       let

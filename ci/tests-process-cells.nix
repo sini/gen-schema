@@ -56,7 +56,7 @@ let
     };
   };
 
-  # den-hoag-a7c9r U1 · `n` parentless kinds of four `str` options and no collection: every inert
+  # `n` parentless kinds of four `str` options and no collection: every inert
   # component that is `null` or `[ ]` enters by one tag minted once per evaluation, so the component
   # mints are one per kind (its option types) plus the two constants.
   componentKinds =
@@ -126,7 +126,7 @@ let
         ]).config.hosts;
     in
     builtins.deepSeq (builtins.seq t.sub.__mint.minted (builtins.mapAttrs (_: h: h.b + h.s0) reg)) n;
-  # den-hoag-f1iza G1 · ONE HOST of the deepest kind of a `k`-deep chain (k_i inherits k_{i-1}, four `str`
+  # ONE HOST of the deepest kind of a `k`-deep chain (k_i inherits k_{i-1}, four `str`
   # options each): an instance in gen's engine, every option value and its `id_hash` read (an identity read,
   # which demands the kind's mark and so every ancestor's). The value is the count of options served their
   # definition, `4 k`; the runner reads the cost as the process's thunks.
@@ -175,7 +175,7 @@ let
         ]).config.h;
     in
     builtins.seq h.id_hash (builtins.length (builtins.filter (o: h.${o} == "${o}-v") allOpts));
-  # den-hoag-t7pc7 · ONE kind under a schema of `c` collections, each declaring `merge`, the first defined
+  # ONE kind under a schema of `c` collections, each declaring `merge`, the first defined
   # by the kind: its reference key read, the key nixpkgs dedups the kind by, which reads the schema's
   # construction digest over every collection. The value is `c`; the runner reads the cost as the
   # process's thunks.
@@ -207,7 +207,7 @@ let
         ]).config.schema.k;
     in
     builtins.seq (k.__functor k { }).key (builtins.length names);
-  # A refined type's predicate applications (den-hoag-refined-outside-kind-silent-1jlsq): the spy
+  # A refined type's predicate applications: the spy
   # refinement traces `label` once per application, so the label's count is the cost.
   T = merge.types;
   spyPos = {
@@ -245,7 +245,7 @@ in
   );
   component-mints-one-kind = componentKinds 1;
   component-mints-four-kinds = componentKinds 4;
-  # den-hoag-a7c9r V1-a C2 · two constructions of one `mkType`-arm declaration (two schema evaluations),
+  # Two constructions of one `mkType`-arm declaration (two schema evaluations),
   # each construction's mark read, then both imported into gen's engine: they meet at the declaration's
   # node, `decide` tells them apart, and gen-merge reads each record's key and mark to refuse the second
   # by name. Each construction's mark is minted once, whether `__mint` or the record reads it. (One
@@ -320,11 +320,11 @@ in
     2
     3
   ];
-  # den-hoag-ux9xg · THE GUARD: a collection NOT declared `identity = false` holding a value that reads
+  # THE GUARD: a collection NOT declared `identity = false` holding a value that reads
   # its own instance's `id_hash` (the selfId class, an ADR-0025 item 1 enumerated exception, 9zyp7 OQ4):
   # the identity read has no solution and aborts uncatchably on every evaluator; the abort names the
   # kind, the collection and the declaration that takes it out of the identity. (A collection reading
-  # only the instance's other fields is served: den-hoag-9zyp7 arm C and OQ2.)
+  # only the instance's other fields is served.)
   collection-identity-guard =
     (merge.evalModuleTree { } [
       (
@@ -347,7 +347,7 @@ in
         }
       )
     ]).config.hosts.igloo.id_hash;
-  # den-hoag-ux9xg C1 · a computed field on a schema that declares a collection `identity = false` is
+  # A computed field on a schema that declares a collection `identity = false` is
   # minted over the declaration with that collection taken out; a `computed` partial there aborts, and
   # the abort names the kind and the computed field.
   computed-projection-attribution =
@@ -363,7 +363,7 @@ in
         config.schema.host.tags = [ "x" ];
       }
     ]).config.schema.host.__mint.minted;
-  # den-hoag-ux9xg C1 · the same partial `computed`, met through an INSTANCE read: the stamp's path
+  # The same partial `computed`, met through an INSTANCE read: the stamp's path
   # forces the sealed subject, and the abort still names the kind and the computed field.
   computed-projection-instance =
     (merge.evalModuleTree { } [
@@ -386,7 +386,7 @@ in
         }
       )
     ]).config.hosts.igloo.id_hash;
-  # den-hoag-9zyp7 OQ2 · THE RESIDUE, pinned at its class: a kind whose identity-bearing collection
+  # THE RESIDUE, pinned at its class: a kind whose identity-bearing collection
   # reads an instance of itself composes (gen-demo), but where the kind also inherits ANOTHER tree's
   # kind of the same name, the two meet by name (`__keyEq.meeting`), the meeting forces the mark, and
   # the read recurses uncatchably, as before the meeting. An open ADR-0039 rule (1) defect; a move
@@ -434,7 +434,7 @@ in
         }
       )
     ]).config.hosts.igloo.addr;
-  # den-hoag-ux9xg C1 · THE GUARD with a collection whose name sorts after every built-in (`zones`
+  # THE GUARD with a collection whose name sorts after every built-in (`zones`
   # after `validators`): the attribution does not depend on where the collection's tag sorts.
   collection-identity-guard-sorted-last =
     (merge.evalModuleTree { } [

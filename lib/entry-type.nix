@@ -28,7 +28,7 @@
 }:
 let
   # One partial application for every kind, so the constant tags it mints are minted once per
-  # evaluation, not once per kind (den-hoag-a7c9r).
+  # evaluation, not once per kind.
   preimageOf = componentsPreimage identity.hashIdentity;
   # ★ THE PROVENANCE MARK (ADR-0034), minted at the ONE site every kind value reaches — both
   # declaration shapes arrive at `mkSchemaEntryType`'s merge, `mkSchemaOption` directly and
@@ -58,7 +58,7 @@ let
   # Hoisted beside `mkAllCollections` for the reason that one is: the label list is ONE derivation
   # read by both arms of the merge, not two spellings of one preimage. `attrNames` is already
   # sorted, so no sort is added.
-  # ★ (c+), den-hoag-markof-partial-preimage-znfjq. THE KIND'S DISTINGUISHING CONTENT, as
+  # ★ (c+). THE KIND'S DISTINGUISHING CONTENT, as
   # components, from ONE plane per arm — the option tree, the collections, `keySemantics`, `refs`
   # and the computed fields. `markOf` mints over the components' TAGS and the kind value carries
   # their SEALED subjects (`__sealed`) for `kindEq`; both come out of one `componentsPreimage` call,
@@ -107,7 +107,7 @@ let
   );
   # A type record with no minted identity, unmigrated or unmintable: the mint refuses it either way,
   # so declaring it sealed moves no tag. The REGIME is still the mint's per-component tag
-  # (den-hoag-markof-partial-preimage-znfjq, ruling (c+): decided by the mint unless the constructor
+  # (the (c+) ruling: decided by the mint unless the constructor
   # declares it) — this reads it, it does not declare it; what the grammar declares is the POSITION
   # of the records (`recordsOf` below), which is what `comparedTyped` needs.
   # A type CARRYING A MARK enters by it, sealed subjects and all (`componentsPreimage` propagates
@@ -119,7 +119,7 @@ let
     || !(t ? __mint && builtins.isAttrs t.__mint && t.__mint ? minted)
     || (identityOf t ? unmigrated);
 
-  # ★ AN OPTION ENTERS THE MARK BY ITS `type` ALONE (den-hoag-pa887, arm A). Every other attribute of
+  # ★ AN OPTION ENTERS THE MARK BY ITS `type` ALONE. Every other attribute of
   # a declaration — `default`, `defaultText`, `description`, `example`, `readOnly`, `apply`,
   # `visible`, `internal`, `identity`, any attribute gen-merge does not know — and the option's
   # kind-level VALUE may be written in a function module over an instance's `config`
@@ -132,7 +132,7 @@ let
   # the mint as before. What distinguishes a term written over `config` is its enclosing function
   # module, already a sealed component (`modules`).
   # ⇒ each such attribute, and each kind-level definition, enters by its PATH as a sealed component
-  # (den-hoag-egei0, ADR-0034's sealed limb per component): the mark carries the marker, so a kind
+  # (ADR-0034's sealed limb per component): the mark carries the marker, so a kind
   # with a default and one without mint apart, and two kinds whose open paths agree share a mark and
   # are REFUSED BY NAME at `open.*` by `kindEq`, never merged (`kind-mark-cplus`,
   # `test-open-content-*`). ⇒ the COST, a named refusal class: two independent constructions of one
@@ -140,11 +140,11 @@ let
   # kind value with itself is decided. Its only remedy is a sealed-literal constructor that puts an
   # inert literal into the mark.
 
-  # ★ THE COMPARED SUBJECT OF A SEALED COMPONENT HOLDING TYPE RECORDS (den-hoag-6b5ia). A type record
+  # ★ THE COMPARED SUBJECT OF A SEALED COMPONENT HOLDING TYPE RECORDS. A type record
   # is cyclic (`functor.type`), so a bare `==` between two constructions can recurse until the
   # evaluator aborts, uncatchably, past `sealedCollisionEq`'s `tryEval`. `records` are the type
   # records this plane's grammar places in `v`; gen-merge's `closuresFirst` decides on their closures
-  # first, the subject `constructionRelation` compares by (den-hoag-bfc0k). A member of `records`
+  # first, the subject `constructionRelation` compares by. A member of `records`
   # that is not a record (`type = "str"`) contributes no closures there. The value is compared whole:
   # a type record carries no refusal-valued field (the identity demand is gen-types' `idOf`, a
   # function). The four positions: an option's
@@ -162,7 +162,7 @@ let
   # `option.type` (the option's own `description`, a type under any other key); a collection member;
   # a functor module. Closing it without moving a value needs an evaluator-observable value identity
   # (a visited set), which pure Nix does not expose; a bounded finiteness walk closes it at a value
-  # move (den-hoag-8owed arm G, owed an owner reading). This enumeration is 8owed's arm (A),
+  # move (owed an owner reading). This enumeration is the other arm,
   # defaulted, reversible.
   comparedTyped = records: v: merge.closuresFirst records v;
 
@@ -223,7 +223,7 @@ let
         }
       ];
 
-  # The PATHS of an open module's content beyond an option's `type` (den-hoag-egei0): another
+  # The PATHS of an open module's content beyond an option's `type`: another
   # attribute of a declaration, a kind-level definition (a structured module's `meta` included,
   # which gen-merge's `configOf` folds into its config), and every kind-level `_module` key but
   # `freeformType` (a component of its own, below). Presence only, read by `attrNames`,
@@ -305,7 +305,7 @@ let
         value = p;
       }) (prelude.concatMap openPathsOf open)
     );
-  # ★ THE OWN OPTIONS (den-hoag-a7c9r). The tree is the MERGED one, evaluated with the parents present
+  # ★ THE OWN OPTIONS. The tree is the MERGED one, evaluated with the parents present
   # as every instance evaluates it, so a declaration reading its parent (`options.x.type`,
   # `config.flag`) is as total as the published plane. An option a parent publishes at the same
   # path with a type of the same mark is that parent's, carried by its mark (`planeOf`'s `parents`), and
@@ -347,11 +347,11 @@ let
       )
     ) parents;
 
-  # THE LAYERED INTROSPECTION (den-hoag-f1iza M1). A def declares from its own text alone when it is an
+  # THE LAYERED INTROSPECTION. A def declares from its own text alone when it is an
   # attrset carrying none of the keys gen-merge's closure reads (`moduleSyntax.closure`: it imports, keys,
   # requires or removes no other module), applies nothing (`__functor`) and sets no module argument
   # (`_module`): no `options`, `config` or argument is in scope for it, so it meets no sibling. The
-  # closure's keys are read off gen-merge, never restated (den-hoag-1n12c).
+  # closure's keys are read off gen-merge, never restated.
   layerRefusedKeys = builtins.listToAttrs (
     map
       (name: {
@@ -397,7 +397,7 @@ let
       else
         a // b // builtins.listToAttrs subs;
 
-  # A kind's OWN defs (den-hoag-a7c9r), for its plane's `modules`: the first `n` of `strippedDefs` (its
+  # A kind's OWN defs, for its plane's `modules`: the first `n` of `strippedDefs` (its
   # declared defs; the desugared parents follow them) less every parent `evalSchema` injected (decided by
   # `file` alone, as the `mkType` arm's nesting decides them). A parent enters the plane by its mark. At
   # library scope, so a kind with no parent allocates nothing for it.
@@ -491,11 +491,11 @@ let
         ++ spread [ "refs" ] (e: [ e.type ]) refs
         ++ spread [ "computed" ] (_: [ ]) computed
         ++ [
-          # ★ A FUNCTION MODULE IS OPEN CONTENT, SO ITS SUBJECT IS ALLOCATED BY THIS CALL (den-hoag-a7c9r).
+          # ★ A FUNCTION MODULE IS OPEN CONTENT, SO ITS SUBJECT IS ALLOCATED BY THIS CALL.
           # A function module is a lambda or any attrset carrying `__functor`: a SUPERSET of nixpkgs'
           # `lib.isFunction`, which also asks the `__functor` to be callable. What it
           # contributes lives in its body, which the plane cannot see
-          # into (den-hoag-egei0): the module is the sealed component standing for that content, as an
+          # into: the module is the sealed component standing for that content, as an
           # `openComponents` path is. So its subject is `_: m`, a closure this construction allocates,
           # never equal to another construction's on any evaluator. `==` over the function itself is
           # value-slot identity on Nix and Determinate and closure identity on Lix, and one function
@@ -528,8 +528,8 @@ let
         # The schema's own functions are sealed BY CONSTRUCTOR — declared, never forced. Bound by a
         # lambda's formal, never selected: upstream Nix `==` keeps a function's identity only for the
         # one slot it was bound to, and a selection `functions.${n}` is a fresh slot, so one shared
-        # `mkType` handed to two constructions would be refused on Nix and merged on Lix
-        # (den-hoag-jzatq). The formal IS the attribute's own slot, and `componentsPreimage` carries
+        # `mkType` handed to two constructions would be refused on Nix and merged on Lix.
+        # The formal IS the attribute's own slot, and `componentsPreimage` carries
         # it into `sealed` unchanged. An absent function is inert and minted as `null`, so the mark
         # does not move.
         ++ builtins.attrValues (
@@ -548,7 +548,7 @@ let
             }
           ) functions
         )
-        # ★ A PARENT ENTERS BY ITS MARK (den-hoag-a7c9r), Merkle-composed through the protocol every
+        # ★ A PARENT ENTERS BY ITS MARK, Merkle-composed through the protocol every
         # minted component already uses: `componentsPreimage` tags a kind value `{ minted = <mark>; }`
         # and hands its `__sealed` up under its path, so the mark stays blind to nothing the parent's
         # own mark and seals carry. `options` and `refs` are then this kind's OWN plane, never the
@@ -567,7 +567,7 @@ let
             }) parents
         )
       );
-      # ★ THE GUARD (den-hoag-ux9xg). A collection whose contents read an instance of this kind,
+      # ★ THE GUARD. A collection whose contents read an instance of this kind,
       # left in the identity, makes the mark read the instance under construction, and the evaluator's
       # `infinite recursion` is not a `throw`: no `tryEval` catches it, and pure Nix exposes no re-entry
       # a door could test. So the abort is ATTRIBUTED: each collection component's tag is forced inside
@@ -602,8 +602,8 @@ let
         )) p.sealed;
       };
 
-  # The kind steps gen-types' type-identity index over the type records its mark mints over
-  # (den-hoag-dwln8), so a cycle through a kind (an instance type minted over it, embedded in it)
+  # The kind steps gen-types' type-identity index over the type records its mark mints over,
+  # so a cycle through a kind (an instance type minted over it, embedded in it)
   # bottoms out at the bound instead of blackholing: gen-types' protocol for a producer that mints over a
   # member's `__mint` (`identityGuard`). Read off the option plane directly, never through `planeOf`'s
   # result, whose WHNF forces every component's tag and so re-enters the cycle it guards.
@@ -653,7 +653,7 @@ let
         .${l}
       );
 
-  # ★ THE COMPLETION STAMP (den-hoag-1a4f6). A kind value is a completed record whose mark is a claim
+  # ★ THE COMPLETION STAMP. A kind value is a completed record whose mark is a claim
   # about THIS value, and Nix `//` copies every slot it does not override, the mark included (Cardelli
   # 1997 Def 5-5). So the record is closed over itself: `__kindSelf` returns the value the merge
   # built, and a `//` copies the witness unchanged, so the copy's witness still returns the original
@@ -737,7 +737,7 @@ let
     a: b: cellAgrees a b a b;
   stampOk = k: builtins.isFunction k.__kindSelf && stampAgrees (k.__kindSelf null) k;
 
-  # ★ A KIND'S NODE RECORD, on both arms (den-hoag-9zyp7 OQ2; den-hoag-a7c9r OQ-8). gen-merge's node key
+  # ★ A KIND'S NODE RECORD, on both arms. gen-merge's node key
   # (`__moduleKey`, the declaration node, read off the record before composition) and the key comparison
   # gen-merge's key dedup applies where two occurrences meet at that node (`__keyEq`, read off the unapplied
   # module, `mergeReadsKeyEq`): `sealedCollisionEq` over `kindEq`'s subject, the decision the ancestor map
@@ -804,7 +804,7 @@ let
       key = if keyed != null then keyed.key else "gen-schema-kind:${kind}#${kindWitness}#${mark}";
     };
   };
-  # THE CONTENT STAMP (den-hoag-9zyp7, den-hoag-c2836): every cell but the three identity cells, the
+  # THE CONTENT STAMP: every cell but the three identity cells, the
   # mark (`__mint`), the sealed subjects (`__sealed`) and the ancestor map (`__kindAncestors`, keyed by
   # marks). A door that composes reads the content cells and no identity, so it never demands one: on
   # Nix and Determinate `==` forces each cell, and an identity cell's value is minted over the
@@ -831,7 +831,7 @@ let
           ]
         );
 
-  # ONE CONSTRUCTION, REACHED AS ITSELF (den-hoag-c2836): `b` carries `a`'s completion-stamp slot and its
+  # ONE CONSTRUCTION, REACHED AS ITSELF: `b` carries `a`'s completion-stamp slot and its
   # content cells are what that stamp built (`stampImportOk`). Decided by slot, so neither mark is read;
   # a door that composes takes this, and a door that answers an identity holds the whole stamp.
   sameConstruction =
@@ -883,7 +883,7 @@ let
       kindSubject "gen-schema: kindEq" b
     );
 
-  # A KIND'S ANCESTORS IN ORDER (den-hoag-w523e): each transitive ancestor once, as the value
+  # A KIND'S ANCESTORS IN ORDER: each transitive ancestor once, as the value
   # `__kindAncestors` holds at its mark, in a linear extension of inheritance — every kind before each
   # of its ancestors, so a chain reads nearest first and root last. Where inheritance leaves two kinds
   # unordered, the one first reached over `__kindImports` (composition order: foreign kind values
@@ -974,7 +974,7 @@ let
     || (builtins.isAttrs v && v ? ${builtins.head p} && hasPath (builtins.tail p) v.${builtins.head p});
   isSchemaKind = v: builtins.isAttrs v && builtins.all (p: hasPath p v) schemaKindShape;
 
-  # THE RESOLVER'S PROVENANCE (den-hoag-8c8pr). `inherits` has one reader that composes it,
+  # THE RESOLVER'S PROVENANCE. `inherits` has one reader that composes it,
   # `evalSchema`, and it composes a parent by contributing a def to the child. The def carries this
   # `_file`, so the kind entry can tell a declared parent that was resolved from one nothing read —
   # the nn4 discipline (a declaration key no reader consumes is refused, never discarded) applied to
@@ -983,10 +983,10 @@ let
   # Every parent `evalSchema` resolved for `kind` carries this prefix, so a def is recognised as a
   # resolved parent from its `file` alone, without reading which parents `kind` declares.
   inheritsResolvedPrefix = kind: "<gen-schema evalSchema: kind '${kind}' inherits '";
-  # `_file` is writable by any module (den-hoag-5n8ey), so the provenance counts only on a def with the
+  # `_file` is writable by any module, so the provenance counts only on a def with the
   # resolver's value, which `injectFor` writes as exactly `{ imports = [ <one module> ]; }`. A def
   # carrying the string with any other value is an ordinary def: its parent still composes, and nothing
-  # is skipped. Read by the unresolved check and by the layered introspection's own defs (den-hoag-f1iza).
+  # is skipped. Read by the unresolved check and by the layered introspection's own defs.
   resolvedBy =
     kind: p: d:
     (d.file or null) == inheritsResolvedFile kind p
@@ -1011,7 +1011,7 @@ let
 
   # WHAT a resolved parent contributes to its child, on either tree: the parent's MODULE, its
   # `__functor` with the record channel (`__moduleKey`, `__keyEq`) carried, so gen's engine keys a parent
-  # reached through its child as it keys the parent reached directly (den-hoag-9zyp7 OQ2), never its kind value — a kind value in a kind entry's `imports` is
+  # reached through its child as it keys the parent reached directly, never its kind value — a kind value in a kind entry's `imports` is
   # refused by the entry type, which takes a parent only from `inherits`. One
   # derivation for `evalSchema`'s pass and the unstaged desugar, so the two compose one module.
   inheritedModule =
@@ -1122,8 +1122,8 @@ let
         "parent"
         "validators"
       ];
-      # ★ A COLLECTION DECLARED `identity = false` LEAVES THE KIND'S IDENTITY PLANE (den-hoag-ux9xg arm
-      # P): its contents enter no mark, no sealed subject and no module key, the collection-level twin of
+      # ★ A COLLECTION DECLARED `identity = false` LEAVES THE KIND'S IDENTITY PLANE:
+      # its contents enter no mark, no sealed subject and no module key, the collection-level twin of
       # an option's `identity = false` (`id-hash.nix`). Undeclared, a collection's contents are identity.
       # The four built-ins decide what the kind composes (`methods` and `inherits`), validates
       # (`validators`) or nests under (`parent`), so each is identity by gen's own semantics, and leaving
@@ -1155,7 +1155,7 @@ let
     else
       merged;
 
-  # ── THE KIND-DECLARATION KEY SPACE (den-hoag-nn4) ─────────────────────────────────────────────
+  # ── THE KIND-DECLARATION KEY SPACE ─────────────────────────────────────────────
   #
   # A key on a kind declaration that NO reader consumes is discarded unread, and the discard is
   # invisible to every instrument this library owns — a typo'd `roel` produces an instance
@@ -1169,9 +1169,9 @@ let
   # `configOf`'s domain FALSE-REFUSES keys this library just read.
 
   # gen-merge's structural-classification set, READ off its own published `moduleSyntax` record
-  # (`lib/default.nix` there) rather than restated: RESTATING it was the defect (den-hoag-4kh.53.55
-  # — an owning library publishes what it enforces; a consumer's second spelling drifts). Measured
-  # at s7826 (den-hoag-1n12c): the old restated five-marker copy fell out of step with gen-merge's
+  # (`lib/default.nix` there) rather than restated: RESTATING it was the defect
+  # (an owning library publishes what it enforces; a consumer's second spelling drifts). Measured
+  # at s7826: the old restated five-marker copy fell out of step with gen-merge's
   # own reader within one landing, refusing keys gen-merge reads. `moduleSyntax` is data only (a
   # plain-string-list record, ADR-0014), and it IS the set `configOf` enforces with, by construction
   # on gen-merge's side — never a narrower or stale spelling of it.
@@ -1183,7 +1183,7 @@ let
   declarationKeys = prelude.sort (a: b: a < b) merge.moduleSyntax.structured;
 
   # gen-merge reads the key comparison (`__keyEq`) a keyed kind publishes on its functor record
-  # (den-hoag-e5whp) only where its `moduleSyntax.functorRecord` lists it, and the comparison's
+  # only where its `moduleSyntax.functorRecord` lists it, and the comparison's
   # `key`, `onDistinct` and `conflicts` only where its `moduleSyntax.keyEqFields` lists them. Over a
   # gen-merge without them the record, or those fields, are never read, and two constructions would
   # be deduplicated or composed silently, so the pairing is refused by name instead, once, where the
@@ -1196,7 +1196,7 @@ let
       "onDistinct"
       "conflicts"
     ];
-  # The entry reservation rides on a functor's record (den-hoag-r05lc), which only a gen-merge
+  # The entry reservation rides on a functor's record, which only a gen-merge
   # publishing it in `moduleSyntax.functorRecord` reads; any other would drop it silently.
   mergeReadsRecordReservation = builtins.elem "__reservedKeys" (
     merge.moduleSyntax.functorRecord or [ ]
@@ -1221,7 +1221,7 @@ let
     # says so. Kept verbatim from the door's own third clause.
     "__mint"
     # Written beside `__mint` and refused for the same reason: the type-identity index the kind steps
-    # (gen-types `identityGuard`, den-hoag-dwln8).
+    # (gen-types `identityGuard`).
     "__okAt"
     # Written beside `__mint` and refused for the same reason: the sealed subjects `kindEq` reads.
     "__sealed"
@@ -1250,7 +1250,7 @@ let
     "type"
   ];
   # The refusal for such a declaration, or null. A field outside the set is refused by the shared
-  # closed-options check, naming the door the caller invoked (den-hoag-7gp66 R5, Q2 (ii)); then a
+  # closed-options check, naming the door the caller invoked; then a
   # declared `type` beside a `merge`, on a built-in, or that is not an option type.
   collectionFault =
     door: k: c:
@@ -1272,7 +1272,7 @@ let
         null
     );
 
-  # ★ THE COLLECTION KEY SPACE'S RESERVED SET (den-hoag-6vgwm). A caller-supplied collection NAME
+  # ★ THE COLLECTION KEY SPACE'S RESERVED SET. A caller-supplied collection NAME
   # lands in a key space gen-schema already occupies, and the collision bites in TWO places, both
   # inside `mkSchemaEntryType`'s own merge:
   #
@@ -1296,8 +1296,8 @@ let
   # and the caller's remedy is the same for all — rename the collection. A maintainer reads the
   # reason here, at the site they would edit.
   #
-  # `schemaEntryFormals` joins the set for the construction-formal door's sake (den-hoag-q17cc,
-  # below at `formalNamed`): a collection named `computed` would make that top-level key read as a
+  # `schemaEntryFormals` joins the set for the construction-formal door's sake (below
+  # at `formalNamed`): a collection named `computed` would make that top-level key read as a
   # collection, and the ambiguity the door closes would reopen for exactly that name.
   #
   # ★ UNIFORM ACROSS BOTH BRANCHES, at a stated cost. On the `mkType` branch `extractedCollections` is
@@ -1319,8 +1319,8 @@ let
     )
   );
 
-  # ★ THE NAMES WITH A KIND-LEVEL READING THAT A KIND ENTRY'S TOP LEVEL MUST NOT CARRY
-  # (den-hoag-q17cc). A kind entry is a module, and on the shorthand reading its top-level keys are
+  # ★ THE NAMES WITH A KIND-LEVEL READING THAT A KIND ENTRY'S TOP LEVEL MUST NOT CARRY.
+  # A kind entry is a module, and on the shorthand reading its top-level keys are
   # config for EVERY instance of the kind. Two families of names share that key position and mean
   # something at the KIND level instead, so a write there is misread silently: it lands on the
   # instances, and the kind value reads back its own value at the path just written.
@@ -1347,7 +1347,7 @@ let
     && !(builtins.elem k schemaEntryFormals)
   ) kindResultKeys;
 
-  # ★ THE SAME NAMES, IN A MODULE THE KIND ENTRY IMPORTS (den-hoag-8x97u). The direct-def door above
+  # ★ THE SAME NAMES, IN A MODULE THE KIND ENTRY IMPORTS. The direct-def door above
   # reads the entry's own top level; a reserved name one `imports` (or `require`, or function
   # module, or path) away is read as instance config by gen-merge's collector, which flattens the
   # closure. gen-merge enforces a reservation over a marked module's import closure
@@ -1426,8 +1426,8 @@ let
 
   # A top-level option declaration is never a read plane once the declaration asserts ANY
   # module-syntax vocabulary: a kind entry is a module, and neither gen-merge nor nixpkgs collects a
-  # top-level `mkOption` as a declaration (den-hoag-zijk1). INDEPENDENT of `isStructuredDecl` on
-  # purpose (Arm 1, den-hoag-declaration-markers-restated-1n12c): `moduleSyntax.structuring` narrowed
+  # top-level `mkOption` as a declaration. INDEPENDENT of `isStructuredDecl` on
+  # purpose (Arm 1): `moduleSyntax.structuring` narrowed
   # to `config`/`options` only reclassifies an `imports`-only or `freeformType`-only decl as
   # SHORTHAND, which would otherwise stand the whole guard down and admit a flat `mkOption` record as
   # ordinary config — silently dropping zijk1's guarantee for exactly that case. Reuses
@@ -1523,12 +1523,12 @@ let
     + "consumer-private metadata gen-schema must not read, or `${first}` as a collection on "
     + "mkSchemaOption for schema-level data.";
 
-  # THE ACCEPTED SET FOR BOTH DOORS BELOW — ONE LIST, NOT TWO REFLECTIONS OF IT (P1, den-hoag-7gp66).
+  # THE ACCEPTED SET FOR BOTH DOORS BELOW — ONE LIST, NOT TWO REFLECTIONS OF IT.
   # Before P1 the two doors carried native attrset formals and `mkSchemaOption` asked
   # `builtins.functionArgs` whether the two sets agreed at runtime; `functionArgs` reflects only a
   # native attrset-pattern lambda, and a P1 door is a bare positional `args:` lambda, so that
   # reflection would read `{}` for both and the invariant it existed to state ("the option's type is
-  # its entry type's construction", den-hoag-px98p) would hold vacuously rather than meaningfully.
+  # its entry type's construction") would hold vacuously rather than meaningfully.
   # This list is what each door's own `checkOptions` closes over AND what `mkSchemaEntryType`'s own
   # `components` self-check compares itself against below, so the invariant is true by construction
   # — one list, read twice — and `mkSchemaOption` calls `mkSchemaEntryType` unconditionally rather
@@ -1566,7 +1566,7 @@ let
     };
   };
 
-  # THE ENTRY TYPE OF ONE KIND TREE (den-hoag-8c8pr, owner-ruled 2026-09-30: `inherits` on a tree
+  # THE ENTRY TYPE OF ONE KIND TREE (owner-ruled 2026-09-30: `inherits` on a tree
   # `evalSchema` did not build means what `imports = [ config.schema.<p> ]` means there). `tree` is
   # the tree's own `config` — the kind values a declared parent is read from — or `null` for an entry
   # type built outside a tree, where a declared parent has nothing to be read from.
@@ -1574,7 +1574,7 @@ let
     tree: entryTypeDoor (mkSchemaEntryTypeCore "gen-schema.mkSchemaEntryType" tree);
   # The unchecked core, which `mkSchemaOption` below calls with the set its own door already checked
   # against the same list. `door` is the published door the caller invoked, which a refusal the core
-  # raises through a shared check names (den-hoag-7gp66 Q2 (ii)).
+  # raises through a shared check names.
   mkSchemaEntryTypeCore =
     # the key's option readers, bound over their one reader, so loading the library allocates neither
     let
@@ -1608,7 +1608,7 @@ let
     # `constructionRelation` must keep the SLOT this constructor was HANDED, not a fresh selection off
     # it — upstream Nix `==` keeps a function's identity only for the one slot it was bound to, and a
     # `let`-bound selection (`checked.computed or null`) allocates a fresh one per construction, so two
-    # calls sharing one `computed` would be refused (den-hoag-jzatq). The door hands its body the
+    # calls sharing one `computed` would be refused. The door hands its body the
     # caller's own record, unchanged by a successful check, so a native formal binds the identical
     # slot the pre-P1 door bound directly: the door catches an unknown option (R6, above) without
     # giving up the identity `constructionRelation` depends on.
@@ -1651,12 +1651,12 @@ let
         # built-in's library seed by its name (`constNamed`). "At" is structural where no definition or mixin
         # of the kind sets the collection (the kind holds the seed itself), and `==` only against a seed that
         # is a scalar or an empty list or record, which `==` decides by type or size: a derivation's `outPath`
-        # may be `builtins.storePath`, which pure evaluation refuses uncatchably (den-hoag-1gb0t). "Equal" is Nix
+        # may be `builtins.storePath`, which pure evaluation refuses uncatchably. "Equal" is Nix
         # `==`, so the key agrees with the mark where `==` on a kept value is at least as fine as the mark's
         # reading of it. A derivation (`type = "derivation"` with `outPath`) is where `==` reads `outPath`
-        # alone; the mint refuses it, so the mark seals it and decides it by `==`, as the key does
-        # (den-hoag-5x8xu). The record is the key's alone, so a schema
-        # evaluation that forces no key allocates it as one binding (den-hoag-y9j03, den-hoag-isxgb).
+        # alone; the mint refuses it, so the mark seals it and decides it by `==`, as the key does.
+        # The record is the key's alone, so a schema
+        # evaluation that forces no key allocates it as one binding.
         keySchema =
           let
             # The value a collection holds where no definition reaches it, as `declaredOf` serves it and
@@ -2064,7 +2064,7 @@ let
           ])
         ) kept;
 
-        # THE CONSTRUCTION, for the entry type's merge relation (den-hoag-bfc0k). The type is a
+        # THE CONSTRUCTION, for the entry type's merge relation. The type is a
         # function of these formals and nothing else, so each is a component, and its regime is
         # declared here, by constructor, never read off the value (ADR-0034). `strict` is inert by
         # construction and is minted. Every other formal can carry a caller's function — a
@@ -2075,7 +2075,7 @@ let
         # different entry types would merge, so the list is checked against the formals. Each value
         # is handed over as `{ records; value; }` and `constructionRelation` binds `value` by a
         # formal, keeping the slot this constructor passed: upstream Nix `==` keeps a function's
-        # identity only for one slot, and a selection is a fresh one (den-hoag-jzatq), so one shared
+        # identity only for one slot, and a selection is a fresh one, so one shared
         # `computed` passed to two calls would otherwise be refused on Nix and merged on Lix.
         components =
           let
@@ -2100,7 +2100,7 @@ let
             };
             named = prelude.sort (a: b: a < b) (prelude.attrNames cs.minted ++ prelude.attrNames cs.compared);
             # `schemaEntryFormals` (above), not `builtins.functionArgs mkSchemaEntryType`: reflection
-            # over a bare positional `args:` lambda answers `{}` (P1, den-hoag-7gp66), which would
+            # over a bare positional `args:` lambda answers `{}`, which would
             # make this check vacuously true rather than a live comparison against the door's accepted
             # set.
             formals = prelude.sort (a: b: a < b) schemaEntryFormals;
@@ -2141,8 +2141,8 @@ let
               # according to the collection's merge strategy.
               # A collection a mixin contributes to is pooled here, each stack entry one definition
               # after the kind's own, through the collection's type (`declaredOf`), so the published
-              # value, the `computed` hook, the mark and every other reader read one value
-              # (den-hoag-s0lqh). `inherits` is pooled where it is declared (`declaredRaw`). A kind
+              # value, the `computed` hook, the mark and every other reader read one value.
+              # `inherits` is pooled where it is declared (`declaredRaw`). A kind
               # with no mixin takes the literal `[ ]` arm, so it allocates no stack.
               extractedCollections = prelude.mapAttrs (
                 name: collection:
@@ -2184,7 +2184,7 @@ let
                     seeds.${name} or collection.default
                   # a declared type answers its own empty value, as an option of it does (nixpkgs `mergedValue`).
                   # The kind's mark moves with it, to the mark of a `default` of that value: ADR-0016 ruling 5
-                  # ("internal addressing only") admits the move. A `{ }` and a `[ ]` default mint apart (den-hoag-0pwbu).
+                  # ("internal addressing only") admits the move. A `{ }` and a `[ ]` default mint apart.
                   else if (collection.type.emptyValue or { }) ? value then
                     collection.type.emptyValue.value
                   else
@@ -2210,11 +2210,11 @@ let
                   else
                     inferMerge collection (seeds.${name} or collection.default) merged;
 
-              # A DECLARED parent nothing else composes (den-hoag-8c8pr), which the desugar below
+              # A DECLARED parent nothing else composes, which the desugar below
               # imports: no def of this kind carries the resolver's provenance for it, and it is not
               # spelled either (a spelled parent composes where it is written). Computed only past a
               # non-empty declaration, so a kind that inherits nothing pays one comparison.
-              # `inherits` holds names and kind VALUES (den-hoag-l0y F4). A value whose name the tree
+              # `inherits` holds names and kind VALUES. A value whose name the tree
               # holds at an entry that reaches this kind is foreign (the reach step below). Otherwise a
               # value is the tree's own iff the tree holds an entry at its name with an equal mark and
               # `kindEq` decides `true` (an equal mark `kindEq` refuses is that refusal), and then it IS
@@ -2228,14 +2228,14 @@ let
                   throw "gen-schema: kind '${kind}' inherits ${
                     if builtins.isAttrs v then "an attrset with no mark" else "a ${builtins.typeOf v}"
                   }: an `inherits` entry is a kind name or a kind value (`kind` and a mint-backed mark `__mint.minted`)"
-                # A KIND ON AN INHERITANCE CYCLE CLASSIFIES NO PARENT (den-hoag-1o0o1): its verdict is
+                # A KIND ON AN INHERITANCE CYCLE CLASSIFIES NO PARENT: its verdict is
                 # read before every arm that reads a stamp or a mark. A partner's stamp read forces the
                 # partner's own classification of this kind (nix and Determinate force both slots under
                 # `==`), which re-enters this kind's in-flight defs and blackholes; refused here, the
                 # partner's `stampAgrees` catches this refusal and the cycle is refused by name at
                 # composition. The walk reads witnesses and `__kindCycleParents` only, so no mark.
                 # On the `mkType` arm this kind's value is the caller's result, which reads the caller's
-                # `defs`; their shape reads no parent (den-hoag-24zdh, at `custom`), so the kind has a
+                # `defs`; their shape reads no parent (at `custom`), so the kind has a
                 # WHNF before this runs and a value cycle meets the walk as on the default arm.
                 # ★ ENUMERATED, NOT CLOSED (ADR-0025 item 1): a caller whose result SHAPE reads what a
                 # parent IS (the desugared def's `imports`, an `inherits` entry) forces each partner's
@@ -2244,7 +2244,7 @@ let
                 # `cross-tree-cycle-refusals.test-a-caller-reading-the-parent-imports-at-its-result-shape-aborts`.
                 else if inheritanceCycle != null then
                   cycleRefusal
-                # THE REACH STEP (den-hoag-l0y, foreign arm): the tree's entry at the value's name
+                # THE REACH STEP (foreign arm): the tree's entry at the value's name
                 # reaches THIS kind (it is this kind, or inherits it). Were the value that entry, this
                 # kind would inherit itself through it, which the cycle walk refuses; so with no cycle
                 # it is foreign, and its stamp is read. Taken before any mark, because that entry's
@@ -2273,7 +2273,7 @@ let
                   stampRefusal "gen-schema: kind '${kind}' inherits" v
                 else
                   "value";
-              # TWO DOORS OVER ONE CLASSIFICATION (den-hoag-c2836). Composition (`options`, `refs`, an
+              # TWO DOORS OVER ONE CLASSIFICATION. Composition (`options`, `refs`, an
               # instance's import) reads `formOf`, which takes the tree's own construction by its stamp
               # slot and reads no mark, as `mkInstanceType`'s import reads the content stamp alone: a
               # parent whose collection reads an instance of this kind composes. Every read that answers
@@ -2290,7 +2290,7 @@ let
               rendered = v: if builtins.isString v || formOf v == "value" then v else v.kind;
               # The kind's own definitions and each mixin's, in one priority pool (`declaredOf`'s
               # `stacks`), so every reader below (the walk, the desugar, the ancestor map, the witness)
-              # reads the parents the published `inherits` holds (den-hoag-ppctt). A kind with no mixin
+              # reads the parents the published `inherits` holds. A kind with no mixin
               # takes the literal `[ ]` arm, so it allocates no stack.
               declaredRaw =
                 if mixinResult == null then
@@ -2319,7 +2319,7 @@ let
               # A computed field is caller-built from the raw defs as well, so it is read through the
               # guard on both branches, as the `mkType` result's own fields are.
               guardedComputed = prelude.mapAttrs (_: resolvedOnly) computedFields;
-              # THE WALK'S REFUSAL STATES WHAT THE WALK KNOWS (den-hoag-4i0o5). The walk compares content
+              # THE WALK'S REFUSAL STATES WHAT THE WALK KNOWS. The walk compares content
               # witnesses, and a witness is read before composition, so it cannot tell this kind from
               # another kind of the same name declared from the same source with the same parent names
               # and directly declared option names (one helper applied in two trees, `t2.base` <-
@@ -2372,7 +2372,7 @@ let
               # refusals name it as one rather than reading as a kind inheriting itself.
               ancestorName = n: if n == kind then "the foreign kind value '${n}'" else "'${n}'";
 
-              # THE TRANSITIVE ANCESTOR MAP (den-hoag-l0y): mark -> ancestor kind VALUE, read per kind
+              # THE TRANSITIVE ANCESTOR MAP: mark -> ancestor kind VALUE, read per kind
               # value and never memoised by mark, so nodes share one reference per kind. A fold over the
               # ancestor DAG, linear in the ancestors reached: a mark already present is decided through
               # `sealedCollisionEq`, the decision `kindEq` makes, with a site naming this kind and both
@@ -2385,7 +2385,7 @@ let
               # parents, so the walk stops at it. Published as `__kindAncestors`. Each side's subject
               # is `kindSubject`'s, so a diamond reaching a `//` copy of an ancestor refuses by the
               # stamp, and an ancestor short of sealed subjects or a stamp is refused naming what it lacks.
-              # COMPOSED FROM THE PARENTS' (den-hoag-f1iza M2, a7c9r V1-c): each parent's own construction
+              # COMPOSED FROM THE PARENTS': each parent's own construction
               # decided and stamped its ancestors behind its `resolvedOnly`, and publishes them by name
               # (`__kindLineage`), so this kind stamps its direct parents on entry and merges each one's
               # lineage, deciding only at a name two sources hold. A chain holds none, so a kind pays its
@@ -2502,7 +2502,7 @@ let
                 )
               );
 
-              # THE CLASS RULE IS A CHECK (den-hoag-l0y C2): `keySemantics` is a construction formal,
+              # THE CLASS RULE IS A CHECK: `keySemantics` is a construction formal,
               # fixed before the tree resolves `inherits`, so a subkind cannot take a union of its
               # ancestors' — that would make the formal read the tree it constructs. Each ancestor's key
               # must be present with the same `category`; categories are compared as values, never
@@ -2592,7 +2592,7 @@ let
               # is the inheritance-cycle walk, which runs before composition and so cannot read a mark;
               # its other reader is gen's engine: it is the declaration node gen-merge keys every kind by
               # (`__moduleKey`, below). Published as `__kindWitness`. It is held as the string it already
-              # reads, its JSON, never minted (den-hoag-a7c9r W0): a node key by nixpkgs' rule, a string
+              # reads, its JSON, never minted: a node key by nixpkgs' rule, a string
               # the declaration already holds, so it costs no hash per kind.
               kindWitness =
                 "w:"
@@ -2622,15 +2622,15 @@ let
               # answer is the path, first member to its return, or `null`. The refusal names the members
               # sorted, as `evalSchema`'s `kindNames` order does, so its bracket does not depend on which
               # member is read; the path is in walk order from the kind read.
-              # ★ ENUMERATED, NOT CLOSED (ADR-0025 item 1, den-hoag-4i0o5): keyed by witness, the visited
+              # ★ ENUMERATED, NOT CLOSED (ADR-0025 item 1): keyed by witness, the visited
               # set conflates witness twins (see `cycleRefusal`), so a cycle reached only through the
               # second of two twins, the first visited with no cycle behind it, is MISSED by this walk.
               # Where some member's own walk reaches the cycle, that member refuses by name at
               # composition on every evaluator (`formOf` classifies nothing on a cycle), pinned by
               # `witness-collision-refusals.test-a-cycle-behind-an-untagged-twin-refuses-by-a-member`. Where EVERY
               # member's walk is shadowed by a twin listed first, no walk finds it and composition
-              # recurses uncatchably on all three evaluators, a PERMANENT ARGUED PRICE (den-hoag-95cv0 Arm A
-              # via den-hoag-yqz1j), pinned by `witness-collision-refusals.test-a-fully-shadowed-cycle-aborts`.
+              # recurses uncatchably on all three evaluators, a PERMANENT ARGUED PRICE,
+              # pinned by `witness-collision-refusals.test-a-fully-shadowed-cycle-aborts`.
               # Giving each twin its own provenance (`_file`) dissolves it. No key closes it: the walk reads values, not
               # addresses, so a key that tells twins apart (a name path) never repeats on a cycle not
               # through this kind and the walk diverges there, and a walk with no visited set pays every
@@ -2673,7 +2673,7 @@ let
               reachesThis = name: name == kind || walkFrom [ tree.${name} ] != null;
               inheritanceCycle = if cycleParents == [ ] then null else walkFrom cycleParents;
 
-              # THE DESUGAR (den-hoag-8c8pr): on a tree, a declared parent nothing else composed is
+              # THE DESUGAR: on a tree, a declared parent nothing else composed is
               # imported into this kind through the parent's applied functor, read off the same tree.
               # The def is the one `evalSchema`'s pass contributes (`inheritedModule`), so a staged and
               # an unstaged tree compose one module; no name graph, no pass: the module system's
@@ -2723,10 +2723,10 @@ let
                   # Every other name this library writes onto the kind value, read off `kindResultKeys`
                   # so the door moves with the record. The computed fields are splatted OVER the written
                   # record on both branches, so a computed `options` or `refs` silently replaced the
-                  # published plane (den-hoag-ciu4r, ADR-0025).
+                  # published plane (ADR-0025).
                   #
                   # ★ UNIFORM ACROSS BOTH BRANCHES, at a stated cost — the same shape as
-                  # `reservedCollectionKeys` above (den-hoag-ciu4r P1, den-hoag-3x3bi). On the `mkType`
+                  # `reservedCollectionKeys` above. On the `mkType`
                   # branch `mkSchemaEntryType` never writes `mixins` (the mixin pipeline runs only on
                   # the default branch), so refusing a computed `mixins` there over-fires ALWAYS: it
                   # protects nothing this library wrote. `__functor` is written on that branch only
@@ -2750,7 +2750,7 @@ let
                 else
                   fields;
 
-              # THE COMPUTED FIELDS AS THE IDENTITY READS THEM (den-hoag-ux9xg C1): `computed` over the
+              # THE COMPUTED FIELDS AS THE IDENTITY READS THEM: `computed` over the
               # declaration with every collection declared `identity = false` taken out, from `defs` and
               # so from the collections, which fall to their defaults. A mark component must agree on two
               # declarations the quotient identifies, and a computed field is the caller's function of
@@ -2814,7 +2814,7 @@ let
 
               # Mixins are applied via the record algebra and emitted through the bridge. An absent base
               # is the unit record (a mixin maps a base record to a record), so `null` and `{ }` carry
-              # alike (den-hoag-8kdu2). A base the algebra cannot read as a record (a function module or
+              # alike. A base the algebra cannot read as a record (a function module or
               # a path, after resolution) is refused by name here, so every reader that pools a mixin's
               # contribution meets one refusal. The `mkType` arm is refused at its WHNF (below).
               mixinResult =
@@ -2829,7 +2829,7 @@ let
                   in
                   emitModule collectionKeys withMixins;
 
-              # ── THE DECLARATION-KEY GUARD (den-hoag-nn4) ──────────────────────────────────────────
+              # ── THE DECLARATION-KEY GUARD ──────────────────────────────────────────
               #
               # ★ PLACEMENT, which is what applying it to the merge RESULT buys — not coverage. The
               # conditional IS the result, so forcing any field of the kind meets it, and both branches
@@ -2850,7 +2850,7 @@ let
                   d: if builtins.isAttrs d.value then builtins.filter (k: d.value ? ${k}) names else [ ]
                 ) defs;
               reservedNamed = topKeysIn (reservedDeclarationKeysFor mkType);
-              # The construction-formal door (den-hoag-q17cc, at `publishedEntryKeys`). Same site and
+              # The construction-formal door (at `publishedEntryKeys`). Same site and
               # same per-def test as `reservedNamed`, so it is live on both branches; it runs FIRST,
               # so a structured def gets the formal's text and not the surplus clause's "declare an
               # option" remedy, which points at the wrong surface.
@@ -2958,7 +2958,7 @@ let
                 # served on every read that forces no collection, its `kind` among them. `mixins` is
                 # refused at the same WHNF: the `mkType` result is what an instance imports, so a
                 # mixin's module half would reach an instance only through caller code this library
-                # cannot see, and its pooled collections would disagree with the instance (den-hoag-8kdu2).
+                # cannot see, and its pooled collections would disagree with the instance.
                 if
                   mkType != null
                   && builtins.seq allCollections true
@@ -2976,10 +2976,10 @@ let
                   # strippedDefs are passed so mkType implementations can wire user-declared
                   # options/config from the schema kind entry into their own type systems.
                   let
-                    # THE CALLER'S `defs` HAVE A DECLARATION-LEVEL SHAPE (den-hoag-24zdh): the raw defs,
+                    # THE CALLER'S `defs` HAVE A DECLARATION-LEVEL SHAPE: the raw defs,
                     # stripped, then the parents as ONE def, present iff `inherits` is non-empty, nesting
                     # each parent under its own `_file`, whichever of the desugar or `evalSchema`
-                    # composed it (den-hoag-4d2zs). `strippedDefs`' spine is the
+                    # composed it. `strippedDefs`' spine is the
                     # parents' classification, and the caller's result is this kind's WHNF, so a caller
                     # reading that spine made each kind on a value cycle consume its partner's WHNF before
                     # any guard ran. Scoped to this arm: the default arm's key set reads no parent, so it
@@ -3052,7 +3052,7 @@ let
                     };
                     # ONE plane for the published fields, the mark and `kindEq` (c+): this arm's option
                     # plane is the tree an instance imports, so it enters the preimage, an option a parent
-                    # publishes by that parent's mark (`planeOf`'s own options, den-hoag-a7c9r).
+                    # publishes by that parent's mark (`planeOf`'s own options).
                     plane = planeOf {
                       inherit
                         kind
@@ -3083,7 +3083,7 @@ let
                       inherit kind strict plane;
                     });
                   in
-                  # Every field the caller's `mkType` built is read THROUGH the guard (den-hoag-8c8pr): the
+                  # Every field the caller's `mkType` built is read THROUGH the guard: the
                   # result is the caller's key space (`__defsModule`, or anything else built from `defs`),
                   # which gen-schema cannot enumerate, so each value is guarded rather than each name.
                   # Names stay lazy; a kind that inherits nothing pays one thunk per field.
@@ -3091,7 +3091,7 @@ let
                   # The two containment and inheritance relations are WRITTEN here, over the result,
                   # because their readers take them off the kind value — `evalSchema` reads `inherits`,
                   # `_topology` reads `parent` — and a result that publishes no collections would otherwise
-                  # lose a declared edge without a word (den-hoag-fwoa8). Unguarded: both are read on an
+                  # lose a declared edge without a word. Unguarded: both are read on an
                   # unresolved kind (`evalSchema`'s names read). Before the computed fields, which win over a
                   # collection on both branches.
                   // {
@@ -3114,7 +3114,7 @@ let
                   // {
                     # `kind` is the LET-BOUND `prelude.last loc` — the option path, which is
                     # authoritative — never the `mkType` result's echo of it, which is caller data.
-                    # WRITTEN here (den-hoag-3x3bi, ADR-0025): before this, nothing on this arm wrote
+                    # WRITTEN here (ADR-0025): before this, nothing on this arm wrote
                     # `kind` at all, so a result carrying none made `.kind` abort uncatchably
                     # (`attribute 'kind' missing`, not a `throw` `tryEval` can catch) and
                     # `mkInstanceType` refused with the FALSE reason "no mark" (`isSchemaKind` reads
@@ -3123,9 +3123,9 @@ let
                     # `// computedFields`, beside `__mint`, so a computed `kind` cannot re-open what this
                     # write closes — `kind` is refused as a computed-field name below regardless.
                     # The mark reads `plane`, the one plane the arm publishes as `options` and `refs`
-                    # (den-hoag-mx07b §4 Q1 ruled). `ci/tests/mktype-refinements.nix` pins that the mark
+                    # as ruled. `ci/tests/mktype-refinements.nix` pins that the mark
                     # reads it. An option a parent publishes with an exact mark enters by that parent's
-                    # mark rather than again (den-hoag-a7c9r): the same plane, factored.
+                    # mark rather than again: the same plane, factored.
                     inherit kind;
                     __mint = {
                       minted = mkTypeMark;
@@ -3180,10 +3180,10 @@ let
                         value = mkMethodsModule kind extractedCollections.methods;
                       };
 
-                    # The defs `merged` imports carry `entryReservation` (den-hoag-8x97u), so a
+                    # The defs `merged` imports carry `entryReservation`, so a
                     # reserved name in a module they import refuses at gen-merge's collector. The
                     # marker rides on the RECORD of a functor wrapping the def, never in a module's
-                    # content (den-hoag-r05lc): the kind value is a module a foreign evaluator also
+                    # content: the kind value is a module a foreign evaluator also
                     # imports, and nixpkgs applies the functor and reads only its result. A plain
                     # attrset def is that result itself, so its own top level stays this library's
                     # door; a function, functor or path def is imported by it. A plain attrset def
@@ -3222,7 +3222,7 @@ let
                       )
                     );
 
-                    # THE LAYERED INTROSPECTION (den-hoag-f1iza M1). A parented kind whose own defs
+                    # THE LAYERED INTROSPECTION. A parented kind whose own defs
                     # each declare from their own text (refusing `layerRefusedKeys`), with no injected base or
                     # methods module and only context-free parents, is evaluated over its own defs
                     # alone and unioned with each parent construction's published plane (itself
@@ -3259,7 +3259,7 @@ let
                           # names (`ownDecls`, each def's `options` as written: a context-free def is an
                           # attrset read without evaluation) against the parents' plane, so an own leaf
                           # redeclaring a parent's falls back unevaluated too; then `own`, this kind's own
-                          # defs evaluated alone (den-hoag-f1iza C3, CF-1). `null` selects the full
+                          # defs evaluated alone. `null` selects the full
                           # evaluation.
                           ownDecls = map (d: d.value.options or { }) ownDefsL;
                           own = introspectOf (resolvedOnly (base.merge loc ownDefsL));
@@ -3296,7 +3296,7 @@ let
                         guard
                         projected
                         ;
-                      # A layered kind's plane walks its own layer only (den-hoag-f1iza M3): every path
+                      # A layered kind's plane walks its own layer only: every path
                       # a parent publishes is that parent's record, entering by the parent's mark.
                       options = if layer == null then introspect.options else resolvedOnly layer.own.options;
                       refs = if layer == null then introspect.refs else resolvedOnly layer.own.refs;
@@ -3331,7 +3331,7 @@ let
                     #
                     # The comparison rides on the record, never in the result, because the kind value is
                     # a module a foreign evaluator also imports: nixpkgs applies the functor and collects
-                    # only its result, where `__keyEq` is an unsupported attribute (den-hoag-e5whp). The
+                    # only its result, where `__keyEq` is an unsupported attribute. The
                     # record is present on every kind, parentless or not, and reads nothing of
                     # `kindParents`, so reading the record's names never forces the parents ahead of the
                     # cycle walk. Residue, stated:
@@ -3346,7 +3346,7 @@ let
                         {
                           # the reference key, for a foreign evaluator: nixpkgs dedups and removes the kind by
                           # it; gen reads the record's (`__keyEq.key`), so it never forces this one at load.
-                          # THE SEPARATION KEY (den-hoag-a7c9r arm B′, owner 2026-10-31): where the kind's
+                          # THE SEPARATION KEY (owner 2026-10-31): where the kind's
                           # defs reach no opaque (function or path) module, the key is a syntactic reading
                           # of what the mark mints (the schema's construction digest; the kind's defs and
                           # its effective base, each def's declared option paths with their types' marks
@@ -3504,7 +3504,7 @@ let
                   # __functor is reserved — collections/computed must not use it as a key.
                   {
                     # Every kind is a node of gen's module graph by its DECLARATION NODE (`__moduleKey`,
-                    # the content witness as its held string; den-hoag-9zyp7 OQ2), so an ancestor
+                    # the content witness as its held string), so an ancestor
                     # reached on two branches (a diamond) is composed once. gen-merge reads the record's
                     # reference key only where two occurrences of one node meet (`__keyEq.meeting`), so
                     # the import of a lone kind demands no mark. The result's `key`,
@@ -3558,7 +3558,7 @@ let
   } mkSchemaOptionCore;
   mkSchemaOptionCore =
     # Applied to a native formal, not destructured field-by-field, for the same reason
-    # `mkSchemaEntryType` is (den-hoag-jzatq, see its own header comment): every field here is
+    # `mkSchemaEntryType` is (see its own header comment): every field here is
     # forwarded VERBATIM into `mkSchemaEntryType`'s own `compared` components below, and a
     # `let`-bound selection would hand that door a fresh slot per call rather than the one this
     # door itself was given.
@@ -3596,16 +3596,16 @@ let
           { config, options, ... }:
           {
             # The kinds are typed by this tree's own entry type, which reads a declared parent off
-            # `config` — the same kind values `imports = [ config.schema.<p> ]` reads (den-hoag-8c8pr).
+            # `config` — the same kind values `imports = [ config.schema.<p> ]` reads.
             freeformType = merge.types.lazyAttrsOf (
               mkSchemaEntryTypeCore "gen-schema.mkSchemaOption" config entryArgs
             );
 
-            # READ-ONLY, on two measured bases (den-hoag-px98p): a well-typed write to a derived output
+            # READ-ONLY, on two measured bases: a well-typed write to a derived output
             # (`config.schema._collectionKeys = [ "fake" ]`) would otherwise be published silently, and
             # a doubly-imported introspection module would concatenate its `listOf` fields
             # (`[ "k" "k" ]`). A KIND named after one of these options is refused by its type, not by
-            # this flag (den-hoag-collectionkeys-collision-oracle-25mae, O6: a companion, not a
+            # this flag (O6: a companion, not a
             # discriminator).
             options._kindNames = merge.mkOption {
               type = merge.types.listOf merge.types.str;
@@ -3649,7 +3649,7 @@ let
               readOnly = true;
               description = "Collection keys extracted from kind defs: built-ins plus this schema's declared collections; a computed field of the same name wins on the kind result, so reading a key through it may return the computed value";
             };
-            # Published for the reason its two siblings are (`den-hoag-4kh.53.55`): consumers
+            # Published for the reason its two siblings are: consumers
             # hardcode what a library does not publish, and a consumer that GENERATES collection
             # names — which gen-aspects' caller-supplied cnf makes reachable — needs the set it must
             # avoid without re-deriving it from this file. Single-line description for the reason
@@ -3660,7 +3660,7 @@ let
               readOnly = true;
               description = "The collection names `mkSchemaOption` refuses, by name, at construction: gen-merge's published module-syntax keys — its structured set (`_declarationKeys`) and its shorthand metadata set, e.g. `require`, which joins `imports` on a shorthand declaration (a collection of either would delete that key from every kind declaration before the module merge sees it) — together with the names gen-schema writes onto the kind value itself (a collection of that name would shadow what this library wrote, or — for `__mint`, applied last — be silently overwritten by it), and the schema's construction formals (a collection of that name would make the formal's key on a kind entry read as a collection, where the declaration-key guard refuses it as a formal). The remedy for all of them is the same: rename the collection.";
             };
-            # Published for the reason `_collectionKeys` was (`den-hoag-4kh.53.55`): consumers
+            # Published for the reason `_collectionKeys` was: consumers
             # hardcode what a library does not publish. The LIST is only the finite, enforced part of
             # the contract; the two rules that are not lists are stated here and NOT published as
             # lists, which is exactly the narrower-than-enforced defect that ruling rejected.
@@ -3674,7 +3674,7 @@ let
               # over the RAW source, comments included — because its comment stripper is line-based
               # and a multi-line string is where that premise could break. Matching `_collectionKeys`
               # above costs nothing and leaves that census's population where it was.
-              description = "The admissible non-collection keys of a kind declaration: gen-merge's published structured-module keys (`merge.moduleSyntax.structured`, which includes `key`). A structured declaration — one carrying `config` or `options` — is read ONLY through this set, this schema's `_collectionKeys`, and one rule that is not a list: any key beginning with `_` is admitted as consumer-private metadata gen-schema must not read. Every other key on a structured declaration is refused by name. A bare top-level option declaration is never read, structured or not: neither module engine collects a top-level `mkOption` as a declaration, so it is refused independently of structuring the moment the surrounding declaration carries ANY module-syntax key at all (`den-hoag-zijk1`). On EVERY declaration, structured or shorthand and on both branches, a top-level key naming one of the schema's construction formals (${builtins.concatStringsSep ", " schemaEntryFormals}) or one of the names gen-schema writes onto the kind value (${builtins.concatStringsSep ", " publishedEntryKeys}) is refused by name: it is fixed by the constructor or published by this library, and written on a kind entry it would land on every instance instead; a module the entry imports is not reached. Exceptions to the `_` prefix rule, refused by name because gen-schema writes them onto every kind value and a declared one is discarded unread: `__keyEq`, `__mint`, `__sealed`, `__kindImports`, `__kindWitness`, `__kindAncestors`, `__kindCycleParents` and `__kindSelf` always, and `__functor` on a schema built without `mkType`. The guard stands down entirely for a schema constructed with `computed` or `mkType`, whose caller-supplied function receives the raw or stripped defs and so owns a key space gen-schema cannot enumerate. A declaration carrying NO module-syntax key at all is plain data through and through: every key of it is read as config, an option-shaped value among them is no different from any other, and nothing is refused.";
+              description = "The admissible non-collection keys of a kind declaration: gen-merge's published structured-module keys (`merge.moduleSyntax.structured`, which includes `key`). A structured declaration — one carrying `config` or `options` — is read ONLY through this set, this schema's `_collectionKeys`, and one rule that is not a list: any key beginning with `_` is admitted as consumer-private metadata gen-schema must not read. Every other key on a structured declaration is refused by name. A bare top-level option declaration is never read, structured or not: neither module engine collects a top-level `mkOption` as a declaration, so it is refused independently of structuring the moment the surrounding declaration carries ANY module-syntax key at all. On EVERY declaration, structured or shorthand and on both branches, a top-level key naming one of the schema's construction formals (${builtins.concatStringsSep ", " schemaEntryFormals}) or one of the names gen-schema writes onto the kind value (${builtins.concatStringsSep ", " publishedEntryKeys}) is refused by name: it is fixed by the constructor or published by this library, and written on a kind entry it would land on every instance instead; a module the entry imports is not reached. Exceptions to the `_` prefix rule, refused by name because gen-schema writes them onto every kind value and a declared one is discarded unread: `__keyEq`, `__mint`, `__sealed`, `__kindImports`, `__kindWitness`, `__kindAncestors`, `__kindCycleParents` and `__kindSelf` always, and `__functor` on a schema built without `mkType`. The guard stands down entirely for a schema constructed with `computed` or `mkType`, whose caller-supplied function receives the raw or stripped defs and so owns a key space gen-schema cannot enumerate. A declaration carrying NO module-syntax key at all is plain data through and through: every key of it is read as config, an option-shaped value among them is no different from any other, and nothing is refused.";
             };
             config =
               let
@@ -3853,7 +3853,7 @@ let
               };
           }
         );
-        # ★ THE OPTION'S TYPE STATES ITS OWN MERGE RELATION (den-hoag-px98p). Declared twice, a plain
+        # ★ THE OPTION'S TYPE STATES ITS OWN MERGE RELATION. Declared twice, a plain
         # `submodule` concatenates its module lists, so one construction declared twice imported the
         # introspection module twice and every read-only `_`-field refused "defined 2 times". This type
         # DELEGATES to `inner` (check, merge, emptyValue, sub-options) and takes its relation from the
@@ -3862,7 +3862,7 @@ let
         # answers with that one type, so every `_`-field is defined once (ADR-0012 item 2: a
         # materialized view of the record, computed once). A pair of different constructions is
         # refused by name at `schema`, within `closuresFirst`'s enumerated exception (a per-call type
-        # in module content can still abort; bfc0k gate v1 residual (b), den-hoag-6b5ia).
+        # in module content can still abort; bfc0k gate v1 residual (b)).
         #
         # Stated departures: the type is named `schema`, not `submodule`, so a plain `submodule`
         # declared beside it is refused by name, in both orders (it used to union in and have its

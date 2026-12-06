@@ -1,4 +1,4 @@
-# THE COMPLETION STAMP (den-hoag-1a4f6) — the cells that must stay GREEN.
+# THE COMPLETION STAMP — the cells that must stay GREEN.
 #
 # A kind value carries `__kindSelf`, a function returning the value its schema built, so a `//` copy
 # is told from the value by `==` against its own witness. The refusals, pinned by message, live in
@@ -191,7 +191,7 @@ in
         "m"
       ];
     };
-    # ★ ENUMERATED EXCEPTIONS (ADR-0025's cxlc0 rider; den-hoag-jrbis, where the `__functor`
+    # ★ ENUMERATED EXCEPTIONS (ADR-0025's cxlc0 rider; where the `__functor`
     # self-stamp fix is evaluated). The kind's `__functor` ignores its `self`, so a `//` copy
     # reached through either door composes the ORIGINAL silently. These cells assert today's
     # admission: the closure reds them on purpose.

@@ -1,4 +1,4 @@
-# THE LAYERED INTROSPECTION'S CASES (den-hoag-f1iza), one value per case, read by
+# THE LAYERED INTROSPECTION'S CASES, one value per case, read by
 # `ci/tests/kind-layered-introspection.nix` against the values the full evaluation publishes (the a7c9r
 # bundle's head, before the layering). Each case is a shape the layering must publish unchanged, or a shape
 # one of its predicate's conjuncts sends to the full evaluation:

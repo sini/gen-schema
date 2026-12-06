@@ -1,4 +1,4 @@
-# The granularity razor (den-hoag-a7c9r U2): a parent enters its child's mark by its own mark, so two
+# The granularity razor: a parent enters its child's mark by its own mark, so two
 # constructions of one parented declaration share a mark and `kindEq` decides them, where a mark that
 # sealed the parent made them refuse. Each row builds two kinds named alike in two schemas and reads
 # `[ marksEqual kindEq ]`, `kindEq` being true, false or "REFUSED".
@@ -6,8 +6,8 @@
 # Moves (base: refused): the parented and diamond twins decide true; parents differing at a default,
 # a kept collection or a shared ancestor, and a diamond with a shortcut, decide false on differing
 # marks. R->V: a child re-declaring a parent option with the same type (its published plane equals the
-# undeclared one, `den-hoag-pa887` arm A), and parents differing only in an `identity = false`
-# collection (`den-hoag-ux9xg` arm P; default arm only, `mkType` refuses `identity = false`).
+# undeclared one), and parents differing only in an `identity = false`
+# collection (default arm only, `mkType` refuses `identity = false`).
 # Unmoved (refused on base and head): the child's half of a shared submodule option differing, a parent
 # function module twin, the child's own kind-level `config` differing, and a sealed `mkOptionType` at
 # the inherited path differing. Never coarser (false on base and head): option type, `inherits` order,

@@ -129,7 +129,7 @@ in
       };
     };
 
-    # den-hoag-6orb8 A1: a refined type's record carries no `__id` field, so `deepSeq` of one over a
+    # A refined type's record carries no `__id` field, so `deepSeq` of one over a
     # caller lambda is total (it threw while the field was the refusal), and the demand is `idOf`.
     # Reds on a refined record that carries the retired field again.
     test-a-refined-record-is-total-under-deepSeq =

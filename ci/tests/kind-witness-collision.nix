@@ -1,4 +1,4 @@
-# THE CONTENT WITNESS ACROSS TREES (den-hoag-4i0o5) — the cells that must stay GREEN.
+# THE CONTENT WITNESS ACROSS TREES — the cells that must stay GREEN.
 #
 # A witness is read before composition: the kind's name, each def's file and position, its parents'
 # names and its option names. One declaration applied in two trees (a layer helper) therefore gives
@@ -125,7 +125,7 @@ in
         "x"
       ];
     };
-    # A path module is named by the `_file` its own content sets (den-hoag-6fqay): two applications
+    # A path module is named by the `_file` its own content sets: two applications
     # tagged differently separate the witness, and the chain through them is served. Was a refusal.
     test-a-path-module-setting-its-own-file-separates-the-witness = {
       expr = pt1.base.__kindWitness == pt2.base.__kindWitness;

@@ -70,7 +70,7 @@
           [ "$rc" -eq 0 ] || die "$1" "expected exit 0, got $rc: $(tail -n 3 "$TMPDIR/err")"
         }
 
-        # den-hoag-l0y G2 · the kind module's key reads the kind's mark, bound once per kind: the marks
+        # The kind module's key reads the kind's mark, bound once per kind: the marks
         # minted for one kind do not move with its instance count. A mint inside `__functor` would run
         # once per instance and read 7 more here.
         evalArm mints-one-instance
@@ -88,9 +88,9 @@
 
         control=$n
 
-        # den-hoag-a7c9r U1 · the constant component tags are minted once per evaluation: one component
+        # The constant component tags are minted once per evaluation: one component
         # mint per parentless kind beside them, so four kinds mint three more than one kind does. The empty
-        # record's tag is one of the constants since the mark came to tell `{ }` from `[ ]` (den-hoag-0pwbu).
+        # record's tag is one of the constants since the mark came to tell `{ }` from `[ ]`.
         evalArm component-mints-one-kind
         [ "$val" = "1" ] || die component-mints-one-kind "expected value 1, got '$val'"
         c1=$(grep -c "trace: $label-component\$" "$TMPDIR/err" || true)
@@ -101,13 +101,13 @@
         [ "$c1" = "4" ] && [ "$c4" = "7" ] ||
           die component-mints-four-kinds "expected 4 component mints for 1 kind and 7 for 4 (one per kind and the three constants once), counted $c1 and $c4"
 
-        # den-hoag-a7c9r V1-a C2 · an `mkType`-arm kind's mark is bound once, read by `__mint` and by
+        # An `mkType`-arm kind's mark is bound once, read by `__mint` and by
         # the node record gen-merge reads where two constructions meet: two constructions mint two marks.
         evalArm mktype-two-constructions-mints
         [ "$val" = "2" ] || die mktype-two-constructions-mints "expected value 2, got '$val'"
         [ "$n" = "2" ] || die mktype-two-constructions-mints "expected 2 kind mints (one per construction), counted $n"
 
-        # den-hoag-refined-outside-kind-silent-1jlsq · a refined type applies each predicate once per
+        # A refined type applies each predicate once per
         # demanded value, inside a kind (strict or lazy) and outside one.
         for c in refined-cost-in-kind:5:1 refined-cost-in-kind-lazy:5:1 refined-cost-outside:5:1 \
           "refined-cost-outside-list:[ 1 2 3 ]:3"; do
@@ -128,7 +128,7 @@
         attributed=$(grep -c 'gen-schema: refined: while checking the refinement "must be positive"' "$TMPDIR/err" || true)
         [ "$attributed" = "1" ] || die refined-attribution "expected 1 attribution line, counted $attributed"
 
-        # den-hoag-ux9xg · an identity-bearing collection that reads its own kind's instance aborts
+        # An identity-bearing collection that reads its own kind's instance aborts
         # uncatchably, and the abort names the kind and the collection. --show-trace as above.
         rc=0
         inst --show-trace --argstr arm collection-identity-guard > /dev/null 2> "$TMPDIR/err" || rc=$?
@@ -139,7 +139,7 @@
         guarded=$(grep -c "gen-schema: while minting the identity of kind 'host' over its component 'collections.excludes'" "$TMPDIR/err" || true)
         [ "$guarded" -ge 1 ] || die collection-identity-guard "expected the attribution naming 'collections.excludes', counted 0"
 
-        # den-hoag-ux9xg C1 · a computed field partial on the projected declaration aborts, attributed.
+        # A computed field partial on the projected declaration aborts, attributed.
         rc=0
         inst --show-trace --argstr arm computed-projection-attribution > /dev/null 2> "$TMPDIR/err" || rc=$?
         ran=$((ran + 1))
@@ -147,7 +147,7 @@
         projected=$(grep -c "gen-schema: while minting the identity of kind 'host' over its component 'computed.firstTag'" "$TMPDIR/err" || true)
         [ "$projected" -ge 1 ] || die computed-projection-attribution "expected the attribution naming 'computed.firstTag', counted 0"
 
-        # den-hoag-ux9xg C1 · the same abort met through an instance read (the stamp's path), attributed.
+        # The same abort met through an instance read (the stamp's path), attributed.
         rc=0
         inst --show-trace --argstr arm computed-projection-instance > /dev/null 2> "$TMPDIR/err" || rc=$?
         ran=$((ran + 1))
@@ -155,7 +155,7 @@
         projectedInst=$(grep -c "gen-schema: while minting the identity of kind 'host' over its component 'computed.firstTag'" "$TMPDIR/err" || true)
         [ "$projectedInst" -ge 1 ] || die computed-projection-instance "expected the attribution naming 'computed.firstTag', counted 0"
 
-        # den-hoag-ux9xg C1 · the guard over a collection whose tag sorts after every built-in's.
+        # The guard over a collection whose tag sorts after every built-in's.
         rc=0
         inst --show-trace --argstr arm collection-identity-guard-sorted-last > /dev/null 2> "$TMPDIR/err" || rc=$?
         ran=$((ran + 1))
@@ -173,13 +173,13 @@
         [ "$rc" -eq 0 ] || die inheriting-same-name-residue "expected the address, got rc $rc: $(tail -n 3 "$TMPDIR/err")"
         [ "$residue" = '"10.0.1.1"' ] || die inheriting-same-name-residue "expected \"10.0.1.1\", got $residue"
 
-        # den-hoag-f1iza G1 · a kind chain's cost is linear in its depth: one host of the deepest kind of
+        # A kind chain's cost is linear in its depth: one host of the deepest kind of
         # a 16-, 32- and 64-deep chain (values and `id_hash`), the per-level slope from 32 to 64 over the
         # slope from 16 to 32 at most 1.30. A cost quadratic in depth doubles the slope per doubling (the
         # bundle without the layering reads 1.82, main 1.84); the layered chain reads 1.11 on Nix,
         # Determinate and Lix. The value, not the counts, is pinned: counts differ by evaluator. Scope:
         # single-parent chains of plain attrset kinds at k <= 64; the inheritance-cycle walk's own
-        # quadratic term is present and within the bound (den-hoag-f1iza OQ-2).
+        # quadratic term is present and within the bound.
         thunks=""
         cellThunks() {
           rm -f "$TMPDIR/stats"
@@ -207,7 +207,7 @@
         [ $((s2 * 100)) -le $((s1 * 130)) ] ||
           die depth-host-64 "a kind chain's cost is superlinear in depth: $s1 thunks per level from 16 to 32, $s2 from 32 to 64, a ratio over 1.30"
 
-        # den-hoag-t7pc7 · a kind's reference key under a schema of 1, 4, 16 and 64 collections, each
+        # A kind's reference key under a schema of 1, 4, 16 and 64 collections, each
         # declaring `merge`: the schema's construction digest reads every collection once, so the cost is
         # linear in the collection count, the per-collection slope from 16 to 64 at most 1.30 times the
         # slope from 4 to 16. A digest reading every collection per collection doubles the slope per

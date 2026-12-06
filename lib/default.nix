@@ -20,7 +20,7 @@ let
     inherit prelude merge identity;
     inherit (entryType) isSchemaKind stampOk stampRefusal;
   };
-  # THE MERGE RELATION OF A TYPE BUILT PER CONSTRUCTION (den-hoag-bfc0k). `schemaKindEntry`,
+  # THE MERGE RELATION OF A TYPE BUILT PER CONSTRUCTION. `schemaKindEntry`,
   # `declarationOf(<kind>)` and `strict` are built fresh on every call — the entry type and `strict` on every
   # EVALUATION of the module function declaring them — so a redeclared option meets two records of
   # one name, and gen-merge refuses a same-named pair that is not one value unless the type states
@@ -44,7 +44,7 @@ let
   # the constructor's own grammar places in the value (a `keySemantics` entry's `option.type`), and
   # the value is compared through gen-merge's `closuresFirst`, which decides on their closures before
   # it can reach a back-edge. The value sits inside that subject's list, which also keeps a function's
-  # slot identity (den-hoag-jzatq). An entry without `records` is refused by name, so the FIELD
+  # slot identity. An entry without `records` is refused by name, so the FIELD
   # cannot be omitted silently. Its CONTENT is not checked: `records = [ ]` is an unchecked assertion
   # that the grammar fixes no type-record position in that component, and stating it over a value
   # that does hold a record is the silent spelling of an omission (it aborts on two knotted
@@ -54,7 +54,7 @@ let
   # facet's `module`, declaring an option typed by a per-call `mkOptionType` aborts in the order
   # that interns `functor` first, and in every order when that type has a `description` back-edge.
   #
-  # OPTIONS FIRST, then the name, then the type (den-hoag-7gp66 P2, rules 2 and 4):
+  # OPTIONS FIRST, then the name, then the type:
   # `constructionRelation { minted?; compared?; } name self`. The two component maps are optional,
   # so they leave for one closed options set, a `prelude.door` refused by name and catchably at
   # `constructionRelation opts`'s own WHNF. The name is configuration; the type the relation is
@@ -104,7 +104,7 @@ let
           }) (builtins.attrNames minted)
           # Destructured by a formal, never selected: the formal binds the entry's own `value`, so a
           # function keeps the slot the constructor handed over. A selection is a fresh thunk per
-          # construction, and upstream Nix `==` then refuses one shared function (den-hoag-jzatq).
+          # construction, and upstream Nix `==` then refuses one shared function.
           ++ builtins.attrValues (
             builtins.mapAttrs (
               k:
@@ -276,7 +276,7 @@ in
     fieldDeclarationMarker
     ;
   inherit (refinedLib) checkRefinements;
-  # gen-types' stock refinements, the one value (den-hoag-7gp66 P3 row 17); `refined` stays gen-schema's.
+  # gen-types' stock refinements, the one value; `refined` stays gen-schema's.
   refinements = merge.types.refinements;
   inherit (refinedLib.types) refined;
   inherit (blameLib) blame;
@@ -291,6 +291,6 @@ in
   inherit (codecLib) mkCodec;
 
   # A type built per construction states its merge relation through this: one construction merges,
-  # two are refused (den-hoag-bfc0k). gen-aspects' per-cnf types use it with the same grammar.
+  # two are refused. gen-aspects' per-cnf types use it with the same grammar.
   inherit constructionRelation keySemanticsRecords;
 }

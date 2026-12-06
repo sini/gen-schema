@@ -1,6 +1,6 @@
 # A kept collection whose seed and value are store-path derivations (nixpkgs `lib.toDerivation`, whose `outPath` is
 # `builtins.storePath`), under pure evaluation, where `storePath` is refused uncatchably: the kind key reads the value
-# without forcing `outPath`, at the top and nested in a list and a record (den-hoag-1gb0t). The seed and the value are
+# without forcing `outPath`, at the top and nested in a list and a record. The seed and the value are
 # two DISTINCT `toDerivation` values: Lix's `==` short-circuits on one shared binding and would not force it. Each row
 # reads one declaration position under two schema evaluations: one node, and the key equal exactly where the mark is.
 {

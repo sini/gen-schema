@@ -21,9 +21,9 @@
   mkRefinedType,
 }:
 let
-  # ── THE CANONICAL-MEMBER PREDICATE (den-hoag-a4158, den-hoag-2zjg1 arm (B)) ──
+  # ── THE CANONICAL-MEMBER PREDICATE ──
   # A declaration value resolves to the IDENTIFIER of the registry member it is (`prelude.resolve`'s
-  # R1, den-hoag-7gp66 P1), so both a written identifier and a written value reach one entry. This is
+  # R1), so both a written identifier and a written value reach one entry. This is
   # the one thing `prelude.resolve` cannot know on gen-schema's behalf — arm (d) of its verdict,
   # handed in as `isCanonical` — everything else (the hint-first lookup, the by-hint index, the
   # refusal text) is the shared resolver's, and the local copy of that machinery is gone.
@@ -109,8 +109,7 @@ let
   # its kind. An answer the construction owns has to be present before the completion runs.
   #
   # The construction is the kind name alone, so two `declarationOf "host"`s are one type and merge,
-  # and a `declarationOf "host"` against a `declarationOf "user"` is refused (`constructionRelation`,
-  # den-hoag-bfc0k).
+  # and a `declarationOf "host"` against a `declarationOf "user"` is refused (`constructionRelation`).
   mkRef =
     bound: kindName:
     let
@@ -185,7 +184,7 @@ let
   # The element is read through gen-merge's `importedCarried`, its one reader of what a type wraps in
   # either vocabulary: a gen record's `carries`, a foreign record's carrying spellings. A submodule's
   # `nestedTypes`, gen (dqw5z) or nixpkgs (gi421), is the freeform type of its own module set
-  # evaluated, and gen-merge's rule (den-hoag-a0c4z, lib/interface.nix) is that no walk reads such a
+  # evaluated, and gen-merge's rule (lib/interface.nix) is that no walk reads such a
   # field: the instance's completion stamp compares `refs` at first import, so a module set reading
   # back into the registry being built would diverge here. The reader answers a submodule with its
   # module set and no element, without the evaluation, so the walk stops there.

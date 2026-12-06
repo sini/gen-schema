@@ -10,12 +10,11 @@
 # that meet the deferral answers the refined record bare and 5 is served.
 # A re-doored `addCheck` or `check` copy declared first is met the same way: the door's copy names itself
 # as the declaration (`functor.__declared`) wherever it is carried, so gen's relation, which nixpkgs asks,
-# owes its check and 5 is refused. gen's door enforces the declared check (ADR-0039 doors clause;
-# den-hoag-exported-typemerge-drops-on-nixpkgs-engine-alnjf).
+# owes its check and 5 is refused. gen's door enforces the declared check (ADR-0039 doors clause).
 #
 # ★ THE REST OF THE NIXPKGS-ENGINE ROWS SERVE 5, AND EACH IS PINNED HERE AS THE SHAPE IT IS:
 # - a raw `addCheck` or `check` copy, either order: PROVISIONAL on the open classification of a raw copy
-#   under nixpkgs' engine (den-hoag-f66c6, S′). The same copy beside its own original serves 5 too. If that
+#   under nixpkgs' engine. The same copy beside its own original serves 5 too. If that
 #   ruling refuses them, these rows flip.
 # - a raw `verify` copy: nixpkgs' engine never reads `verify`, so the copy declared alone serves 5.
 # gen's engine reads every row as the meet: 4 served, 5 and 3 refused.

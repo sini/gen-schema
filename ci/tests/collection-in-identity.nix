@@ -8,7 +8,7 @@ let
   F = import ../test-fixtures/collection-in-identity.nix { inherit genSchema genMerge genAlgebra; };
   plain = F.shapeTree "plain";
 
-  # den-hoag-9zyp7: a kind keeps a collection in its identity whose contents read an instance the kind
+  # A kind keeps a collection in its identity whose contents read an instance the kind
   # types (den#719's shape, undeclared). The instance's import reads the content stamp alone, so it
   # demands no identity, and each read serves. Red at the base library on Nix and Determinate
   # (`infinite recursion`); Lix served these four there, so a Lix-only run cannot tell the arms apart.
@@ -19,7 +19,7 @@ let
       expected = "10.0.1.1";
     };
   };
-  # den-hoag-c2836: a copy over `__kindAncestors` alone composes at every door that reads content (the
+  # A copy over `__kindAncestors` alone composes at every door that reads content (the
   # instance import, a child by value); its identity reads are refused
   # (`collection-in-identity-refusals`).
   ancestorsCopyComposes = door: {

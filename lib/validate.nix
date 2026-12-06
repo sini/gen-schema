@@ -9,8 +9,8 @@
 # Base constructors relocated from gen-algebra/module so gen-schema owns its full
 # module-system surface; gen-algebra is the pure algebra root.
 #
-# `runValidators` and `formatErrors` are gen-types' values, reached through gen-merge's `types`
-# (den-hoag-7gp66 P3 row 17): the two libraries' definitions were measured equal, so gen-schema
+# `runValidators` and `formatErrors` are gen-types' values, reached through gen-merge's `types`:
+# the two libraries' definitions were measured equal, so gen-schema
 # binds the one value rather than keeping a copy. `mkValidator` and `defaultOnError` stay here,
 # because their refusals name gen-schema's door and wording, which callers and cells pin.
 {
@@ -26,7 +26,7 @@ let
 
   # --- Base constructors (gen-schema-owned) ---
 
-  # ONE REQUIRED RECORD (den-hoag-7gp66 P2, R7(a), the shape of gen-types' own `mkValidator`): the
+  # ONE REQUIRED RECORD (the shape of gen-types' own `mkValidator`): the
   # name and the message are both strings, and nothing orders a label, a predicate and its failure
   # text, so they stay one required-argument record, `mkValidator { name; pred; message; }`. The
   # record is a `prelude.door` (open, as a record operand is): a missing field is refused by name
@@ -86,7 +86,7 @@ in
   # Wrap mkValidator with field requirements.
   # Validators with __fields are skipped when any required field is absent from the kind.
   #
-  # ONE REQUIRED RECORD (den-hoag-7gp66 P2, R7(a), as `mkValidator` above, with the fields the
+  # ONE REQUIRED RECORD (as `mkValidator` above, with the fields the
   # validator requires): all four fields are required, so R5 leaves it open — an extra field is
   # admitted, the stated price of the open-record policy. The record is a `prelude.door`, whose check
   # is forced at the application itself, so a bad record is refused at the door's own WHNF even

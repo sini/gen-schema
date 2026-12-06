@@ -1,8 +1,8 @@
-# (c+) — den-hoag-markof-partial-preimage-znfjq. A kind's mark is minted over its distinguishing
-# CONTENT as per-component tags: each option declaration's `type` (den-hoag-pa887, arm A), the
+# (c+). A kind's mark is minted over its distinguishing
+# CONTENT as per-component tags: each option declaration's `type`, the
 # declaration's `freeformType`, the collection values, `keySemantics`, `refs`, the computed fields,
 # the opaque modules, and the PATH of every other attribute of a declaration and every kind-level
-# definition, as a sealed component (den-hoag-egei0). A component carrying a minted identity enters by it, an inert
+# definition, as a sealed component. A component carrying a minted identity enters by it, an inert
 # one whole, one with no value at WHNF as `undefined`, anything else as the sealed marker. Two
 # declarations that then mint one mark and differ only at a sealed component are refused BY NAME by
 # `kindEq`, never merged; every other pair is decided.
@@ -203,7 +203,7 @@ let
       ];
     };
 
-  # den-hoag-pa887 · THE ORDINARY IDIOM: a function module whose option attribute, or kind-level
+  # THE ORDINARY IDIOM: a function module whose option attribute, or kind-level
   # definition, reads an instance's `name`, which the kind does NOT declare (`name` is injected per
   # instance). At kind level the read aborts UNCATCHABLY, so a kind identity demanded over it takes
   # the whole evaluation down; the cell below is green only if the mark never forces it.
@@ -240,7 +240,7 @@ let
         )
       ];
     };
-  # den-hoag-egei0 C1-C3: `meta` (folded into config by gen-merge), a kind-level `_module` key,
+  # `meta` (folded into config by gen-merge), a kind-level `_module` key,
   # and the same content stated by different modules or in a different order.
   metaK =
     v:
@@ -350,7 +350,7 @@ in
         messagesSeparate = false;
       };
     };
-    # A REGISTERED predicate is COMPARED, never minted (den-hoag-hhki8): its field enters the kind's
+    # A REGISTERED predicate is COMPARED, never minted: its field enters the kind's
     # mark blind to the term, so a pair differing only in the term shares a mark and is decided `false`
     # by its declared subject; a pair whose messages differ separates by mark.
     test-a-registered-predicate-is-compared-and-separates = {
@@ -416,8 +416,8 @@ in
         category = false;
       };
     };
-    # ★ OPEN CONTENT IS REFUSED BY NAME, NEVER MERGED (den-hoag-egei0). An option enters the mark by
-    # its `type` alone (den-hoag-pa887, arm A) and no other attribute of a declaration, and no
+    # ★ OPEN CONTENT IS REFUSED BY NAME, NEVER MERGED. An option enters the mark by
+    # its `type` alone and no other attribute of a declaration, and no
     # kind-level definition, is forced. Each such attribute's PATH is a sealed component instead: the
     # mark carries its marker, and `__sealed` a subject equal only to itself. So two kinds whose
     # open-attribute path sets agree share a mark and `kindEq` refuses them BY NAME at `open.*`; two
@@ -595,7 +595,7 @@ in
     # ★ THE TWIN COST (the named refusal class). Two independent constructions of ONE declaration
     # carrying open content are refused: each subject is equal only to itself, and nothing forces the
     # content to compare it. One kind VALUE with itself is decided (`openReflexive` below). The only
-    # remedy is the sealed-literal constructor (den-hoag-egei0 (i)), which puts an inert literal into
+    # remedy is the sealed-literal constructor, which puts an inert literal into
     # the mark so mark equality decides the pair; K3 captures and lambdas stay refused under it.
     test-open-content-twin-is-refused = {
       expr = decides (kindEq (defaulted 80) (defaulted 80));
@@ -625,7 +625,7 @@ in
         distinguished = false;
       };
     };
-    # den-hoag-pa887 · the REGRESSION CELL. A kind whose option attribute other than `type`, or a
+    # The REGRESSION CELL. A kind whose option attribute other than `type`, or a
     # kind-level definition (plain or `mkDefault`), reads an instance's UNDECLARED `name` mints a
     # mark, and its instances mint an `id_hash` and read the value. One process per arm, on three
     # evaluators: the pa887 build report's probe. Before arm A this cell ABORTS (uncatchable
@@ -702,7 +702,7 @@ in
       };
     };
     # F3 — one shared `mkType` (gen-aspects binds its own once) handed to two constructions is one
-    # kind on every evaluator, and a second lambda of the same text is still refused (den-hoag-1fo91).
+    # kind on every evaluator, and a second lambda of the same text is still refused.
     test-mktype-arm-twin-over-one-shared-mktype-is-one-kind = {
       expr = {
         twin = builtins.tryEval (
@@ -782,7 +782,7 @@ in
         msg = "^gen-schema: kindEq: two declarations of 'host' mint one identity and are unequal only at sealed component\\(s\\) 'collections.methods.greeting': .*$";
       };
     };
-    # den-hoag-pa887: an open term reading an instance's `name` is distinguished by its function
+    # An open term reading an instance's `name` is distinguished by its function
     # module, the sealed `modules` component, and the collision is refused naming it.
     test-open-term-collision-names-its-module = {
       expr = kindEq (readsName "default" "x") (readsName "default" "y");
@@ -798,7 +798,7 @@ in
         msg = "^gen-schema: kindEq: two declarations of 'host' mint one identity and are unequal only at sealed component\\(s\\) 'modules': .*$";
       };
     };
-    # den-hoag-egei0: open content is refused naming the attribute's path.
+    # Open content is refused naming the attribute's path.
     test-open-content-collision-names-the-attribute = {
       expr = kindEq (defaulted 80) (defaulted 443);
       expectedError = {

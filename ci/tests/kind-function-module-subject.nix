@@ -1,5 +1,5 @@
-# A function module is open content (den-hoag-egei0): the plane cannot see into its body, so `modules`
-# compares it by a subject each construction allocates (den-hoag-a7c9r). Two constructions holding the
+# A function module is open content: the plane cannot see into its body, so `modules`
+# compares it by a subject each construction allocates. Two constructions holding the
 # same function decide by NO closure identity, so every route that reaches one function refuses on all
 # three evaluators. Before, `==` over the function decided: value-slot identity on Nix and Determinate,
 # closure identity on Lix, so the shared, `import`ed, selected and module-argument routes read `true` on

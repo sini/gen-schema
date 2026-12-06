@@ -23,9 +23,9 @@ let
       inherit kindValue;
     };
 
-  # den-hoag-ngsq — gen-schema's own consumption of `prelude.unique` was measured BLIND to a
-  # no-dedup or order-broken prelude (den-hoag-34zp implgate r1/r2, den-hoag-ndp6's sibling
-  # class): both `_identity.keys` sites re-sort their result, so order is unobservable by
+  # gen-schema's own consumption of `prelude.unique` was measured BLIND to a
+  # no-dedup or order-broken prelude:
+  # both `_identity.keys` sites re-sort their result, so order is unobservable by
   # construction, and dedup needs a config no existing fixture provides — a duplicate,
   # non-sorted `_identity.keys` on a kind that declares both names as primitive options.
   #

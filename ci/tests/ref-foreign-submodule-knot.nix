@@ -9,7 +9,7 @@ let
   t = genMerge.types;
   nt = lib.types;
 
-  # ref-submodule-knot's shape over NIXPKGS types (den-hoag-gi421): a kind option typed by a nixpkgs
+  # ref-submodule-knot's shape over NIXPKGS types: a kind option typed by a nixpkgs
   # `submodule` / `submoduleWith` whose module set reads back into the registry being built. A foreign
   # submodule's `nestedTypes` is its own module set evaluated too, so `refs` reads its element through
   # gen-merge's `importedCarried`, which never reads that field.

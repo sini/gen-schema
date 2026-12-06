@@ -1,4 +1,4 @@
-# THE DOOR CHECKS (den-hoag-7gp66 P1, then P2) — every published record-taking step catches its own
+# THE DOOR CHECKS — every published record-taking step catches its own
 # violations, at its own application, catchably.
 #
 # A native closed formal (`{ define }:`) aborts UNCATCHABLY on an unknown or a missing argument —

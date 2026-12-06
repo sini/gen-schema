@@ -1,4 +1,4 @@
-# THE TRANSITIVE ANCESTOR MAP, THE CLASS CHECK AND THE MARK-KEYED KIND MODULE (den-hoag-l0y U1) —
+# THE TRANSITIVE ANCESTOR MAP, THE CLASS CHECK AND THE MARK-KEYED KIND MODULE —
 # the cells that must stay GREEN.
 #
 # The by-name refusals live in `ci/tests-error.nix` (`kind-lineage-refusals`), because `tryEval`

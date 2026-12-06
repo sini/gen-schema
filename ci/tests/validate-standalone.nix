@@ -62,7 +62,7 @@ in
     expected = true;
   };
 
-  # den-hoag-fvxh: the kind-value guard used to be silent here -- an empty instance set, and an
+  # The kind-value guard used to be silent here -- an empty instance set, and an
   # all-passing one, never forced kindValue.kind, so a bogus kind value slipped through undetected.
   # Both now throw the guard's own assert, checked in the same run as test-does-not-throw above
   # (the real-kind positive control: a well-formed kind never trips this guard).

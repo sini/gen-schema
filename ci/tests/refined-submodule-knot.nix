@@ -13,7 +13,7 @@ let
     ;
   t = genMerge.types;
 
-  # ref-submodule-knot's shape under `refined` (den-hoag-60hql): a kind option typed by a refined
+  # ref-submodule-knot's shape under `refined`: a kind option typed by a refined
   # submodule whose module set reads back into the registry being built. `refined` copies its base
   # into gen-merge's `mkOptionType`, and the door used to read the copy's `nestedTypes` (the module set
   # evaluated) for its roles, reached from the kind's `refs` read: an uncatchable recursion. gen-merge's

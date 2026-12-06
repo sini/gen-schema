@@ -1,4 +1,4 @@
-# THE KIND-DECLARATION KEY SPACE (den-hoag-nn4) — the cells that must stay GREEN.
+# THE KIND-DECLARATION KEY SPACE — the cells that must stay GREEN.
 #
 # The refusal's own by-name cells live in `ci/tests-error.nix`, because `tryEval` discards a message
 # and WHICH key was named is the whole subject. These two are the other half: each is a key the guard
@@ -29,13 +29,13 @@ let
     default = "none";
   };
 
-  # G1–G4 (den-hoag-1n12c §3a) · each a BARE key on a SHORTHAND kind decl, read the way a caller
+  # G1–G4 · each a BARE key on a SHORTHAND kind decl, read the way a caller
   # actually reads it — through an instance, not off the kind record. A kind's `foo` is DATA to
   # `configOf`, never a field the kind value itself exposes (the same "discarded unread, invisible
   # to every instrument" reasoning as an unrecognised key — the only difference is nothing refuses
   # it), so `foo` needs an imported OPTION to land somewhere observable, and an INSTANCE to read the
-  # option's resolved value off. Matches `reports/den-hoag-1n12c-rows.nix`, the fixtures the spec's
-  # own gating oracle (3a) was evaluated against, verbatim.
+  # option's resolved value off. These are, verbatim, the fixtures the design's own
+  # gating oracle was evaluated against.
   int0 = genMerge.mkOption {
     type = genMerge.types.int;
     default = 0;
@@ -99,10 +99,10 @@ in
 
     # M2 · the published vocabulary. `_declarationKeys` is the finite, ENFORCED part of the
     # contract, derived from the same bindings the guard reads rather than restated — the reason
-    # `_collectionKeys` is published (`den-hoag-4kh.53.55`: consumers hardcode what a library does
+    # `_collectionKeys` is published (consumers hardcode what a library does
     # not publish). The prefix rule and the option-declaration rule are deliberately NOT in it.
     #
-    # den-hoag-1n12c: the expected side is DERIVED from gen-merge's own published
+    # The expected side is DERIVED from gen-merge's own published
     # `moduleSyntax.structured`, never a literal copy of it — a literal here is itself the
     # restatement s7826 showed drifts. This cell now discriminates gen-schema's derivation
     # against gen-merge's, not against a frozen guess of what gen-merge once enforced.

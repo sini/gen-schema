@@ -1,4 +1,4 @@
-# A parented kind's mark is TOTAL where its own module reads its parent (den-hoag-a7c9r U2, gate v0 CF1).
+# A parented kind's mark is TOTAL where its own module reads its parent.
 #
 # A parent enters its child's plane by its own mark, and the child tags only what no parent publishes.
 # The own plane is read off the published tree, with the parents present, so a child module that reads

@@ -1,4 +1,4 @@
-# The constant component tags (den-hoag-a7c9r U1): gen-algebra mints the `null` and `[ ]` tags once per
+# The constant component tags: gen-algebra mints the `null` and `[ ]` tags once per
 # partial application and this library shares one partial, so every kind's absent function, empty
 # collection and `null` default enter its mark by one shared tag. Byte identity is the claim: the marks
 # of a three-kind chain, read before the sharing, pinned verbatim. `b` and `c` are parented, so their

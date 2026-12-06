@@ -28,7 +28,7 @@
 }:
 let
   # gen-prelude's refusal text, composed with this library's own literal door, field and accepted
-  # set (den-hoag-7jltk): every assertion kept, none of gen-prelude's wording copied.
+  # set: every assertion kept, none of gen-prelude's wording copied.
   inherit (prelude) refusals escapeRegex;
   inherit (genSchema)
     mkIdentityModule
@@ -153,7 +153,7 @@ let
     default = "none";
   };
 
-  # den-hoag-6vgwm. The collection-key collision needs an INSTANCE plane as well as a kind plane:
+  # The collection-key collision needs an INSTANCE plane as well as a kind plane:
   # its severe half is that the shadow MOVES `id_hash` — a different node under ADR-0016 ruling 5 —
   # and only a minted instance shows that.
   instanceOf =
@@ -172,7 +172,7 @@ let
   # cell's `expectedError` pattern can match it and a refuse-everything implementation scores green.
   forced = v: builtins.tryEval (builtins.deepSeq v v);
 
-  # den-hoag-zijk1. A refined port option, and one instance's `myPort` under a kind declared as
+  # A refined port option, and one instance's `myPort` under a kind declared as
   # `decl` — the instance plane is where a refinement contract is enforced or silently is not.
   portOpt = genMerge.mkOption {
     type = genSchema.refined genMerge.types.int genSchema.refinements.tcpPort;
@@ -205,7 +205,7 @@ in
       };
     };
 
-    # den-hoag-8c8pr: on a plain tree a declared `inherits` desugars onto the import of the parent's
+    # On a plain tree a declared `inherits` desugars onto the import of the parent's
     # applied functor, so a parent nothing declares has nothing to import and is refused by
     # `evalSchema`'s own words, where the parent's options would be read and on the edge view.
     test-plain-undeclared-parent-refuses-by-name = {
@@ -242,7 +242,7 @@ in
       };
     };
 
-    # den-hoag-8c8pr, S1: an `mkType` kind whose result publishes no collections still carries its
+    # An `mkType` kind whose result publishes no collections still carries its
     # `parent`, so an undeclared one is refused by the topology instead of reading as no parent.
     test-mktype-undeclared-parent-refuses-by-name = {
       expr =
@@ -292,7 +292,7 @@ in
     };
   };
 
-  # A KIND VALUE IN A KIND ENTRY'S `imports` IS REFUSED BY NAME (den-hoag-ufv7b): a kind names its
+  # A KIND VALUE IN A KIND ENTRY'S `imports` IS REFUSED BY NAME: a kind names its
   # parents in `inherits`. The walk reaches a kind value at any depth of attrset modules and through
   # imported files; the refusal fires where `inherits` is read and at every composed read, so a cycle
   # written that way meets it before any recursion. Each cell's control is the same tree with the
@@ -512,7 +512,7 @@ in
         };
     };
 
-  # den-hoag-ux9xg: `identity` on a collection is a bool, and a built-in collection cannot leave the
+  # `identity` on a collection is a bool, and a built-in collection cannot leave the
   # kind's identity, since each decides what the kind composes, validates or nests under.
   flake.testsError.collection-identity-false-refusals =
     let
@@ -588,7 +588,7 @@ in
         ]
     );
 
-  # A SAME-TREE CYCLE IN THE VALUE SPELLING (den-hoag-l0y G1): `inherits = [ config.schema.b ]` is the
+  # A SAME-TREE CYCLE IN THE VALUE SPELLING: `inherits = [ config.schema.b ]` is the
   # name `b` (F4), and telling it from a foreign value forces both marks, so a walk over the
   # CLASSIFIED parents would need the cycle's own composition and recurse uncatchably. The walk reads
   # every kind's parents as written (`__kindCycleParents`), so each shape refuses by name, on a plain
@@ -640,7 +640,7 @@ in
       };
     };
 
-  # `inherits` VALUE ENTRIES (den-hoag-l0y N2), the refused half. A foreign value sharing the mark of
+  # `inherits` VALUE ENTRIES, the refused half. A foreign value sharing the mark of
   # the tree's same-named kind is decided by `kindEq`, and an open-content twin is refused by
   # `kindEq`'s own words; the type-only twin is admitted as the name
   # (ci/tests/inherits-value-entries.nix). A value that is not a kind is refused by name.
@@ -689,7 +689,7 @@ in
           msg = "^gen-schema: kind 'baseO' inherits: the kind value 'baseO' is not the value its schema built: ";
         };
       };
-      # A WITNESS COLLISION (den-hoag-4i0o5). Three self-named layers from one generator (one source
+      # A WITNESS COLLISION. Three self-named layers from one generator (one source
       # position, the same parent and option names) carry equal witnesses, so the cycle walk meets the
       # tip's witness on the middle layer. The refusal names both readings and the remedy, since no
       # reading before composition tells this acyclic chain from a cycle (`witness-collision-refusals`
@@ -732,7 +732,7 @@ in
       };
     };
 
-  # THE COMPLETION STAMP (den-hoag-1a4f6), the refused half: a `//` copy of a kind value is refused
+  # THE COMPLETION STAMP, the refused half: a `//` copy of a kind value is refused
   # by name at every door that decides by mark — `kindEq`, the `inherits` value door, the ancestor
   # fold, and an instance's kind import. Each cell is pinned by message, so a refusal from anywhere
   # else cannot pass for it. The controls are `ci/tests/kind-value-swap.nix`.
@@ -1109,7 +1109,7 @@ in
     };
   };
 
-  # `ancestorsForKind`'s door (den-hoag-w523e): a kind NAME is refused as a reference, in
+  # `ancestorsForKind`'s door: a kind NAME is refused as a reference, in
   # `identityKeysForKind`'s words, and every other operand passes `kindSubject`, so a mark-carrying
   # value that is not the schema's own is refused by name rather than walked. The catchability of
   # each is pinned in `kind-ancestors-in-order.test-refusals-are-catchable`.
@@ -1211,7 +1211,7 @@ in
       };
   };
 
-  # den-hoag-ciu4r (ADR-0025). The computed fields are splatted OVER the record mkSchemaEntryType
+  # (ADR-0025) The computed fields are splatted OVER the record mkSchemaEntryType
   # writes, on both branches, so a computed `options` or `refs` replaced the published plane with no
   # signal. Measured at a90bc54: `(kind with computed options = "COMPUTED").options` ⇒ "COMPUTED" on
   # both arms. The class cell over every `kindResultKeys` name is `ci/tests/computed-field-keys.nix`.
@@ -1265,14 +1265,14 @@ in
     };
   };
 
-  # THE KIND-DECLARATION KEY SPACE (den-hoag-nn4). A key on a structured kind declaration that no
+  # THE KIND-DECLARATION KEY SPACE. A key on a structured kind declaration that no
   # reader consumes was discarded unread, and the discard was invisible to every instrument this
   # library owns — a typo'd key produced an instance byte-identical to one declared without it,
   # `id_hash` included. Owner-ruled 2026-08-19: `mkSchemaOption` aborts on an unknown kind key, by
   # name. These cells are here rather than under ./tests because `tryEval` discards the message and
   # WHICH key was named is the whole subject: a refusal that misdiagnoses passes a `.success` cell
   # perfectly. The keys the guard must NOT refuse are in `ci/tests/declaration-keys.nix`.
-  # `_module` in a schema (den-hoag-fpxsd Unit 0): the engine's keys there are not a kind, and anything
+  # `_module` in a schema: the engine's keys there are not a kind, and anything
   # else under `_module` refuses by name, where a filter would have dropped it in silence. The `_x`
   # cell is the control: the `_` reservation still refuses a kind so named.
   flake.testsError.schema-module-namespace =
@@ -1368,7 +1368,7 @@ in
       };
     };
 
-    # den-hoag-zijk1. A top-level `mkOption` on a structured kind is no option declaration: neither
+    # A top-level `mkOption` on a structured kind is no option declaration: neither
     # module engine collects one, so it is an unread key and refuses by name. The control is the
     # module-style twin, which must land `myPort` — without it a refuse-everything guard satisfies
     # the pattern.
@@ -1412,7 +1412,7 @@ in
     };
   };
 
-  # den-hoag-zijk1 · the REVERSE half-read, by name. An option the engine collects through `imports`
+  # The REVERSE half-read, by name. An option the engine collects through `imports`
   # keeps its refined type, so an out-of-contract value is refused as the refinement, naming the
   # field. The control is the in-contract value on the same shape.
   flake.testsError.reverse-half-read-refusals = {
@@ -1431,7 +1431,7 @@ in
     };
 
     # A bare `int` declared FIRST and the refined type SECOND must not merge down to `int` and drop
-    # the contract (den-hoag-efepm): the refinement plane is read off the engine's merged type, so a
+    # the contract: the refinement plane is read off the engine's merged type, so a
     # swallow there would accept 70000. The control is the refined-first order, refused the same way.
     test-bare-first-refined-second-does-not-swallow = {
       expr =
@@ -1625,7 +1625,7 @@ in
     };
   };
 
-  # ★ THE COLLECTION KEY SPACE COLLIDING WITH gen-schema's OWN VOCABULARY (den-hoag-6vgwm). The
+  # ★ THE COLLECTION KEY SPACE COLLIDING WITH gen-schema's OWN VOCABULARY. The
   # mirror image of the group above: that door guards a DECLARATION against the vocabulary, this one
   # guards the VOCABULARY against the constructor argument. They cannot cover for each other —
   # `surplusDeclarationKeys`' predicate has `collectionKeys` as a term of its own ALLOW-list, so no
@@ -1645,7 +1645,7 @@ in
   # SILENT failure into a LOUD one: with `options` stripped, a declared `config.role` is undeclared
   # and strict mode refuses it on its own. The headline silent arms REQUIRE the lean fixture.
   flake.testsError.collection-key-collision-refusals = {
-    # O8 (den-hoag-dwln8) · `__okAt` is written beside `__mint`, after `// finalCollections`, so a
+    # O8 · `__okAt` is written beside `__mint`, after `// finalCollections`, so a
     # collection of that name would be silently overwritten by the kind's type-identity index.
     test-okat-collection-refuses-by-name = {
       expr =
@@ -1856,7 +1856,7 @@ in
     };
 
     # TWO REFINEMENTS OF ONE BASE MEET at the merge door, so no same-base refusal wording is left
-    # to pin (den-hoag-7jltk's non-discriminating string is gone with the refusal): the relation
+    # to pin (the earlier non-discriminating string is gone with the refusal): the relation
     # answers the base refined by both, in this operand's order, and a partner already holding a
     # refinement adds nothing. The answer-and-survivors tables in `ci/tests/refined-identity.nix`
     # carry the same reading through the declaration fold.
@@ -1919,7 +1919,7 @@ in
     };
   };
 
-  # den-hoag-0y9nr. `mkStrictModule`'s refusal names the undeclared KEY — never the instance, which
+  # `mkStrictModule`'s refusal names the undeclared KEY — never the instance, which
   # is all the freeform site's `path` can name — and its printed remedy is shown to be the one that
   # works: each control declares exactly what the `Fix:` line prints and reads the value back.
   # Self-labelling names: KINDNAME, INSTANCENAME, OFFENDINGKEY, DECLAREDOPTION, GROUPNAME,
@@ -2044,7 +2044,7 @@ in
         };
       };
       # S4b. A PATH module's definition is attributed to the `_file` its own content sets, else its
-      # path (den-hoag-6fqay); the control is the same evaluation with the offending key removed.
+      # path; the control is the same evaluation with the offending key removed.
       test-strict-names-the-path-modules-own-file = {
         expr =
           assert
@@ -2161,7 +2161,7 @@ in
       };
     };
 
-  # Containment is well-founded and a parent is a kind NAME (den-hoag-4bqim, den-hoag-jvcgq). Each
+  # Containment is well-founded and a parent is a kind NAME. Each
   # refusal was an interpreter abort or a silent drop; `type = "ThrownError"` is what pins that it is
   # now a `throw`, which `tryEval` catches, and `msg` pins which one.
   flake.testsError.schema-containment-refusals =
@@ -2312,7 +2312,7 @@ in
       };
     };
 
-  # ── a declaration value that is not a member (den-hoag-a4158) ────────────────────────────────
+  # ── a declaration value that is not a member ────────────────────────────────
   # The refusal names the door, the declaration and the registry's identifiers; ./tests pins only
   # THAT the value is refused. The key-override idiom (`member // { addr = …; }`) is the case: it
   # keeps the member's stamp, so a message naming a cause other than membership would misdiagnose.
@@ -2545,10 +2545,10 @@ in
       };
     };
 
-  # ── the kind-tree channel's reserved keys (den-hoag-v9gjd, G5/G6; den-hoag-58bib arm S) ─────────────
+  # ── the kind-tree channel's reserved keys ─────────────
   # `evalSchema`, `mkSchemaOption` and `identityKeysForKind` forward `specialArgs` verbatim into
   # `merge.evalModuleTree`'s own `baseArgs` (S2/S3/S4 in the spec's channel census). gen-merge serves a
-  # caller's `config`/`options`/`prefix` there as nixpkgs serves them (den-hoag-58bib arm S), so a kind
+  # caller's `config`/`options`/`prefix` there as nixpkgs serves them, so a kind
   # module reading one of them reads the caller's value. Each cell reads that VALUE, not merely the
   # absence of a refusal.
   flake.testsError.kind-tree-reserved-args =
@@ -2709,7 +2709,7 @@ in
       };
     };
 
-  # ── a caller's base module arguments reaching an instance's own evaluation (den-hoag-58bib β) ──────────
+  # ── a caller's base module arguments reaching an instance's own evaluation ──────────
   # gen-merge serves a caller's `config`, `options` and `prefix` as nixpkgs serves them, and an instance's
   # own modules read `config` to bind the kind argument and the identity. The instance type is a
   # `refusingSubmodule` stating those three keys, so gen-merge refuses each by name, on presence, on every
@@ -2717,7 +2717,7 @@ in
   # redeclaration's union in either order. The constructor's door refuses `config` first, in this
   # library's words. `configInst` (another instance's evaluated `config`) is the value a read-site check
   # cannot tell from the instance's own; presence refuses it as it refuses a marker. Beside a nixpkgs
-  # `submoduleWith` stating the caller's args (den-hoag-b7v1h), gen-merge's foreign join refuses in its union
+  # `submoduleWith` stating the caller's args, gen-merge's foreign join refuses in its union
   # words where gen's relation decides; where nixpkgs' relation joins over gen's published functor, the
   # instance's own evaluation refuses in this library's words; nixpkgs' relation asking gen's exported
   # `typeMerge` reads its refusal as `already declared'. Each cell reads the TEXT; `tryEval` alone passes on
@@ -2859,7 +2859,7 @@ in
         configInst.config = other;
         options.options.marker = "CALLER";
         prefix.prefix.marker = "CALLER";
-        # a forwarded argument set: the caller's set carries its own `specialArgs` (den-hoag-psqwi)
+        # a forwarded argument set: the caller's set carries its own `specialArgs`
         fwd = {
           config = other;
           specialArgs = { };
@@ -2884,7 +2884,7 @@ in
       # nixpkgs' relation asks gen's exported `typeMerge`, whose refusal it reads as no merge
       npAlreadyDeclared = exact "The option `h1' in `<unknown-file>' is already declared in `<unknown-file>'.";
       # the joined record keeps the stated keys, so the second join refuses before the instance is evaluated: gen's
-      # engine names the pair, nixpkgs' the declarations (den-hoag-psqwi)
+      # engine names the pair, nixpkgs' the declarations
       chainRefusal = exact "gen-merge: option `h1' is declared with types that do not merge (`submodule' and `submodule'); declared in <unknown-file>, <unknown-file>, <unknown-file>";
       npChainAlreadyDeclared = exact "The option `h1' in `<unknown-file>' is already declared in `<unknown-file>' and `<unknown-file>'.";
       # route -> key -> the refusal that names it
@@ -2960,7 +2960,7 @@ in
       };
     };
 
-  # den-hoag-xzchx arm 4. `_identity` is a closed `lazyAttrsOf (listOf str)` leaf; the refusals it
+  # `_identity` is a closed `lazyAttrsOf (listOf str)` leaf; the refusals it
   # owns, by message. ci/tests/identity-leaf.nix pins that each one fires, and this group pins WHICH
   # one: a foreign key names the closed record, on a strict kind, on a lax one and under `mkIf false`,
   # and a module-shaped definition refuses at the leaf's domain.
@@ -3034,7 +3034,7 @@ in
       };
     };
 
-  # THE DOOR REFUSALS (den-hoag-7gp66 P1, then P2) — `ci/tests/door-checks.nix` pins that every
+  # THE DOOR REFUSALS — `ci/tests/door-checks.nix` pins that every
   # step refuses catchably; these pin WHICH refusal fired and that it names the door (R6). One cell
   # per violation gen-prelude's checks can raise for a row in `../doors.nix`, in the row's own order;
   # a RECORD step (`options == [ ]`) has no unknown-option cell because R5 admits an extra field
@@ -3404,7 +3404,7 @@ in
     };
   };
 
-  # den-hoag-n6dh7 item 1, narrowed by den-hoag-8qenh: a free-standing submodule's `whenEmpty.value`,
+  # A free-standing submodule's `whenEmpty.value`,
   # which no gen evaluation holds, is the bridge's one root evaluation, nixpkgs' `base.config`. A deep
   # force of a submodule-based TYPE record (here `mkInstanceType`'s) reaches that field, so it
   # resolves, as nixpkgs' deep force of a submodule type does; the value side and a shallow read are
@@ -3432,7 +3432,7 @@ in
     };
   };
 
-  # ★ A NAME WITH A KIND-LEVEL READING WRITTEN AT A KIND ENTRY'S TOP LEVEL (den-hoag-q17cc). Before the
+  # ★ A NAME WITH A KIND-LEVEL READING WRITTEN AT A KIND ENTRY'S TOP LEVEL. Before the
   # door each of these evaluated at exit 0: the shorthand write became config for every instance and
   # the kind value went on reading its own value at the path just written. Every cell forces the mark,
   # which a kind with no instances still mints, and carries the clean kind as its control. The
@@ -3529,7 +3529,7 @@ in
       };
     };
 
-  # THE LINEAGE REFUSALS (den-hoag-l0y U1): the ancestor map's diamond refusal, which names the child
+  # THE LINEAGE REFUSALS: the ancestor map's diamond refusal, which names the child
   # and both paths, the class check, and the composition the mark-keyed module key no longer drops.
   # Each is read at the child's COMPOSED read (an option), where `resolvedOnly` sites it, and each
   # carries its admitted twin as a live control (`ci/tests/kind-ancestors.nix` holds them as cells).
@@ -3761,7 +3761,7 @@ in
       };
     };
 
-  # ★ THE SAME NAMES IN A MODULE THE KIND ENTRY IMPORTS (den-hoag-8x97u). The entry's defs carry
+  # ★ THE SAME NAMES IN A MODULE THE KIND ENTRY IMPORTS. The entry's defs carry
   # `entryReservation`, so gen-merge's collector refuses the name with this library's text and the
   # module's attribution. Before the door each cell read the mark at exit 0: the write landed on
   # every instance. Each carries the clean kind and an ordinary imported option as its control.
@@ -3805,7 +3805,7 @@ in
         };
       };
       # A def carrying its own `__reservedKeys` beside an imports-route formal does not void the
-      # reservation: the wrapper's record is read first (den-hoag-r05lc, record-first precedence).
+      # reservation: the wrapper's record is read first (record-first precedence).
       # The forged marker with an ordinary import is read as before (the cell's control).
       test-def-forging-its-own-reservation-still-refuses-by-name = {
         expr =
@@ -3827,8 +3827,7 @@ in
         };
       };
       # Over a gen-merge that does not read a functor module's record, the reservation would be dropped
-      # silently; a kind whose entry imports a module refuses by name, naming the protocol it requires
-      # (den-hoag-r05lc).
+      # silently; a kind whose entry imports a module refuses by name, naming the protocol it requires.
       test-gen-merge-without-the-record-carrier-refused-by-name =
         let
           withoutRecord = genMerge // {
@@ -3873,7 +3872,7 @@ in
       };
     };
 
-  # THE KIND INSTANCE COLLISION (den-hoag-kind-generator-collision-d4gnx): two instances of one kind
+  # THE KIND INSTANCE COLLISION: two instances of one kind
   # declaration that share a key, imported side by side outside any kind, are compared by gen-merge's
   # key dedup with the comparison the kind publishes (`__keyEq`, the ancestor map's
   # `sealedCollisionEq`). Each cell first forces its LIVE CONTROL, one instance alone. The catchable
@@ -3917,7 +3916,7 @@ in
       };
       protocolRefusal = "^gen-schema: kind 'a' publishes its node key `__moduleKey' and the key comparison `__keyEq' \\(with its `key', `onDistinct' and `conflicts'\\) on its record, and the gen-merge it is evaluated with does not read them there \\(its `moduleSyntax\\.functorRecord' does not list both `__moduleKey' and `__keyEq', or its `moduleSyntax\\.keyEqFields' does not list `key', `onDistinct' and `conflicts'\\)\\. gen-schema requires a gen-merge carrying the `__moduleKey' node-key and `__keyEq' key-comparison protocol; .*$";
       # gen-schema over a gen-merge whose functor-record list does not carry `__keyEq`: the pairing
-      # an older gen-merge makes (den-hoag-e5whp).
+      # an older gen-merge makes.
       withoutProtocol = genMerge // {
         moduleSyntax = genMerge.moduleSyntax // {
           functorRecord = builtins.filter (k: k != "__keyEq") genMerge.moduleSyntax.functorRecord;
@@ -4012,7 +4011,7 @@ in
       };
     };
 
-  # THE WALK'S REFUSAL ON A WITNESS COLLISION (den-hoag-4i0o5). One declaration applied in two trees
+  # THE WALK'S REFUSAL ON A WITNESS COLLISION. One declaration applied in two trees
   # gives two kinds one content witness, so an acyclic chain through them and a genuine cycle through
   # them meet the walk identically. Both cells read the same refusal, which names both readings and
   # the remedy; `ci/tests/kind-witness-collision.nix` holds the remedy's admitted twin.
@@ -4208,17 +4207,17 @@ in
       # The walk's visited set is keyed by witness, so `k`'s walk, reaching the cycle only through the
       # second of two twins, misses it. `b`'s own walk meets `b`'s witness, and since a cycle member
       # classifies no parent, `k`'s stamp read catches `b`'s refusal and `k` meets it at composition,
-      # under `b`'s name, on every evaluator (den-hoag-1o0o1).
+      # under `b`'s name, on every evaluator.
       test-a-cycle-behind-an-untagged-twin-refuses-by-a-member = {
         expr = builtins.attrNames (vK { }).options;
         expectedError = refuses "b k p x" "b -> x -> p -> k -> b" "b";
       };
-      # ★ PERMANENT ARGUED PRICE (ADR-0025 item 1; owner-ruled 2026-10-05, den-hoag-95cv0 Arm A via
-      # den-hoag-yqz1j): a cycle EVERY member of which lists a witness twin first (`a` inherits `x1`
+      # ★ PERMANENT ARGUED PRICE (ADR-0025 item 1; owner-ruled 2026-10-05): a cycle
+      # EVERY member of which lists a witness twin first (`a` inherits `x1`
       # then `x2`, `x2` inherits `b`; `b` inherits `y1` then `y2`, `y2` inherits `a`; each twin pair
       # from one helper) is missed by every member's walk, so composition recurses uncatchably on all
       # three evaluators. Telling the twins apart needs node identity or a content comparison, which
-      # is den-hoag-yqz1j's released R1 applied to kinds. The control is the same shape with the cycle
+      # is an already-released ruling applied to kinds. The control is the same shape with the cycle
       # branch listed first: the walk sees it, and it is refused by name. The remedy is provenance:
       # with each listed-first twin under its own `_file`, the walk sees the cycle and refuses it.
       test-a-fully-shadowed-cycle-aborts = {
@@ -4238,7 +4237,7 @@ in
       };
     };
 
-  # A CROSS-TREE VALUE CYCLE WITH DISTINCT NAMES (den-hoag-1o0o1). `a` and `b` inherit each other's
+  # A CROSS-TREE VALUE CYCLE WITH DISTINCT NAMES. `a` and `b` inherit each other's
   # kind values across two trees. A kind that merely reaches the cycle is refused under the first
   # member's own name, at every depth and through a diamond, on the composed read and on `inherits`.
   flake.testsError.cross-tree-cycle-refusals =
@@ -4523,7 +4522,7 @@ in
             ]).k.options;
         expectedError = refuses "a b" "a -> b -> a" "a";
       };
-      # THE `mkType` ARM (den-hoag-24zdh): the desugared parents reach the caller as ONE def whenever
+      # THE `mkType` ARM: the desugared parents reach the caller as ONE def whenever
       # `inherits` is non-empty, so the defs' spine reads no partner and the kind has a WHNF before
       # any parent is classified; every value cycle then meets the walk.
       test-a-cross-tree-cycle-on-the-mkType-arm-refuses = {
@@ -4595,7 +4594,7 @@ in
       };
     };
 
-  # den-hoag-registry-types-outside-kind-d24lq: a deferred declaration merged where no registry binds
+  # A deferred declaration merged where no registry binds
   # it refuses by name, naming the binding and the direct form, and a bound one keeps its own wording.
   flake.testsError.unbound-declaration-refusals =
     let
@@ -4656,7 +4655,7 @@ in
       };
     };
 
-  # den-hoag-4tgvb: the registry binding walks attrsOf / lazyAttrsOf and refuses every other container that
+  # The registry binding walks attrsOf / lazyAttrsOf and refuses every other container that
   # wraps a declaration BY NAME, naming the field, the kind and the container.
   flake.testsError.unwalked-container-refusals =
     let
@@ -4785,8 +4784,8 @@ in
         };
     };
 
-  # THE PRE-L4 REGISTRY CALL, `mkInstanceRegistry <kind> { … }`, under the options-first door
-  # (den-hoag-ht5ar). Two of its three spellings are refused by name: a kind read through a module's
+  # THE PRE-L4 REGISTRY CALL, `mkInstanceRegistry <kind> { … }`, under the options-first door.
+  # Two of its three spellings are refused by name: a kind read through a module's
   # own `config` meets gen-merge's declaration guard, and a kind from a closed evaluation meets the
   # door. The third, a `let` knot reading the SAME evaluation's `config`, aborts uncatchably on every
   # evaluator, an argued exception under ADR-0025 item 1: telling the kind operand from an options
@@ -4864,8 +4863,8 @@ in
             + "$";
         };
       };
-      # den-hoag-cxlc0: the raw `.default` read bypasses `apply`; the lazy default refuses a non-kind
-      # by name where it once returned `{ }` (den-hoag-fvxh's declared exception, now closed).
+      # The raw `.default` read bypasses `apply`; the lazy default refuses a non-kind
+      # by name where it once returned `{ }` (a declared exception, now closed).
       test-a-raw-default-read-on-a-non-kind-refuses = {
         expr = (mkInstanceRegistry { description = "d"; } { no = "kind"; }).default;
         expectedError = {
@@ -4875,7 +4874,7 @@ in
       };
     };
 
-  # den-hoag-2vo1m: THE KNOB, shape 3. An instance VALUE decides its own kind
+  # THE KNOB, shape 3. An instance VALUE decides its own kind
   # (`config.reg.h1.addr == …`), on the registry and on its `mkInstanceType` sibling alike. ★ ENUMERATED,
   # NOT CLOSED (ADR-0025 item 1): the instance's value exists only once its element has imported the
   # kind, so the kind's definition re-enters a value under construction. It is the module fixpoint's
@@ -4943,7 +4942,7 @@ in
       };
     };
 
-  # den-hoag-2vo1m: a registry-level refusal fires at the first ELEMENT read, by name; the name set is
+  # A registry-level refusal fires at the first ELEMENT read, by name; the name set is
   # the definitions' and answers without it (`derive-either-left.test-the-name-set-is-the-definitions`).
   # Here the derive failure: a `deriveEither` left under the default `onError`.
   flake.testsError.derive-left-refuses-at-the-element-read = {
@@ -5271,7 +5270,7 @@ in
       };
     };
 
-  # OPEN DEFECT: nixpkgs' twin serves .ok; construction den-hoag-olrmz. `refined` over a container of a gen `submodule`
+  # OPEN DEFECT: nixpkgs' twin serves .ok. `refined` over a container of a gen `submodule`
   # (nullOr / listOf / attrsOf / either / nullOr nullOr, and the nixpkgs container over one) hands gen-merge's `mkOptionType`
   # an unstamped copy of a container that declares a nested gen element, which it refuses by name at the door
   # (`nestingImportRefusal`) for the accepted value and the rejected one alike. Under ADR-0025 item 1 and the owner's
@@ -5342,12 +5341,12 @@ in
       "test-${n}-bad" = s.bad;
     }) shapes;
 
-  # den-hoag-9zyp7: the instance's import reads the content stamp alone (`stampImportOk`); every door
+  # The instance's import reads the content stamp alone (`stampImportOk`); every door
   # whose answer is an identity holds the whole stamp. So a `//` copy of a kind's identity cells
   # imports and is refused BY NAME at `id_hash` and at `identityHashForKind` (on the copy's own
   # instance and on the honest one); a content copy is refused at the import; a parent copy of the
   # identity cells (`__mint`, `__sealed`, `__kindAncestors`) composes and is refused at the child's
-  # identity reads (den-hoag-c2836: they force the whole-stamp verdict). Trees:
+  # identity reads (they force the whole-stamp verdict). Trees:
   # ./test-fixtures/collection-in-identity.nix; the serving reads: `collection-in-identity`.
   flake.testsError.collection-in-identity-refusals =
     let
@@ -5384,7 +5383,7 @@ in
           expectedError = notBuilt "gen-schema: kind 'kid' inherits" "par";
         };
       };
-      # den-hoag-c2836: the third identity cell. A copy over `__kindAncestors` alone composes (the
+      # The third identity cell. A copy over `__kindAncestors` alone composes (the
       # `collection-in-identity` tree) and is refused wherever an identity is answered, at the door
       # that reads the parent: `id_hash` on the instance import, `kindEq` by value.
       ancestors = door: site: {
@@ -5966,7 +5965,7 @@ in
       ) pairs
     );
 
-  # ★ A DEPARTED CONSTRUCTION AS A REFINEMENT CHECK (den-hoag-28dnv): two self-including `//` extensions of
+  # ★ A DEPARTED CONSTRUCTION AS A REFINEMENT CHECK: two self-including `//` extensions of
   # one registered construction are refused BY NAME, never compared as their records (an uncatchable stack
   # overflow); a copy against itself is refused, and against another term decides `false`. Live control:
   # two constructions of one term are one type.
@@ -6081,7 +6080,7 @@ in
       };
     };
 
-  # den-hoag-8kdu2: a kind's mixins are carried or refused by name, never dropped. The values (carried
+  # A kind's mixins are carried or refused by name, never dropped. The values (carried
   # over a `null` base, refused on every reader) are in `./tests/kind-mixin-base-shapes.nix`; these cells
   # pin WHICH refusal fired. `test-mixin-skipped` (once `./tests/custom-entry-type.nix`, pinning the
   # silent skip with a non-mixin value in `mixins`) is re-homed here, on its own fixture, as
@@ -6457,7 +6456,7 @@ in
       };
     };
 
-  # A REGISTRY IS AN OPTION DECLARATION, AND A DECLARATION IN A `type` SLOT IS REFUSED (den-hoag-glzkb).
+  # A REGISTRY IS AN OPTION DECLARATION, AND A DECLARATION IN A `type` SLOT IS REFUSED.
   # `mkInstanceRegistry` returns `merge.mkOption { … }`, a `_type = "option"` record; its type is `.type`.
   # The declaration in an option's `type` slot is a category error on both engines: gen-merge's engine
   # refuses it by name (`typeDefect`), and nixpkgs' engine reads `type.deprecationMessage` off the

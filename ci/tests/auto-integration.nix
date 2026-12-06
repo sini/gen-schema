@@ -105,7 +105,7 @@ let
     }
   ];
 
-  # --- den-hoag-zijk1: the refinement plane is a projection of the option plane ---
+  # --- The refinement plane is a projection of the option plane ---
   # Wherever the engine collects a refined option — `imports`, `baseModule`, a function module, a
   # kind with mixins — its contract lands and is enforced. Before, a second syntactic reader of
   # the raw defs saw only an inline `options` key, and 70000 passed a `tcpPort` contract.

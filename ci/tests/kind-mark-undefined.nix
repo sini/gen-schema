@@ -1,4 +1,4 @@
-# The mark's `undefined` tag at a KEPT COLLECTION (den-hoag-0pwbu, arm (i)): a collection value that
+# The mark's `undefined` tag at a KEPT COLLECTION: a collection value that
 # throws catchably at WHNF has no value to identify, so gen-algebra's `preimageTagOf` tags it
 # `{ undefined = true; }`. It enters the mark as that tag, never the sealed map, so `kindEq` decides
 # two such kinds one kind and never forces the throw; a throw against a value separates by mark.

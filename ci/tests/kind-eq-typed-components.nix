@@ -1,4 +1,4 @@
-# den-hoag-6b5ia. `kindEq` compares a sealed component holding type records through gen-merge's
+# `kindEq` compares a sealed component holding type records through gen-merge's
 # `closuresFirst`, so two kinds whose option, freeform or keySemantics facet is typed by two
 # constructions of one check-only `mkOptionType` are refused BY NAME. Before it, the bare `==` over
 # the two cyclic records recursed until the evaluator aborted, uncatchably, whenever `==` reached the

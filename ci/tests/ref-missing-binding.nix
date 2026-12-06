@@ -38,7 +38,7 @@ let
             }
           ];
         in
-        # Read an instance to trigger ref scanning: the name set is the definitions' (den-hoag-2vo1m)
+        # Read an instance to trigger ref scanning: the name set is the definitions'
         builtins.seq eval.config.services.nginx true
       );
     in

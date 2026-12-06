@@ -1,4 +1,4 @@
-# den-hoag-9zyp7: the trees `collection-in-identity` (./tests) and `collection-in-identity-refusals`
+# The trees `collection-in-identity` (./tests) and `collection-in-identity-refusals`
 # (./tests-error.nix) read. A kind keeps a collection in its identity (undeclared) whose contents
 # read an instance the kind types, den#719's shape: the instance's import reads the content stamp
 # only, so every read serves; a `//` copy of a kind's identity cells is refused where an identity
@@ -104,7 +104,7 @@ let
         }
       )
     ]).config.schema.kid;
-  # den-hoag-c2836: a copy over the THIRD identity cell alone, `par // { __kindAncestors = { }; }`,
+  # A copy over the THIRD identity cell alone, `par // { __kindAncestors = { }; }`,
   # where `par` inherits `gpar` (so the `{ }` changes the cell), handed to the instance import
   # (`door = "registry"`) or to a child by value (`"inherits"`). The registry types `par` itself on
   # the first door and `kid` on the other.

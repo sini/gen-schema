@@ -19,7 +19,7 @@ let
     }
   ];
 
-  # den-hoag-p2ld: a kind declared with a leading underscore used to fully evaluate
+  # A kind declared with a leading underscore used to fully evaluate
   # (config.schema._hidden.kind == "_hidden") while silently vanishing from _kindNames
   # and _topology — an absence-collapse. The `_` prefix is reserved by README
   # convention; the fix enforces that reservation by throwing at declaration instead
@@ -32,7 +32,7 @@ let
       };
     }
   ];
-  # `_module` is the engine's namespace, never a kind (den-hoag-fpxsd Unit 0): a schema whose module
+  # `_module` is the engine's namespace, never a kind: a schema whose module
   # states a module argument, which every gen-merge child evaluation positioned under a container holds
   # as nixpkgs' does, enumerates its kinds without it.
   moduleArgsEval = genMerge.evalModuleTree { } [

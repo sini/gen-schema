@@ -238,7 +238,7 @@ in
       expected = true;
     };
 
-    # The four old names are no published names (den-hoag-ufv7b), and the live control beside them is
+    # The four old names are no published names, and the live control beside them is
     # each replacement published.
     test-old-names-are-no-names = {
       expr = builtins.mapAttrs (_: n: genSchema ? ${n}) {

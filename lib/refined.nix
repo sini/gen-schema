@@ -93,7 +93,7 @@ let
     let
       normalized = normalizeRefinements "refined" refinements;
 
-      # ★ THE IDENTITY, PER COMPONENT (ADR-0034's per-component clause; den-hoag-6orb8 U1.5): the
+      # ★ THE IDENTITY, PER COMPONENT (ADR-0034's per-component clause): the
       # constructor, the base and each refinement, built by gen-types' `mkIdentity`. The base enters
       # by its mark where it carries one, and SEALED where it does not or where a wrapper rewrote its
       # `check` (gen-types' check-witness protocol), never by its base's mint: `refined int` and
@@ -318,7 +318,7 @@ let
       # gen-merge recognises a nixpkgs submodule as evaluating its own `nestedTypes` (ADR-0014's
       # rider), and states no `carries` for gen's recogniser either, so the door re-entered below
       # reads the module set evaluated: a raw `submodule` base whose module set reads the registry
-      # being built recursed uncatchably (den-hoag-60hql F2). The import states `carries.moduleSet`,
+      # being built recursed uncatchably. The import states `carries.moduleSet`,
       # which the copy keeps. Only the COPY is the import's: identity, the relation, `verify` and
       # `__schema` keep reading `baseType` as given, so the mint, the merge answer and the published
       # base are unchanged, and a gen base is copied as it is.

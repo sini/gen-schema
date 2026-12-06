@@ -126,7 +126,7 @@ let
   # Defaulted, so the two callers differ only in what they have: `mkInstanceType` passes the set it
   # received, and `identityHashForKind` below — the reflection path, which takes no such argument —
   # passes nothing and keeps today's behaviour exactly.
-  # OPTIONS door (den-hoag-7gp66 P1, then P2): the sole formal is optional, so the options step is a
+  # OPTIONS door: the sole formal is optional, so the options step is a
   # closed `prelude.door`. An unknown option is refused by name and catchably at
   # `identityKeysForKind opts`'s own WHNF, with `kindValue` never supplied (§v1.9 cell 1'), and the
   # contract is published as data.
@@ -197,7 +197,7 @@ in
     kindValue0:
     let
       kindValue = kindOperand "identityHashForKind" kindValue0;
-      # THE RECOMPUTE PATH HOLDS THE WHOLE STAMP (den-hoag-9zyp7), as `id_hash` does: its answer is
+      # THE RECOMPUTE PATH HOLDS THE WHOLE STAMP, as `id_hash` does: its answer is
       # an identity, and an instance imports past a `//` copy of its kind's identity cells, so without
       # it this door would hash the copy's mark. Once per kind, before the instance is taken.
       mark =
@@ -249,7 +249,7 @@ in
       };
       kindValue = kindOperand "mkIdentityModule" kindValue0;
       kind = kindValue.kind;
-      # THE IDENTITY DOOR HOLDS THE WHOLE STAMP (den-hoag-9zyp7). `mkInstanceType`'s import reads the
+      # THE IDENTITY DOOR HOLDS THE WHOLE STAMP. `mkInstanceType`'s import reads the
       # content cells only (`stampImportOk`), so a `//` copy replacing a kind's identity cells alone is
       # refused where an answer is an identity, here and at `identityHashForKind`, by the stamp every
       # mark-reading door holds (`kindSubject`). Once per TYPE, like the descriptor above.

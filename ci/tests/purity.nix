@@ -163,7 +163,7 @@ let
   # for nixpkgs. Every gen-schema source but ONE carries it, and the exclusion is a module that
   # takes no `prelude` formal — `lib/blame.nix` is a bare attrset of blame constructors taking no
   # argument at all. `lib/mixin.nix` (`{ record }`) and `lib/refined.nix` (`{ merge, … }`) used to be
-  # two more, until P1 (den-hoag-7gp66) gave `mkMixin` a door check and a refinement's `check` took
+  # two more, until the door checks gave `mkMixin` a door check and a refinement's `check` took
   # gen-prelude's `isApplicable`. That exclusion is what gives the assertion its teeth: the expected
   # list is a PROPER SUBSET of the manifest, so a read returning one fixed text for every file lands
   # outside it either way —
@@ -326,7 +326,7 @@ in
   # count cannot follow it, so those files are written down rather than trusted in silence. The first
   # file to grow one arrives as a red that has to be READ, exactly as a new library file arrives as a
   # red on a membership manifest. The manifest is empty: `lib/strict.nix`, its one member, left the
-  # class when its refusal stopped being an indented string (den-hoag-0y9nr).
+  # class when its refusal stopped being an indented string.
   flake.tests.purity.test-strip-premise-multiline-strings = {
     expr = map (s: lib.removePrefix "${toString ../..}/" s.name) (
       lib.filter (s: genPrelude.hasInfix "''" s.text) rawSources

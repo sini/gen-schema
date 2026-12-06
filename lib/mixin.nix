@@ -5,7 +5,7 @@
   record,
 }:
 let
-  # OPTIONS FIRST, then `define` (den-hoag-7gp66 P2, rules 2 and 4): `mkMixin { requires?; provides?;
+  # OPTIONS FIRST, then `define`: `mkMixin { requires?; provides?;
   # kinds?; name?; } define`. The optional fields leave for one closed options set, a `prelude.door`
   # refused by name and catchably at `mkMixin opts`'s own WHNF; `define`, the one required field, is
   # the subject and positional, last.

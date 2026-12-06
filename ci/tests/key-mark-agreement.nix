@@ -1,4 +1,4 @@
-# THE KEY-vs-MARK AGREEMENT RAZOR (den-hoag-a7c9r arm B′): a kind's foreign key must split exactly where
+# THE KEY-vs-MARK AGREEMENT RAZOR: a kind's foreign key must split exactly where
 # its mark splits. The key is a syntactic reading of what the mark mints wherever no opaque module is
 # reached, and the mark itself where one is; a mark component with no twin in the key makes the key
 # COARSER (marks differ, keys equal: nixpkgs keeps one of two constructions the mark tells apart), a
@@ -12,19 +12,19 @@
 # pairs under both identity settings, 2 rows over an `identity = false` collection and 2 over a kept
 # collection the kind does not define. The `mkType` arm writes no foreign key. Four shapes redeclare one
 # option embedding an instance type (twice, beside a plain submodule in either order, thrice), a join
-# gen-merge mints over its declarations (den-hoag-2vtgj). Thirty-five vary one construction parameter: the
+# gen-merge mints over its declarations. Thirty-five vary one construction parameter: the
 # base (absent, empty, attrset at one or two literals, positionless, function, path), the mixins (two
 # lists that fold to one record among them, a no-op mixin once, twice or not at all), a
 # sealed leaf beside an inert one (keySemantics, a seed, a computed field, a kept value), `{ }` against
 # `[ ]` (a seed, a kept value, a typed default, keySemantics), a typed collection's seed resolved from its type's
-# empty value, specialArgs, and a declaration's open paths and module order (den-hoag-y9j03). Twelve vary a
-# collection's seed (den-hoag-isxgb): eleven where the kind's value does not read it (its presence, its value, a
+# empty value, specialArgs, and a declaration's open paths and module order. Twelve vary a
+# collection's seed: eleven where the kind's value does not read it (its presence, its value, a
 # built-in redeclared as the library declares it or with another seed), and one control whose `merge` reads it. Four
 # read a kept record: one the key digests whole, one whose sealed member sends it to the spread, and
 # one holding a kind, against another kind and against the same kind from a second schema evaluation.
 # Four hold a derivation (`type = "derivation"` with `outPath`, the shape `==` compares by `outPath`
 # alone and the mint refuses) differing off its `outPath`: at its seed, in a list and a record there, and
-# away from it (den-hoag-5x8xu). Both marks are sealed, so the key agrees by `==` as the mark does.
+# away from it. Both marks are sealed, so the key agrees by `==` as the mark does.
 #
 # PLANTED RED, in the suite: the same predicate over a node-only key (the witness alone, no content)
 # reads every one-node row whose marks differ as coarser, so a zero on the real key is read with the
@@ -82,10 +82,10 @@ let
     args = { };
     decl = lib.mkMerge (map (t: { options.owner = opt t; }) tys);
   };
-  # the construction-parameter shapes (den-hoag-y9j03): a schema's base, mixins, sealed parameters and
+  # the construction-parameter shapes: a schema's base, mixins, sealed parameters and
   # specialArgs, and a declaration's open paths and module order, each one kind declaration `trail`
   noopMixin = genSchema.mkMixin { } (_: { });
-  # a collection `merge` the seed does not reach, and one it does (den-hoag-isxgb)
+  # a collection `merge` the seed does not reach, and one it does
   seedKeepLast = _: v: v;
   seedNullCat = acc: v: (if acc == null then [ ] else acc) ++ v;
   # a derivation without `drvPath`, two of which `==` joins whatever their `name`
@@ -133,7 +133,7 @@ let
     };
   };
   shapes = {
-    # ── default presence and the seed (den-hoag-isxgb): the seed enters the key only as a kind's value ──
+    # ── default presence and the seed: the seed enters the key only as a kind's value ──
     # an untyped collection with no default against `default = [ ]`, where the kind defines it
     defaultPresenceDefined = tag: {
       args.collections.tags = if tag == "a" then { } else { default = [ ]; };
@@ -259,7 +259,7 @@ let
         tags = [ 3 ];
       };
     };
-    # ── construction parameters (den-hoag-y9j03): the key reads the base as a def, the sealed
+    # ── construction parameters: the key reads the base as a def, the sealed
     # parameters per leaf, the open paths, and no module index ──
     mixinsDiffer =
       tag:
@@ -719,7 +719,7 @@ let
       };
     };
     # ── a derivation (`type = "derivation"` with `outPath`), which `==` compares by `outPath` alone and the
-    # mint refuses (den-hoag-5x8xu): at its seed, nested there, and away from it ──
+    # mint refuses: at its seed, nested there, and away from it ──
     gateDrvAtSeed = tag: {
       args.collections.tags = {
         merge = seedKeepLast;
@@ -1001,8 +1001,8 @@ let
   # DECLARED collections: one kind declaration node (`portsDef`) under schemas whose `ports` differ
   # in one field of its declaration, both identity settings. The mark reads a collection's name and,
   # where it is kept in identity, its resolved default and its value; a `type`, a `merge` and an
-  # `identity` enter no mark, so the key must not split on them, on their presence either
-  # (den-hoag-collection-declared-element-type-fwjez for `type`). A `merge` that changes the merged
+  # `identity` enter no mark, so the key must not split on them, on their presence either.
+  # A `merge` that changes the merged
   # value splits the mark through the value, and the key with it.
   declaredRows =
     let

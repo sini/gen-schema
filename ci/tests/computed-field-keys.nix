@@ -1,4 +1,4 @@
-# den-hoag-ciu4r (ADR-0025). A computed field is splatted OVER the record `mkSchemaEntryType` writes
+# (ADR-0025) A computed field is splatted OVER the record `mkSchemaEntryType` writes
 # onto the kind value, on both branches, so a computed field named for one of those keys replaced
 # it with no signal (measured at a90bc54: a computed `options` or `refs` read back as the computed
 # value on both arms). The door reads `kindResultKeys`; this cell quantifies over the PUBLISHED

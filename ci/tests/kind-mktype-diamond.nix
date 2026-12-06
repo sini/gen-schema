@@ -1,4 +1,4 @@
-# THE `mkType` ARM IS A NODE OF GEN'S GRAPH AS THE DEFAULT ARM IS (den-hoag-a7c9r V1-a, OQ-8): both arms
+# THE `mkType` ARM IS A NODE OF GEN'S GRAPH AS THE DEFAULT ARM IS: both arms
 # publish one node record (`kindNodeRecord`), so an ancestor reached through two children is one module
 # and its `default` is declared once. Each row reads `[ d's mark minted, gen's config.x ]` over N
 # children `c1 .. cN` inheriting `a` (whose `x` states a default) and `d` inheriting the children

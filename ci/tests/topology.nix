@@ -61,7 +61,7 @@ in
         "user"
       ];
     };
-    # den-hoag-p2ld: _topology is derived from _kindNames, so the same internal/user
+    # _topology is derived from _kindNames, so the same internal/user
     # discrimination applies here — the schema's own introspection options must never
     # appear as topology entries.
     test-internal-fields-excluded-from-topology = {

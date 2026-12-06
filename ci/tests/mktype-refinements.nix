@@ -1,5 +1,5 @@
-# A kind built through `mkType` carries the refinement contract its option plane declares
-# (den-hoag-mx07b). The `mkType` arm derives `refinements` from the option plane of the value an
+# A kind built through `mkType` carries the refinement contract its option plane declares.
+# The `mkType` arm derives `refinements` from the option plane of the value an
 # instance imports, through the same `refinementsOfOptions` projection as every other arm, so a refined
 # option declared under `mkType` is enforced by the instance registry instead of silently accepted.
 {
@@ -153,8 +153,8 @@ in
         identityKeysArePublished = true;
       };
     };
-    # The `mkType` arm's mark reads the option plane an instance imports (mx07b §4 Q1 ruled (b),
-    # den-hoag-88cfa; paid by (c+), den-hoag-markof-partial-preimage-znfjq): a refined and a bare
+    # The `mkType` arm's mark reads the option plane an instance imports (paid by
+    # (c+)): a refined and a bare
     # `mkType` kind mint APART.
     test-mktype-mark-reads-the-option-plane = {
       expr =
@@ -168,7 +168,7 @@ in
   # WHICH refusal fired is the subject, so it lives on testsError (see ci/tests-error.nix's header).
   # The message is the one a non-`mkType` kind gives for the same declaration.
   flake.testsError.mktype-refinements-refusal = {
-    # A caller whose `mkType` result is NOT a module functor (den-hoag-g8lo): the published value
+    # A caller whose `mkType` result is NOT a module functor: the published value
     # carries its keys beside `options`, a module syntax gen-merge refuses on its first read, so
     # `refinements` refuses by name, as an instance of the kind does. Its door-or-falsifier is the
     # refusal, naming the kind and the first surplus key.

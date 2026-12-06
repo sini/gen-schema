@@ -1,4 +1,4 @@
-# den-hoag-bfc0k: a type gen-schema builds per construction merges with a second one exactly when the
+# A type gen-schema builds per construction merges with a second one exactly when the
 # two are one construction (lib/default.nix `constructionRelation`), and every other same-named pair
 # is refused. Before it, every pair merged on the NAME and the later declaration decided: two entry
 # types differing in `strict` published whichever came last, and a collection only the first one
@@ -169,7 +169,7 @@ in
         twoKinds = "REFUSED";
       };
     };
-    # ── a type record inside a compared component (den-hoag-bfc0k) ──
+    # ── a type record inside a compared component ──
     # A facet's `option.type` is the one position the `keySemantics` grammar places a type record,
     # and an exported record is cyclic. Its back-edge sits under `description`, which the evaluator
     # interns at startup, so a bare `==` between two constructions reaches it before any closure and
@@ -217,7 +217,7 @@ in
       };
     };
 
-    # ── a facet typed by a non-record (den-hoag-6b5ia) ──
+    # ── a facet typed by a non-record ──
     # `type = "gauge"` is the NixOS spelling, and `keySemanticsRecords` hands it to `closuresFirst` as
     # a record. gen-merge's `closuresOf` ran `intersectAttrs` over it, an evaluator type error that
     # `tryEval` does not catch, so both rows aborted the suite (☢️); a non-record now contributes no

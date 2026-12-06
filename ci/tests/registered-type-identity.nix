@@ -1,5 +1,5 @@
-# A REGISTERED predicate (gen-algebra `mkIntensional`) is decided by comparison and never keyed
-# (den-hoag-6orb8 U1; den-hoag-hhki8). It enters a type, and through the type a kind, as a COMPARED
+# A REGISTERED predicate (gen-algebra `mkIntensional`) is decided by comparison and never keyed.
+# It enters a type, and through the type a kind, as a COMPARED
 # component: the mark is blind to it (a revision bump leaves the mark unmoved), and `typeEq` and
 # `kindEq` decide by its declared subject. A `refined` type's base enters by its mark, or SEALED where
 # a wrapper rewrote its `check` (the C6 base collapse). Names are invented (ADR-0035).

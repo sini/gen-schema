@@ -1,4 +1,4 @@
-# `inherits` ACCEPTS A KIND VALUE (den-hoag-l0y U2) — the cells that must stay GREEN.
+# `inherits` ACCEPTS A KIND VALUE — the cells that must stay GREEN.
 #
 # A same-tree value is the name (F4). A foreign value is a VALUE entry, distinct from every name in
 # `inherits` and in the `_edges` row's `to`, and composes as itself (N2). The by-name refusals (the
@@ -236,8 +236,8 @@ in
         isAForeign = true;
       };
     };
-    # The same topology on the `mkType` arm, with a caller `mkType` whose result shape reads the defs
-    # (den-hoag-24zdh): the kind has a WHNF before any parent is classified, so the reach walk reads
+    # The same topology on the `mkType` arm, with a caller `mkType` whose result shape reads the defs:
+    # the kind has a WHNF before any parent is classified, so the reach walk reads
     # the declaring kind's witness and the foreign value composes as on the default arm.
     test-name-held-by-a-descendant-on-the-mkType-arm-composes = {
       expr =

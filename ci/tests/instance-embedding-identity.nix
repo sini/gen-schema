@@ -1,5 +1,5 @@
 # A kind that declares an option typed by an instance type embeds that type's identity in its kind mark, and so
-# in every entity `id_hash` of the kind (den-hoag-58bib β, N5 (ii)). The instance type states the base module
+# in every entity `id_hash` of the kind. The instance type states the base module
 # arguments it refuses from a caller, the stated set enters the type's mint, so the mark and the ids of an
 # embedding kind moved once at that landing; a kind embedding no instance type kept its ids. The three
 # embedding shapes (direct, `attrsOf`, `mkInstanceRegistry`) and the control are read here against the digests
@@ -110,7 +110,7 @@ in
       };
     };
     # re-pinned when the instance type came to mint over its construction, so each kind reads the
-    # embedded kind's mark (den-hoag-dwln8); the control is unmoved
+    # embedded kind's mark; the control is unmoved
     test-the-embedding-kinds-read-their-pinned-digests = {
       expr = read;
       expected = {

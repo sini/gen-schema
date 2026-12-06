@@ -1,4 +1,4 @@
-# `ancestorsForKind` (den-hoag-w523e): a kind's transitive ancestors as kind values, each once, every
+# `ancestorsForKind`: a kind's transitive ancestors as kind values, each once, every
 # kind before each of its ancestors, ties broken by first reach over `__kindImports`.
 #
 # The by-name refusals live in `ci/tests-error.nix` (`ancestors-for-kind-refusals`), because `tryEval`
@@ -210,7 +210,7 @@ in
     };
 
     # G7: the internal map is unchanged by the accessor (marks pinned as evaluated at d910c2c; the
-    # parented ones re-pinned when a parent entered its child's mark by its own, den-hoag-a7c9r: the
+    # parented ones re-pinned when a parent entered its child's mark by its own, the
     # parentless `a` and `p` are the d910c2c literals still)
     test-internal-map-unchanged = {
       expr = {

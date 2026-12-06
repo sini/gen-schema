@@ -1,4 +1,4 @@
-# THE LAYERED INTROSPECTION (den-hoag-f1iza M1-M3) publishes what the full evaluation publishes. Each case of
+# THE LAYERED INTROSPECTION publishes what the full evaluation publishes. Each case of
 # `ci/test-fixtures/layered-introspection.nix` reads, cell by cell, the value the a7c9r bundle's head (gen-schema
 # 69b1719, gen-merge d20734f: no layering) published, kept as `layered-introspection-expected.json`: chain shapes
 # (plain, function-module, mixed, diamond, sealed, nixpkgs-typed, redeclared), the fan over N = 2..4 parents in

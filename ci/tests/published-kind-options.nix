@@ -1,13 +1,13 @@
 # A KIND'S PUBLISHED `options` RECORDS, READ THROUGH THIS REPOSITORY'S OWN LOCK. The kind introspection reads
 # gen-merge's declaration stratum (`declaredOptions`), so what a kind publishes as `options` is that door's records,
 # and a gen-merge whose door drops an untyped declaration's `type` or refuses a `default` that reads the kind's own
-# `config` turns these reads into an abort and a refusal on every consumer (den-hoag-options-checked-wrapper-mly8e,
-# K-X2). The records must read as the value path serves them: an untyped declaration's type is `unspecified`, and a
+# `config` turns these reads into an abort and a refusal on every consumer.
+# The records must read as the value path serves them: an untyped declaration's type is `unspecified`, and a
 # `default` reading `config` is served.
 #
 # The cells read the gen-merge this ci flake locks; `test-the-published-lock-pins-the-gen-merge-the-cells-read`
 # holds the root lock (the one a consumer of gen-schema gets) to the same revision, so a passing suite speaks for
-# the published surface. RED at 1e4bc83, whose two locks pin gen-merge a0bb51f (before den-hoag-qqywn's door):
+# the published surface. RED at 1e4bc83, whose two locks pin gen-merge a0bb51f (before that door landed):
 # `untyped-has-type` false, `untyped-type-name` "<absent>", `config-reading-default` "<error>".
 {
   genSchema,

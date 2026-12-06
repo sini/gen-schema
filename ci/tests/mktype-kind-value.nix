@@ -1,7 +1,7 @@
-# den-hoag-3x3bi (ADR-0025). The `mkType` arm never wrote the let-bound `kind` onto the kind
+# (ADR-0025) The `mkType` arm never wrote the let-bound `kind` onto the kind
 # value, although the arm's own comment already called it authoritative and `kindResultKeys`
 # already annotated it "both branches". A result carrying no `kind` made `.kind` abort
-# UNCATCHABLY (`attribute 'kind' missing`, not a `throw` `tryEval` can catch — den-hoag-ciu4r F1)
+# UNCATCHABLY (`attribute 'kind' missing`, not a `throw` `tryEval` can catch)
 # and `mkInstanceType` refuse with the FALSE reason "no mark"; a result echoing a WRONG name
 # published that name while the mark stayed keyed to the option path. These cells pin the
 # kind-value SHAPE these two failures broke: `kind` on a `mkType`-built kind value equals the
@@ -64,8 +64,8 @@ in
   # though `__mint.minted` was present and correct. Admission, not the mark, is what this pins, and
   # it is read through a USE of the type: an instance of it in an evaluation reads its field. A
   # `deepSeq` of the type record is not an admission test: it reaches a submodule's `whenEmpty.value`,
-  # the empty value nixpkgs' deep force also reads (den-hoag-n6dh7 item 1, narrowed by
-  # den-hoag-8qenh); `ci/tests-error.nix` `type-record-deep-force` pins that it resolves.
+  # the empty value nixpkgs' deep force also reads;
+  # `ci/tests-error.nix` `type-record-deep-force` pins that it resolves.
   # Nor is `name` + `check`: both answer for a kind `isSchemaKind` does not admit (Unit 2 landing
   # gate, C2), where this instance read refuses.
   flake.tests.mktype-kind-value.test-mktype-arm-with-no-kind-echo-is-admitted-by-mkInstanceType = {

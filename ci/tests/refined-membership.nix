@@ -1,5 +1,5 @@
 # A refined type's refinements are part of its membership wherever it is used (§ Rondon 2008:
-# `{v:B | e}` has no member failing `e`), den-hoag-refined-outside-kind-silent-1jlsq. Outside a kind
+# `{v:B | e}` has no member failing `e`). Outside a kind
 # the type refuses a violating value by name; inside one, a field whose refinements are ALL `lazy` is
 # decided when it is demanded, and one strict refinement makes construction decide the whole
 # conjunction of a field carrying no module set (`refined-module-set-access.nix` covers the field
