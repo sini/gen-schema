@@ -293,8 +293,4 @@ in
   # A type built per construction states its merge relation through this: one construction merges,
   # two are refused (den-hoag-bfc0k). gen-aspects' per-cnf types use it with the same grammar.
   inherit constructionRelation keySemanticsRecords;
-
-  _internal = {
-    inherit (methods) mkMethodsModule;
-  };
 }

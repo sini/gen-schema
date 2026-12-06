@@ -2040,14 +2040,6 @@ mkSchemaEntryType {
 }
 ```
 
-### `_internal`
-
-```nix
-genSchema._internal.mkMethodsModule   # methods option/config wiring
-```
-
-Not part of the public API contract. Available for testing and advanced use.
-
 Identity, strict, and validation primitives are **gen-schema-owned** — they relocated here from [gen-algebra](https://github.com/sini/gen-algebra) on 2026-06-26 (which is now fully pure). Import them from `gen-schema.lib` directly; gen-schema depends only on gen-algebra's pure `record` algebra.
 
 ## Architecture

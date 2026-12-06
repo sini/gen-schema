@@ -230,8 +230,6 @@ because gen-settings, the incumbent consumer, addresses aspects; it is the targe
 A codec is `{ encode; decode; encodeAll; decodeAll; serialize; deserialize; serializeAll; deserializeAll; json; }`, where `json` is the four `*` functions pre-applied to
 `{ encode = toJSON; decode = fromJSON; }`.
 
-**Internal**: `_internal.mkMethodsModule` — the only member.
-
 **Kind value shape** (produced, not exported). Each `config.schema.<name>` is
 `{ __functor; __kindAncestors; __kindContextFree; __kindCycleParents; __kindImports; __kindLineage; __kindSelf; __kindWitness; __mint; __sealed; __witness; kind; options; refs; refinements; strict; keySemantics; mixins; methods; validators; parent; }` plus user collections and computed fields. `__functor` makes the kind directly importable
 as a module. `__mint.minted` is the PROVENANCE MARK (ADR-0034), minted by the one authority
@@ -516,13 +514,13 @@ for `nixpkgs`, `lib.types`, `lib.mkOption`, `lib.mkMerge`, `lib.evalModules`, `e
 ## Drift check
 
 ```sh
-nix eval --json .#lib --apply 'l: { top = builtins.attrNames l; internal = builtins.attrNames l._internal; }'
+nix eval --json .#lib --apply 'l: { top = builtins.attrNames l; }'
 ```
 
 Current output (verbatim):
 
 ```json
-{"internal":["mkMethodsModule"],"top":["_internal","ancestorsForKind","applyMixin","beta","blame","checkRefinements","composeMixins","constructionRelation","declarationOf","defaultOnError","emitModule","entryReservation","evalSchema","fieldDeclarationMarker","fieldDeclarationsIn","filterValidators","formatErrors","identityHashForKind","identityKeysForKind","isFieldDeclaration","keySemanticsRecords","kindEq","mkCodec","mkFieldDeclaration","mkFieldValidator","mkIdentityModule","mkInstanceRegistry","mkInstanceType","mkMixin","mkSchemaEntryType","mkSchemaOption","mkStrictModule","mkValidator","refined","refinements","renderDocs","runValidators","schemaFn","setOf","toSet","validateInstances"]}
+{"top":["ancestorsForKind","applyMixin","beta","blame","checkRefinements","composeMixins","constructionRelation","declarationOf","defaultOnError","emitModule","entryReservation","evalSchema","fieldDeclarationMarker","fieldDeclarationsIn","filterValidators","formatErrors","identityHashForKind","identityKeysForKind","isFieldDeclaration","keySemanticsRecords","kindEq","mkCodec","mkFieldDeclaration","mkFieldValidator","mkIdentityModule","mkInstanceRegistry","mkInstanceType","mkMixin","mkSchemaEntryType","mkSchemaOption","mkStrictModule","mkValidator","refined","refinements","renderDocs","runValidators","schemaFn","setOf","toSet","validateInstances"]}
 ```
 
 **Checks.** Test-runner invocation (from the repo root; CI runs the same command with
