@@ -69,7 +69,7 @@ let
       };
     nixpkgs = (builtins.tryEval (twin NT.unspecified { default = 5; } defs)).success;
   };
-  e2g52 = l: [
+  falseMkIfDefs = l: [
     (l.mkIf false "a")
     "b"
   ];
@@ -327,8 +327,10 @@ in
       # A discharged element is not counted (undeclared, it is; `collection-element.nix`)
       test-discharged-element-not-counted = {
         expr = {
-          gen = builtins.length (user { classes = typed [ ] lsStr; } [ { classes = e2g52 gm; } ]).classes;
-          nixpkgs = builtins.length (twin (NT.listOf NT.str) { default = [ ]; } [ (e2g52 lib) ]);
+          gen =
+            builtins.length
+              (user { classes = typed [ ] lsStr; } [ { classes = falseMkIfDefs gm; } ]).classes;
+          nixpkgs = builtins.length (twin (NT.listOf NT.str) { default = [ ]; } [ (falseMkIfDefs lib) ]);
         };
         expected = {
           gen = 1;
@@ -337,8 +339,8 @@ in
       };
       test-discharged-element-value = {
         expr = {
-          gen = (user { classes = typed [ ] lsStr; } [ { classes = e2g52 gm; } ]).classes;
-          nixpkgs = twin (NT.listOf NT.str) { default = [ ]; } [ (e2g52 lib) ];
+          gen = (user { classes = typed [ ] lsStr; } [ { classes = falseMkIfDefs gm; } ]).classes;
+          nixpkgs = twin (NT.listOf NT.str) { default = [ ]; } [ (falseMkIfDefs lib) ];
         };
         expected = {
           gen = [ "b" ];
@@ -373,7 +375,8 @@ in
       };
       # a foreign (nixpkgs) type is accepted, as gen-merge accepts one for an option
       test-foreign-type-merges = {
-        expr = (user { classes = typed [ ] (NT.listOf NT.str); } [ { classes = e2g52 gm; } ]).classes;
+        expr =
+          (user { classes = typed [ ] (NT.listOf NT.str); } [ { classes = falseMkIfDefs gm; } ]).classes;
         expected = [ "b" ];
       };
       # a mixin's contribution is one more definition through the type
@@ -399,7 +402,7 @@ in
           (userWith {
             collections.ports = typed [ ] (T.listOf T.int);
             computed = collections: _: { n = builtins.length collections.ports; };
-          } [ { ports = e2g52 gm; } ]).n;
+          } [ { ports = falseMkIfDefs gm; } ]).n;
         expected = 1;
       };
       test-mktype-arm-reads-declared-value = {
@@ -407,7 +410,7 @@ in
           (userWith {
             collections.ports = typed [ ] (T.listOf T.str);
             mkType = { collections, ... }: { inherit (collections) ports; };
-          } [ { ports = e2g52 gm; } ]).ports;
+          } [ { ports = falseMkIfDefs gm; } ]).ports;
         expected = [ "b" ];
       };
       # the published key set is unchanged by a declared type
@@ -509,7 +512,7 @@ in
       };
       # a property on a default's element is resolved by the type, as the seed alone
       test-seed-element-property-resolved = {
-        expr = seedOf (typed (e2g52 gm) lsStr) [ ];
+        expr = seedOf (typed (falseMkIfDefs gm) lsStr) [ ];
         expected = [ "b" ];
       };
       # with no default there is no seed
@@ -900,7 +903,9 @@ in
       };
       # Undeclared, it stays at 2: its residue is open (`collection-element.nix`)
       test-undeclared-discharged-element-still-counted = {
-        expr = builtins.length (user { classes.default = [ ]; } [ { classes = e2g52 gm; } ]).classes;
+        expr =
+          builtins.length
+            (user { classes.default = [ ]; } [ { classes = falseMkIfDefs gm; } ]).classes;
         expected = 2;
       };
     };
