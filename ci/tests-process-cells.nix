@@ -321,7 +321,7 @@ in
     3
   ];
   # THE GUARD: a collection NOT declared `identity = false` holding a value that reads
-  # its own instance's `id_hash` (the selfId class, an ADR-0025 item 1 enumerated exception, 9zyp7 OQ4):
+  # its own instance's `id_hash` (the selfId class, an ADR-0025 item 1 enumerated exception):
   # the identity read has no solution and aborts uncatchably on every evaluator; the abort names the
   # kind, the collection and the declaration that takes it out of the identity. (A collection reading
   # only the instance's other fields is served.)

@@ -191,7 +191,7 @@ in
         "m"
       ];
     };
-    # ★ ENUMERATED EXCEPTIONS (ADR-0025's cxlc0 rider; where the `__functor`
+    # ★ ENUMERATED EXCEPTIONS (ADR-0025's alias rider; where the `__functor`
     # self-stamp fix is evaluated). The kind's `__functor` ignores its `self`, so a `//` copy
     # reached through either door composes the ORIGINAL silently. These cells assert today's
     # admission: the closure reds them on purpose.

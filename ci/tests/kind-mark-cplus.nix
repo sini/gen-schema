@@ -423,7 +423,7 @@ in
     # open-attribute path sets agree share a mark and `kindEq` refuses them BY NAME at `open.*`; two
     # whose path sets differ separate and are decided. One cell per class.
     #
-    # F2 (the znfjq gate's pair): an inert literal default, 80 against 443, shares one mark and is
+    # F2: an inert literal default, 80 against 443, shares one mark and is
     # refused.
     test-open-content-f2-inert-default-refused = {
       expr = {
@@ -628,7 +628,7 @@ in
     # The REGRESSION CELL. A kind whose option attribute other than `type`, or a
     # kind-level definition (plain or `mkDefault`), reads an instance's UNDECLARED `name` mints a
     # mark, and its instances mint an `id_hash` and read the value. One process per arm, on three
-    # evaluators: the pa887 build report's probe. Before arm A this cell ABORTS (uncatchable
+    # evaluators. Before arm A this cell ABORTS (uncatchable
     # "attribute 'name' missing"), which takes the whole run down rather than failing the cell.
     # Such a term is not lost: its function module is a sealed component, so a pair differing only
     # there is refused (by name at 'modules': `kind-mark-cplus-refusal`).
@@ -655,7 +655,7 @@ in
         defaultValue = (instanceP (readsName "default" "x")).p;
         definedIdHash = builtins.isString (instanceP (definesName genMerge.mkDefault "x")).id_hash;
         definedValue = (instanceP (definesName genMerge.mkDefault "x")).p;
-        # ONE kind value: separately built twins of a function module are refused (znfjq's R1).
+        # ONE kind value: separately built twins of a function module are refused.
         reflexive =
           let
             k = readsName "default" "x";

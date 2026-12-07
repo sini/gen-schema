@@ -437,7 +437,7 @@ in
       };
     };
 
-  # THE INHERITANCE-CYCLE REFUSAL ON A PLAIN TREE (8c8pr Q-b arm (i), 2026-09-30): a kind that
+  # THE INHERITANCE-CYCLE REFUSAL ON A PLAIN TREE (ruled 2026-09-30): a kind that
   # reaches itself through its declared parents (`inherits`, desugared onto the import) is refused by
   # name in `evalSchema`'s wording, where the module system would otherwise recurse uncatchably. The members are named in
   # sorted order (`evalSchema`'s bracket, whichever member is read), with the path from the kind read.
@@ -524,7 +524,7 @@ in
         ]).config.schema.host.kind;
     in
     {
-      # C2: a `mkType` result receives every collection and is what an instance imports, so the a0gc
+      # C2: a `mkType` result receives every collection and is what an instance imports, so ADR-0034's exclusion
       # argument cannot be made there and the declaration is refused by name.
       test-mkType-schema-declares-none = {
         expr =
@@ -1490,7 +1490,7 @@ in
     # WITHOUT the reserved key: its caller-owned surplus key must still come through untouched,
     # which is what proves the door is reserved-name-specific rather than a second unknown-key guard.
     # The inheritance-cycle walk's two fields are written onto every kind value on both branches
-    # (8c8pr Q-b arm (i), 2026-09-30), so a SHORTHAND declaration of either, which the module engine
+    # (ruled 2026-09-30), so a SHORTHAND declaration of either, which the module engine
     # would otherwise read as no module syntax and discard, is refused by name. The control is the
     # same tree with the parent declared in `inherits`: it composes, so the refusal is the name's.
     test-kind-imports-is-a-reserved-declaration-key = {
@@ -3436,7 +3436,7 @@ in
   # door each of these evaluated at exit 0: the shorthand write became config for every instance and
   # the kind value went on reading its own value at the path just written. Every cell forces the mark,
   # which a kind with no instances still mints, and carries the clean kind as its control. The
-  # structured cell is the one the nn4 surplus clause used to answer with "declare an option" — the
+  # structured cell is the one the surplus clause used to answer with "declare an option" — the
   # wrong surface — so it pins that the formal clause runs first.
   flake.testsError.construction-formal-refusals =
     let
@@ -5276,7 +5276,7 @@ in
   # (`nestingImportRefusal`) for the accepted value and the rejected one alike. Under ADR-0025 item 1 and the owner's
   # parity-defect rule (2026-10-09, rule 1) that is an open defect, never a stated price. Each cell reads one value, so
   # `.ok` and `.bad` each pin the same refusal: serving either through the generic import is the second root the rule
-  # forecloses, and the cells go green-to-red on the day olrmz serves `.ok` (and refuses `.bad` by the container's text).
+  # forecloses, and the cells go green-to-red on the day a fix serves `.ok` (and refuses `.bad` by the container's text).
   flake.testsError.refined-gen-container-open-defect =
     let
       t = genMerge.types;

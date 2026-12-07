@@ -104,7 +104,7 @@ in
     #
     # The expected side is DERIVED from gen-merge's own published
     # `moduleSyntax.structured`, never a literal copy of it — a literal here is itself the
-    # restatement s7826 showed drifts. This cell now discriminates gen-schema's derivation
+    # restatement shown to drift. This cell now discriminates gen-schema's derivation
     # against gen-merge's, not against a frozen guess of what gen-merge once enforced.
     test-declaration-keys-are-published = {
       expr =

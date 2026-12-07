@@ -12,7 +12,7 @@
 # The tree is then evaluated ONCE, with each declared parent injected from that same evaluation, so
 # every kind is one construction (ADR-0012: a module however often imported is one node), whoever
 # reads it and however deep the reader. That is the knot the plain-tree desugar already ties (the
-# owner-ruled 8c8pr Q-a, "C, desugar form"); this keeps the resolver's provenance. ADR-0033: the one
+# owner ruling, "C, desugar form"); this keeps the resolver's provenance. ADR-0033: the one
 # evaluation reads its own output, as the desugar does, and a cycle is refused by name before it is
 # forced, by the name-graph check below and again by the entry type's witness walk.
 {

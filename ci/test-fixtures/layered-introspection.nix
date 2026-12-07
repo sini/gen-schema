@@ -1,5 +1,5 @@
 # THE LAYERED INTROSPECTION'S CASES, one value per case, read by
-# `ci/tests/kind-layered-introspection.nix` against the values the full evaluation publishes (the a7c9r
+# `ci/tests/kind-layered-introspection.nix` against the values the full evaluation publishes (the
 # bundle's head, before the layering). Each case is a shape the layering must publish unchanged, or a shape
 # one of its predicate's conjuncts sends to the full evaluation:
 #   shape-*   a 5-deep chain (k_i inherits k_{i-1}, four `str` options each): every kind's option leaves
@@ -10,7 +10,7 @@
 #             and `redeclare` (every level declares k1's first option again, a leaf two sources declare).
 #   fan-*     DISPATCH item 10's declaration-count hazard: `d` inheriting N = 2, 3, 4 kinds in every order,
 #             over one shared ancestor or none: option names, `ancestorsForKind` order, gen's engine values.
-#   honest    a7c9r v1 gate C1: an honest content edit of a parent value, refused at every composing door.
+#   honest    an honest content edit of a parent value, refused at every composing door.
 #   forged    a def whose `_file` carries the resolver's prefix and is not the resolver's value (CF1).
 #   key       a parent and a child def naming one module `key`, which gen-merge's closure dedups (CF2).
 #   methods   a parented kind with a `methods` collection, an injected module (the `injected` conjunct).

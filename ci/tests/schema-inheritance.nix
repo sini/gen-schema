@@ -671,7 +671,7 @@ in
       };
     };
 
-    # ── the kind value publishes its parents and its witness (8c8pr Q-b arm (i), 2026-09-30) ─────
+    # ── the kind value publishes its parents and its witness (ruled 2026-09-30) ──────────────────
     # `__kindImports` holds the parent kind VALUES; the ancestor map reads them.
     test-kind-value-publishes-its-parents = {
       expr = {

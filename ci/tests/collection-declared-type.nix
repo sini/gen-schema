@@ -324,7 +324,7 @@ in
     // orderCells
     // {
       # ── the type merges the definitions, as an option of that type does ──────────────────────────
-      # e2g52: a discharged element is not counted (undeclared, it is; `collection-element.nix`)
+      # A discharged element is not counted (undeclared, it is; `collection-element.nix`)
       test-discharged-element-not-counted = {
         expr = {
           gen = builtins.length (user { classes = typed [ ] lsStr; } [ { classes = e2g52 gm; } ]).classes;
@@ -898,7 +898,7 @@ in
         expr = (user { c = { }; } [ { c = [ "x" ]; } ]).c;
         expected = [ "x" ];
       };
-      # e2g52 undeclared stays at 2: its residue is open (`collection-element.nix`)
+      # Undeclared, it stays at 2: its residue is open (`collection-element.nix`)
       test-undeclared-discharged-element-still-counted = {
         expr = builtins.length (user { classes.default = [ ]; } [ { classes = e2g52 gm; } ]).classes;
         expected = 2;

@@ -79,7 +79,7 @@ in
 {
   flake.tests.identity-leaf = {
     # The touched surface. A submodule here is the construction this landing retires; the nested
-    # tree it builds per instance is the whole of the cost (xzchx arm-3 scout, §2). `lazyAttrsOf`,
+    # tree it builds per instance is the whole of the cost. `lazyAttrsOf`,
     # not `attrsOf`: the latter drops a conditioned-away key before `apply` can refuse it.
     test-type-is-lazyAttrsOf-listOf-str = {
       expr = {

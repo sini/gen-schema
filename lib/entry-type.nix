@@ -128,7 +128,7 @@ let
   # ("attribute 'name' missing" is no `throw`), and a demanded kind identity becomes partial on a
   # well-formed schema. Whether a given attribute reads `config` is visible only by forcing it, the
   # INSPECTION ADR-0034 excludes ("decided by constructor, never by inspecting a value"), so no
-  # attribute outside `type` is forced; `type` was the whole of znfjq's (c+) ruling and is forced by
+  # attribute outside `type` is forced; `type` was the whole of the (c+) ruling and is forced by
   # the mint as before. What distinguishes a term written over `config` is its enclosing function
   # module, already a sealed component (`modules`).
   # ⇒ each such attribute, and each kind-level definition, enters by its PATH as a sealed component
@@ -694,8 +694,8 @@ let
   # bounded by the depth of the thrown-through structure.
   #
   # ★ ENUMERATED EXCEPTION (ADR-0025 item 1, §3b.3 of the spec). A component whose own `==` aborts
-  # uncatchably (a freshly built cyclic type record in an overriding slot, the 8owed class
-  # `comparedTyped` enumerates) aborts here past the `tryEval`. Closed with 8owed, not here.
+  # uncatchably (a freshly built cyclic type record in an overriding slot, the class
+  # `comparedTyped` enumerates) aborts here past the `tryEval`. Closed with that class, not here.
   stampAgrees =
     let
       defined = v: (builtins.tryEval (builtins.seq v true)).success;
@@ -977,7 +977,7 @@ let
   # THE RESOLVER'S PROVENANCE. `inherits` has one reader that composes it,
   # `evalSchema`, and it composes a parent by contributing a def to the child. The def carries this
   # `_file`, so the kind entry can tell a declared parent that was resolved from one nothing read —
-  # the nn4 discipline (a declaration key no reader consumes is refused, never discarded) applied to
+  # the read-or-refuse discipline (a declaration key no reader consumes is refused, never discarded) applied to
   # a key whose reader depends on how the tree was built. One derivation, read by both files.
   inheritsResolvedFile = kind: parent: "${inheritsResolvedPrefix kind}${parent}'>";
   # Every parent `evalSchema` resolved for `kind` carries this prefix, so a def is recognised as a
@@ -1129,7 +1129,7 @@ let
       # (`validators`) or nests under (`parent`), so each is identity by gen's own semantics, and leaving
       # one out would let two kinds that compose differently share a key. A schema built with `mkType`
       # declares none: its `mkType` receives every collection and its result is what an instance
-      # imports, so ADR-0034's a0gc argument (the excluded content cannot affect the merged result)
+      # imports, so ADR-0034's exclusion argument (the excluded content cannot affect the merged result)
       # cannot be made there.
       bad = builtins.filter (
         k:
@@ -1171,7 +1171,7 @@ let
   # gen-merge's structural-classification set, READ off its own published `moduleSyntax` record
   # (`lib/default.nix` there) rather than restated: RESTATING it was the defect
   # (an owning library publishes what it enforces; a consumer's second spelling drifts). Measured
-  # at s7826: the old restated five-marker copy fell out of step with gen-merge's
+  # once: the old restated five-marker copy fell out of step with gen-merge's
   # own reader within one landing, refusing keys gen-merge reads. `moduleSyntax` is data only (a
   # plain-string-list record, ADR-0014), and it IS the set `configOf` enforces with, by construction
   # on gen-merge's side — never a narrower or stale spelling of it.
@@ -1430,7 +1430,7 @@ let
   # purpose (Arm 1): `moduleSyntax.structuring` narrowed
   # to `config`/`options` only reclassifies an `imports`-only or `freeformType`-only decl as
   # SHORTHAND, which would otherwise stand the whole guard down and admit a flat `mkOption` record as
-  # ordinary config — silently dropping zijk1's guarantee for exactly that case. Reuses
+  # ordinary config — silently dropping the guard's guarantee for exactly that case. Reuses
   # `isOptionDecl`, the same predicate `optionsOf`/`extractedRefinements` read, rather than a second
   # one.
   #
@@ -1438,7 +1438,7 @@ let
   # `structuring` pair — never unconditional: a decl asserting NO module-syntax key at all (none of
   # `imports`, `freeformType`, `config`, `options`, `key`, `meta`, …) is data through and through, and
   # gen-merge's `configOf` reads it as ordinary config with no ambiguity; an option-shaped VALUE there
-  # is then no different from any other value a config key may hold. The ambiguity zijk1 names only
+  # is then no different from any other value a config key may hold. The ambiguity in question only
   # arises once the decl also asserts some module-syntax key — that is where a reader could mistake
   # the flat option for a declaration instead of a value. An earlier, unconditional pass regressed two
   # live cells that depend on exactly this admission
@@ -2267,7 +2267,7 @@ let
                 # A FOREIGN value decides by no `kindEq`, so its stamp is read here: a `//` copy of a
                 # kind from another tree would otherwise compose the original and publish the copy.
                 # Guarded by `? __kindSelf`: a stamp-less kind-shaped value is admitted foreign as
-                # before (`ci/test-fixtures/cxlc0/kind-shaped.nix`), and the fold below refuses it
+                # before (the `kind-shaped.nix` fixture), and the fold below refuses it
                 # by name only where a diamond decides it.
                 else if v ? __kindSelf && !(stampOk v) then
                   stampRefusal "gen-schema: kind '${kind}' inherits" v
@@ -2612,7 +2612,7 @@ let
                   ) defs;
                 });
 
-              # THE ONE INHERITANCE-CYCLE WALK (8c8pr Q-b arm (i), 2026-09-30), for both spellings: a
+              # THE ONE INHERITANCE-CYCLE WALK (ruled 2026-09-30), for both spellings: a
               # kind that reaches its own witness through its parents' `__kindCycleParents` would import
               # itself into itself, and the module system recurses uncatchably. It is refused by name,
               # in `evalSchema`'s wording, because a kind may inherit only kinds strictly earlier in the
@@ -3862,7 +3862,7 @@ let
         # answers with that one type, so every `_`-field is defined once (ADR-0012 item 2: a
         # materialized view of the record, computed once). A pair of different constructions is
         # refused by name at `schema`, within `closuresFirst`'s enumerated exception (a per-call type
-        # in module content can still abort; bfc0k gate v1 residual (b)).
+        # in module content can still abort).
         #
         # Stated departures: the type is named `schema`, not `submodule`, so a plain `submodule`
         # declared beside it is refused by name, in both orders (it used to union in and have its

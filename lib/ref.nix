@@ -183,7 +183,7 @@ let
   #
   # The element is read through gen-merge's `importedCarried`, its one reader of what a type wraps in
   # either vocabulary: a gen record's `carries`, a foreign record's carrying spellings. A submodule's
-  # `nestedTypes`, gen (dqw5z) or nixpkgs (gi421), is the freeform type of its own module set
+  # `nestedTypes`, gen or nixpkgs, is the freeform type of its own module set
   # evaluated, and gen-merge's rule (lib/interface.nix) is that no walk reads such a
   # field: the instance's completion stamp compares `refs` at first import, so a module set reading
   # back into the registry being built would diverge here. The reader answers a submodule with its
