@@ -1012,9 +1012,10 @@ in
     };
 
     # P1. `name` is RESERVED, not declared: the key set prepends it unconditionally, and
-    # `mkInstanceType` is what declares it. A caller reaching `mkIdentityModule` directly is the one
-    # party that can hand over an instance without it, and it used to die on a raw
-    # `attribute 'name' missing` naming a line in `lib/id-hash.nix`.
+    # `mkInstanceType` declares it unless its `nameOption = "caller"` leaves the declaration to the
+    # caller. A caller reaching `mkIdentityModule` directly can hand over an instance without it, and it
+    # used to die on a raw `attribute 'name' missing` naming a line in `lib/id-hash.nix`. The reserved
+    # clause, and the knob that moves the declaration, are printed for `name` alone.
     test-reserved-name-undeclared-refuses-by-name = {
       expr =
         let
@@ -1030,7 +1031,7 @@ in
         (identityEval noName [ ]).config.id_hash;
       expectedError = {
         type = "ThrownError";
-        msg = "^gen-schema: mkIdentityModule: kind 'host' identifies instances by 'name', which this instance does not declare \\(identity keys: load, name\\); 'name' is reserved and is declared by mkInstanceType$";
+        msg = "^gen-schema: mkIdentityModule: kind 'host' identifies instances by 'name', which this instance does not declare \\(identity keys: load, name\\); 'name' is reserved and is declared by mkInstanceType unless the instance type is built with nameOption = \"caller\", when the caller's modules declare `options\\.name'$";
       };
     };
   };
@@ -3288,7 +3289,12 @@ in
         msg = (
           "^"
           + escapeRegex (
-            refusals.optionsNotASet "gen-schema.mkInstanceType" [ "extraModules" "strict" "specialArgs" ] 1
+            refusals.optionsNotASet "gen-schema.mkInstanceType" [
+              "extraModules"
+              "strict"
+              "specialArgs"
+              "nameOption"
+            ] 1
           )
           + "$"
         );
@@ -3301,7 +3307,12 @@ in
         msg = (
           "^"
           + escapeRegex (
-            refusals.unknownOption "gen-schema.mkInstanceType" [ "extraModules" "strict" "specialArgs" ] "bogus"
+            refusals.unknownOption "gen-schema.mkInstanceType" [
+              "extraModules"
+              "strict"
+              "specialArgs"
+              "nameOption"
+            ] "bogus"
           )
           + "$"
         );
@@ -3324,6 +3335,7 @@ in
               "derive"
               "deriveEither"
               "specialArgs"
+              "nameOption"
             ] 1
           )
           + "$"
@@ -3346,6 +3358,7 @@ in
               "derive"
               "deriveEither"
               "specialArgs"
+              "nameOption"
             ] "bogus"
           )
           + "$"
@@ -4858,6 +4871,7 @@ in
                 "derive"
                 "deriveEither"
                 "specialArgs"
+                "nameOption"
               ] "__functor"
             )
             + "$";
@@ -6514,6 +6528,264 @@ in
           }
         );
         expectedError = aborts;
+      };
+    };
+
+  # WHO DECLARES `name`: the refusal TEXTS of `nameOption`. Values and catchability are
+  # pinned in `ci/tests/name-option.nix`; these pin which refusal fired, on both routes where both reach it.
+  flake.testsError.name-option =
+    let
+      inherit (genSchema)
+        mkInstanceType
+        identityHashForKind
+        declarationOf
+        mkCodec
+        ;
+      T = genMerge.types;
+      kinds = evalSchema { } [
+        {
+          config.schema.host.options.addr = genMerge.mkOption { type = T.str; };
+          config.schema.service.options.host = genMerge.mkOption { type = declarationOf "host"; };
+        }
+      ];
+      hostsOption =
+        route: o:
+        if route == "T" then
+          genMerge.mkOption {
+            type = T.attrsOf (mkInstanceType o kinds.host);
+            default = { };
+          }
+        else
+          mkInstanceRegistry o kinds.host;
+      hosts =
+        route: o: defs:
+        (genMerge.evalModuleTree { } [
+          {
+            options.hosts = hostsOption route o;
+            config.hosts = defs;
+          }
+        ]).config.hosts;
+      two = {
+        h1.addr = "a";
+        h2.addr = "a";
+      };
+      caller = extra: {
+        nameOption = "caller";
+        extraModules = extra;
+      };
+      declOf = type: extra: { options.name = lib.mkOption ({ inherit type; } // extra); };
+      services =
+        route: o: hostDefs: binding: target:
+        let
+          ev = genMerge.evalModuleTree { } [
+            {
+              options.hosts = hostsOption route o;
+              options.services = mkInstanceRegistry { refs.host = binding ev.config.hosts; } kinds.service;
+              config.hosts = hostDefs;
+              config.services.s1.host = target;
+            }
+          ];
+        in
+        ev.config;
+      plainBinding = hs: hs;
+      codec = mkCodec { } kinds.service;
+      exact = m: "^" + escapeRegex m + "$";
+      unknownValue =
+        door: v:
+        exact "${door}: unknown nameOption ${builtins.toJSON v} (one of ${
+          builtins.toJSON [
+            "schema"
+            "caller"
+          ]
+        })";
+      undeclaredName = exact "gen-schema: mkIdentityModule: kind 'host' identifies instances by 'name', which this instance does not declare (identity keys: addr, name); 'name' is reserved and is declared by mkInstanceType unless the instance type is built with nameOption = \"caller\", when the caller's modules declare `options.name'";
+      codecRefusal =
+        got:
+        exact "gen-schema: codec: ref field 'host' on kind 'service': the referenced value carries no string 'name' (got ${got}); a reference encodes as its referent's string name";
+      unlocated = exact (
+        refusals.unlocatedDeclaration "gen-schema: ref field 'host' on kind 'service'" "name"
+          "an instance with name and id_hash"
+      );
+      perRoute = route: {
+        # B6 · caller mode, no declaration: the stamp names `name` and the knob.
+        "test-b6-undeclared-name-names-the-knob-${route}" = {
+          expr = (hosts route (caller [ ]) two).h1.id_hash;
+          expectedError = {
+            type = "ThrownError";
+            msg = undeclaredName;
+          };
+        };
+        # C3 · a null-named instance BY VALUE: the resolver's locate rule (text F), unchanged code.
+        "test-c3-null-name-by-value-is-unlocated-${route}" =
+          let
+            o = caller [ (declOf (lib.types.nullOr lib.types.str) { default = null; }) ];
+          in
+          {
+            expr = (services route o two plainBinding (hosts route o two).h1).services.s1.host;
+            expectedError = {
+              type = "ThrownError";
+              msg = unlocated;
+            };
+          };
+        # D4 · an int-named instance BY VALUE: the same rule.
+        "test-d4-int-name-by-value-is-unlocated-${route}" =
+          let
+            o = caller [ (declOf (lib.types.either lib.types.str lib.types.int) { }) ];
+            defs.h1 = {
+              addr = "a";
+              name = 1;
+            };
+          in
+          {
+            expr = (services route o defs plainBinding (hosts route o defs).h1).services.s1.host;
+            expectedError = {
+              type = "ThrownError";
+              msg = unlocated;
+            };
+          };
+        # D3 · a `name` holding a function: the MINT's own refusal, at the stamp and at the recompute.
+        "test-d3-function-name-mint-refuses-stamp-${route}" = {
+          expr =
+            (hosts route (caller [ (declOf lib.types.anything { }) ]) {
+              h1 = {
+                addr = "a";
+                name.f = x: x;
+              };
+            }).h1.id_hash;
+          expectedError = {
+            type = "ThrownError";
+            msg = "^identity: a lambda in an identity position";
+          };
+        };
+        "test-d3-function-name-mint-refuses-recompute-${route}" = {
+          expr =
+            identityHashForKind kinds.host
+              (hosts route (caller [ (declOf lib.types.anything { }) ]) {
+                h1 = {
+                  addr = "a";
+                  name.f = x: x;
+                };
+              }).h1;
+          expectedError = {
+            type = "ThrownError";
+            msg = "^identity: a lambda in an identity position";
+          };
+        };
+        # D5 · declared, no default, never defined: gen-merge's own refusal; Schema supplies no value.
+        "test-d5-undefined-name-stamp-${route}" = {
+          expr = (hosts route (caller [ (declOf lib.types.str { }) ]) two).h1.id_hash;
+          expectedError = {
+            type = "ThrownError";
+            msg = "^gen-merge: the option `hosts\\.h1\\.name' is used but not defined$";
+          };
+        };
+        "test-d5-undefined-name-recompute-${route}" = {
+          expr = identityHashForKind kinds.host (hosts route (caller [ (declOf lib.types.str { }) ]) two).h1;
+          expectedError = {
+            type = "ThrownError";
+            msg = "^gen-merge: the option `hosts\\.h1\\.name' is used but not defined$";
+          };
+        };
+        # E3 · a referent whose `name` is not a string, reached by identifier: refused at encode.
+        "test-e3-codec-null-name-${route}" = {
+          expr =
+            codec.encode
+              (services route (caller [
+                (declOf (lib.types.nullOr lib.types.str) { default = null; })
+              ]) two plainBinding "h1").services.s1;
+          expectedError = {
+            type = "ThrownError";
+            msg = codecRefusal "a null";
+          };
+        };
+        "test-e3-codec-int-name-${route}" = {
+          expr =
+            codec.encode
+              (services route (caller [ (declOf (lib.types.either lib.types.str lib.types.int) { }) ]) {
+                h1 = {
+                  addr = "a";
+                  name = 1;
+                };
+              } plainBinding "h1").services.s1;
+          expectedError = {
+            type = "ThrownError";
+            msg = codecRefusal "an int";
+          };
+        };
+        # E4 · a referent with no `name` (B6's instance) and a coerce hook returning a non-instance.
+        "test-e4-codec-absent-name-${route}" = {
+          expr = codec.encode (services route (caller [ ]) two plainBinding "h1").services.s1;
+          expectedError = {
+            type = "ThrownError";
+            msg = codecRefusal "no 'name'";
+          };
+        };
+        "test-e4-codec-coerce-non-instance-${route}" = {
+          expr =
+            codec.encode
+              (services route { } two (hs: {
+                instances = hs;
+                coerce = _default: _raw: "not-an-instance";
+              }) "h1").services.s1;
+          expectedError = {
+            type = "ThrownError";
+            msg = codecRefusal "a string";
+          };
+        };
+      };
+    in
+    perRoute "T"
+    // perRoute "R"
+    // {
+      # B9 · an unknown value, at each door's options step, the kind never supplied.
+      test-b9-type-capitalised-value = {
+        expr = mkInstanceType { nameOption = "Caller"; };
+        expectedError = {
+          type = "ThrownError";
+          msg = unknownValue "gen-schema.mkInstanceType" "Caller";
+        };
+      };
+      test-b9-type-bool-value = {
+        expr = mkInstanceType { nameOption = true; };
+        expectedError = {
+          type = "ThrownError";
+          msg = unknownValue "gen-schema.mkInstanceType" true;
+        };
+      };
+      test-b9-registry-capitalised-value = {
+        expr = mkInstanceRegistry { nameOption = "Caller"; };
+        expectedError = {
+          type = "ThrownError";
+          msg = unknownValue "gen-schema.mkInstanceRegistry" "Caller";
+        };
+      };
+      test-b9-registry-bool-value = {
+        expr = mkInstanceRegistry { nameOption = true; };
+        expectedError = {
+          type = "ThrownError";
+          msg = unknownValue "gen-schema.mkInstanceRegistry" true;
+        };
+      };
+      # A8 · a direct `mkIdentityModule` caller handing keys as data, missing a key other than `name`:
+      # the refusal names that key and carries no clause about `name`.
+      test-a8-undeclared-other-key-has-no-name-clause = {
+        expr =
+          (genMerge.evalModuleTree { } [
+            (mkIdentityModule (kindOfModules { options.load = genMerge.mkOption { type = T.str; }; }) [
+              "load"
+              "name"
+            ])
+            {
+              options.name = genMerge.mkOption {
+                type = T.str;
+                default = "x";
+              };
+            }
+          ]).config.id_hash;
+        expectedError = {
+          type = "ThrownError";
+          msg = "^gen-schema: mkIdentityModule: kind 'host' identifies instances by 'load', which this instance does not declare \\(identity keys: load, name\\)$";
+        };
       };
     };
 }

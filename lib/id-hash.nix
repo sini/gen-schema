@@ -310,9 +310,12 @@ in
             # the set that the instance carries no value for used to reach `config.${k}` and die on a
             # raw missing-attribute error naming a line in this file. `name` is the reachable case and
             # the guard is not written for it alone: `name` is RESERVED rather than declared, injected
-            # at instance eval by `mkInstanceType`, so a caller reaching `mkIdentityModule` directly is
-            # the one party that can hand over an instance without it. Guarding the accessor rather
-            # than that one key costs the same and is total over the whole set.
+            # at instance eval by `mkInstanceType` unless its `nameOption = "caller"` leaves the
+            # declaration to the caller, so an instance built that way and a caller reaching
+            # `mkIdentityModule` directly are the parties that can hand over an instance without it.
+            # Guarding the accessor rather than that one key costs the same and is total over the
+            # whole set. The reserved clause states a fact about `name`, so it is printed for `name`
+            # only. The guard fires on ABSENCE, never on a value: a declared `null` mints `z`.
             identity.hashIdentity kind ([ "_identity" ] ++ keys) (
               k:
               if k == "_identity" then
@@ -320,7 +323,12 @@ in
               else if config ? ${k} then
                 config.${k}
               else
-                throw "gen-schema: mkIdentityModule: kind '${kind}' identifies instances by '${k}', which this instance does not declare (identity keys: ${prelude.concatStringsSep ", " keys}); 'name' is reserved and is declared by mkInstanceType"
+                throw "gen-schema: mkIdentityModule: kind '${kind}' identifies instances by '${k}', which this instance does not declare (identity keys: ${prelude.concatStringsSep ", " keys})${
+                  if k == "name" then
+                    "; 'name' is reserved and is declared by mkInstanceType unless the instance type is built with nameOption = \"caller\", when the caller's modules declare `options.name'"
+                  else
+                    ""
+                }"
             );
         };
       }

@@ -389,7 +389,8 @@ config.fleet.hosts.iceberg = {
 
 Each instance:
 
-- Gets a `name` option defaulting to the attrset key
+- Gets a `name` option defaulting to the attrset key (unless built with `nameOption = "caller"`, when
+  the caller's modules declare it)
 - Gets `_module.args.<kind> = config` for self-reference
 - Gets `id_hash` — a stable `"<kind>:" + SHA-256` for safe comparison
 - Inherits the kind's strict/freeform setting
@@ -1685,10 +1686,76 @@ consumer reading it per instance binds the result once per kind.
 mkInstanceType {
   extraModules ? [],     # additional modules (cross-entity bindings, den-specific options)
   strict ? kindValue.strict,
+  specialArgs ? {},      # base module args for the instance evaluation
+  nameOption ? "schema", # who declares `options.name`: "schema" or "caller" (below)
 } kindValue
 ```
 
 Returns `lib.types.submodule` — the type for a single instance of a kind.
+
+#### Who declares `name`: `nameOption`
+
+By default (`nameOption = "schema"`) gen-schema declares each instance's `name` option, a string
+defaulting to the attribute key. A module that also declares `options.name` with a `default`, as a
+nixpkgs submodule does, is refused, because two declarations may not both state `default`, equal or not
+(nixpkgs refuses the same pair). With `nameOption = "caller"` gen-schema declares no `name` option, so the
+caller's own declaration is the only one: its type, `default`, `description`, `readOnly` and `apply` are the
+caller's. The `name` module argument (the attribute key) is supplied in both modes.
+
+This is **an explicit ownership choice, not compatibility.** A module copied from a nixpkgs submodule
+that declares `options.name` still needs the knob; served unchanged in an unchanged wrapper is an open
+parity row. The refusal a reader meets before knowing the knob reads:
+
+```
+gen-merge: The option `hosts.h1.name' in `<unknown-file>' is already declared in `<your file>': both declarations state `default'
+```
+
+On an instance's `name`, it means your modules declare `options.name` beside gen-schema's, and the fix is
+`nameOption = "caller"` (or dropping your declaration and reading `config.name`). `<unknown-file>` is what
+gen-merge prints for any declaration that carries no file, an inline module of yours included, so it does
+not by itself identify gen-schema.
+
+In caller mode:
+
+- **`config.name` exists only if your modules declare it.** Without a declaration, reading `name` on an
+  instance is a missing attribute, as in nixpkgs, and `id_hash` is refused by name while `name` is an
+  identity key: `… identifies instances by 'name', which this instance does not declare …`.
+- **`name` stays an identity key**, whatever type you give it. Its value is hashed as any identity value
+  is, `null` included, so **equal effective identity inputs give equal ids**: unnamed instances whose
+  `name` type admits `null` (or any value two instances can share) and whose other keys are equal share one
+  id. Name them, or pin `_identity.keys` without `name`. A pinned key set is the instance's own, and
+  `identityHashForKind`, which recomputes over the kind's closed key set, does not see it: such an
+  instance recomputes to a different id, or to `null` ("not this kind") when it carries no `name`.
+- **A reference serialises as its referent's string `name`.** `mkCodec` refuses any other referent by name
+  at encode (`… the referenced value carries no string 'name' …`), and a declaration given by value must
+  carry a string `name` to be located.
+
+The knob decides who declares `name`; it is not a way to identify instances that have no meaningful key.
+
+```nix
+# Schema owns `name` (the default): read it, do not declare it.
+options.spools = genSchema.mkInstanceRegistry {
+  extraModules = [ ({ name, ... }: { options.label = lib.mkOption { type = lib.types.str; default = "spool-${name}"; }; }) ];
+} kinds.spool;
+
+# The caller owns `name`: one explicit knob, then the ordinary nixpkgs declaration.
+options.spools = genSchema.mkInstanceRegistry {
+  nameOption = "caller";
+  extraModules = [ ({ name, ... }: { options.name = lib.mkOption { type = lib.types.str; default = name; description = "Spool name."; }; }) ];
+} kinds.spool;
+
+# An ordinary nixpkgs submodule: nothing declares `name` for you.
+options.things = lib.mkOption {
+  type = lib.types.attrsOf (lib.types.submodule ({ name, ... }: { options.name = lib.mkOption { type = lib.types.str; default = name; }; }));
+};
+```
+
+**What the option changes for every caller.** Values, ids, recompute answers and the refusal class (named,
+catchable) are unchanged. Visible: both doors' accepted options, and so their unknown-option refusal and their
+published `__contract.optional` / `__functionArgs`, gain `nameOption`; `mkIdentityModule`'s missing-key
+refusal carries the reserved clause and the knob only when the missing key is `name`, and no clause about
+`name` otherwise; and `mkCodec`'s reference encode refuses a referent with no string `name` by name where it
+used to abort (a `coerce` hook returning a non-instance included).
 
 ### `mkInstanceRegistry`
 
@@ -1700,6 +1767,8 @@ mkInstanceRegistry {
   description ? "${kind} instances",
   derive ? null,         # { name → instance } → { name → attrset } — plain enrichment
   deriveEither ? null,   # { derive; onError? } — Either-based enrichment
+  specialArgs ? {},      # forwarded to mkInstanceType
+  nameOption ? "schema", # forwarded to mkInstanceType: who declares `options.name`
 } kindValue
 ```
 

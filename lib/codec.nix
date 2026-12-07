@@ -59,6 +59,8 @@ let
     "id_hash"
   ];
 
+  article = t: if builtins.match "[aeiou].*" t != null then "an ${t}" else "a ${t}";
+
   json = {
     encode = builtins.toJSON;
     decode = builtins.fromJSON;
@@ -118,10 +120,25 @@ let
           typeName = type.name or "";
           et = (type.nestedTypes or { }).elemType or null;
         in
-        # Ref leaf — always takes priority
+        # Ref leaf — always takes priority. A reference encodes as its referent's STRING `name`, the
+        # codec's whole supported domain; any other referent is refused here, at encode, by name
+        # (`nameOption = "caller"` lets an instance's `name` be any value its caller's type admits, and a
+        # `coerce` hook can return a non-instance). Encode reads `name` and never `id_hash`.
         if (type.refKind or null) != null then
           {
-            encode = v: v.name;
+            encode =
+              v:
+              if builtins.isAttrs v && builtins.isString (v.name or null) then
+                v.name
+              else
+                throw "gen-schema: codec: ref field '${name}' on kind '${kind}': the referenced value carries no string 'name' (got ${
+                  if !(builtins.isAttrs v) then
+                    article (builtins.typeOf v)
+                  else if !(v ? name) then
+                    "no 'name'"
+                  else
+                    article (builtins.typeOf v.name)
+                }); a reference encodes as its referent's string name";
             decode = v: v;
           }
         # Type-registered codec — direct match

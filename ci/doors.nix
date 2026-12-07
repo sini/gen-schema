@@ -138,6 +138,7 @@
       "extraModules"
       "strict"
       "specialArgs"
+      "nameOption"
     ];
     valid = { };
     call = genSchema.mkInstanceType;
@@ -154,6 +155,7 @@
       "derive"
       "deriveEither"
       "specialArgs"
+      "nameOption"
     ];
     valid = { };
     call = genSchema.mkInstanceRegistry;

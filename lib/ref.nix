@@ -32,8 +32,10 @@ let
   # not enough: `member // { addr = …; }` keeps the stamp while the key moves. The key values alone
   # are not enough either: a value of another kind can share them, and the stamp's kind tag separates
   # the two. Both are field reads against a stamp minted inside k's own fixpoint, so this is the
-  # mint's verdict without minting again (ADR-0034, a comparison mints nothing), and every compared
-  # value is a primitive, so `==` here never meets a function. A member without the `_identityKeys`
+  # mint's verdict without minting again (ADR-0034, a comparison mints nothing). The stamps are
+  # compared FIRST: a key value is primitive unless the caller owns `name` (`nameOption = "caller"`),
+  # where it is any value the mint admits, and a stamp over a function has already refused, so `==`
+  # on the key values never meets a function. Keep that operand order. A member without the `_identityKeys`
   # datum is not a gen-schema instance, and comparing its stamp alone would admit an override and
   # drop the edit silently, so it is refused by name.
   #

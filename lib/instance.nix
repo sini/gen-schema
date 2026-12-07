@@ -1,8 +1,8 @@
 # Instance type and registry constructors.
 #
 # Instances add the infrastructure that bare schema kinds don't have:
-# strict validation, identity hashing, and the `name` option. This means
-# kind-level composition (imports between kinds) is pure schema merging,
+# strict validation, identity hashing, and the `name` option (unless
+# `nameOption = "caller"`). This means kind-level composition (imports between kinds) is pure schema merging,
 # while instance-level evaluation gets strict + id_hash injected once.
 #
 # The validate → derive → apply pipeline runs in `apply` on the option,
@@ -27,9 +27,26 @@
   refinedLib,
 }:
 let
+  # WHO DECLARES AN INSTANCE'S `name` OPTION, an explicit ownership choice on both doors.
+  # "schema" (the default) keeps the declaration below: `name`, a string defaulting to the attribute key.
+  # "caller" makes Schema declare nothing, so the caller's own `options.name` (nixpkgs' idiom, `default =
+  # name`) is the only declaration and its type, default, readOnly and apply are the caller's. The `name`
+  # module argument is supplied in both. A closed set of strings refused by name at the options step,
+  # before the kind is supplied (gen-scope `resolve`'s `mode` is the precedent).
+  nameOptions = [
+    "schema"
+    "caller"
+  ];
+  checkNameOption =
+    door: o: next:
+    if !(o ? nameOption) || builtins.elem o.nameOption nameOptions then
+      next
+    else
+      throw "${door}: unknown nameOption ${builtins.toJSON o.nameOption} (one of ${builtins.toJSON nameOptions})";
+
   # OPTIONS FIRST, then the kind: `mkInstanceType { extraModules?;
-  # strict?; specialArgs?; } kind`. The options are one closed set, a `prelude.door` refused by name
-  # and catchably at `mkInstanceType opts`'s own WHNF; the kind value is the subject, last. The core
+  # strict?; specialArgs?; nameOption?; } kind`. The options are one closed set, a `prelude.door`
+  # refused by name and catchably at `mkInstanceType opts`'s own WHNF; the kind value is the subject, last. The core
   # below keeps its native defaulted formals (`strict` defaults from the kind), now reached only
   # through the checked door or from this file.
   mkInstanceType = prelude.door {
@@ -38,8 +55,9 @@ let
       "extraModules"
       "strict"
       "specialArgs"
+      "nameOption"
     ];
-  } (o: kindValue: mkInstanceTypeCore kindValue o);
+  } (o: checkNameOption "gen-schema.mkInstanceType" o (kindValue: mkInstanceTypeCore kindValue o));
   mkInstanceTypeCore =
     kindValue:
     {
@@ -54,8 +72,11 @@ let
       # is used instead. Empty by default: a kind whose modules declare no extra formal is
       # unaffected, because a function module binds only the formals it declares.
       specialArgs ? { },
+      # "schema" | "caller": who declares `options.name` (see `nameOptions` above). Checked at the doors.
+      nameOption ? "schema",
     }:
     let
+      callerName = nameOption == "caller";
       _ =
         assert
           isSchemaKind kindValue
@@ -106,12 +127,17 @@ let
         ctor = "gen-schema.instance";
         members.kind =
           if kindValue ? __kindSelf && !(stampOk kindValue) then { staleKind = kindValue; } else kindValue;
-        args = tags: {
-          inherit (tags) kind;
-          inherit strict;
-          # gen-algebra `sealedMarker`, spelled here: a threaded binding is a thunk on every load
-          extraModules = if extraModules == [ ] then [ ] else { sealed = true; };
-        };
+        args =
+          tags:
+          {
+            inherit (tags) kind;
+            inherit strict;
+            # gen-algebra `sealedMarker`, spelled here: a threaded binding is a thunk on every load
+            extraModules = if extraModules == [ ] then [ ] else { sealed = true; };
+          }
+          # Only in caller mode, so an unchanged caller's type mint is the one it had, and "schema" written
+          # out mints the same type as the option omitted.
+          // (if callerName then { nameOption = "caller"; } else { });
         sealed =
           if extraModules == [ ] then
             [ ]
@@ -176,26 +202,37 @@ let
             ]
             ++ extraModules;
           config._module.args.${kind} = config;
-          options.name = merge.mkOption {
-            type = merge.types.str;
-            default = name;
-          };
-          # The closed key set, published beside `id_hash` as a readable datum.
-          #
-          # WHY A DATUM AND NOT A CHECK. Two COLD evaluations a week apart is the one region of this
-          # class the substrate cannot close: nothing here holds the earlier evaluation, and no party
-          # can compare against what it does not have. Inventing a comparison that cannot see the
-          # second evaluation would be worse than the gap, so what is offered instead is the set
-          # itself — a caller pins it, diffs it across runs, or hashes it into its own acceptance
-          # corpus, and the caller is then the party that holds both. That is the whole of what is
-          # available, and a caller whose pinned set goes stale hears NOTHING from this library.
-          options._identityKeys = merge.mkOption {
-            readOnly = true;
-            internal = true;
-            type = merge.types.listOf merge.types.str;
-            default = identityKeys;
-            description = "The closed identity-key set this kind's instances are minted over.";
-          };
+          # `name` stays an identity key in both modes (the key set closes at the kind boundary above); in
+          # caller mode an instance whose modules declare no `name` is refused by name at `id_hash`.
+          options = {
+            # The closed key set, published beside `id_hash` as a readable datum.
+            #
+            # WHY A DATUM AND NOT A CHECK. Two COLD evaluations a week apart is the one region of this
+            # class the substrate cannot close: nothing here holds the earlier evaluation, and no party
+            # can compare against what it does not have. Inventing a comparison that cannot see the
+            # second evaluation would be worse than the gap, so what is offered instead is the set
+            # itself — a caller pins it, diffs it across runs, or hashes it into its own acceptance
+            # corpus, and the caller is then the party that holds both. That is the whole of what is
+            # available, and a caller whose pinned set goes stale hears NOTHING from this library.
+            _identityKeys = merge.mkOption {
+              readOnly = true;
+              internal = true;
+              type = merge.types.listOf merge.types.str;
+              default = identityKeys;
+              description = "The closed identity-key set this kind's instances are minted over.";
+            };
+          }
+          // (
+            if callerName then
+              { }
+            else
+              {
+                name = merge.mkOption {
+                  type = merge.types.str;
+                  default = name;
+                };
+              }
+          );
         }
       )).withArgs
         specialArgs;
@@ -453,19 +490,25 @@ let
   # admits a misspelt option silently on a registry nothing reads. What would have to change: an
   # operand on no knot in either order, which no attrset-valued kind operand can be. Pinned by
   # `pre-l4-registry-call` in `ci/tests-error.nix`.
-  mkInstanceRegistry = prelude.door {
-    name = "gen-schema.mkInstanceRegistry";
-    optional = [
-      "extraModules"
-      "refs"
-      "refinements"
-      "strict"
-      "description"
-      "derive"
-      "deriveEither"
-      "specialArgs"
-    ];
-  } (o: kindValue: mkInstanceRegistryCore kindValue o);
+  mkInstanceRegistry =
+    prelude.door
+      {
+        name = "gen-schema.mkInstanceRegistry";
+        optional = [
+          "extraModules"
+          "refs"
+          "refinements"
+          "strict"
+          "description"
+          "derive"
+          "deriveEither"
+          "specialArgs"
+          "nameOption"
+        ];
+      }
+      (
+        o: checkNameOption "gen-schema.mkInstanceRegistry" o (kindValue: mkInstanceRegistryCore kindValue o)
+      );
   mkInstanceRegistryCore =
     kindValue:
     let
@@ -498,6 +541,8 @@ let
       # here because a registry is how a consumer declares instances in practice; without it the
       # channel would be published on a constructor most callers never name.
       specialArgs ? { },
+      # Forwarded verbatim, like `specialArgs`: one construction serves both doors.
+      nameOption ? "schema",
     }:
     assert
       (derive == null || deriveEither == null)
@@ -767,7 +812,7 @@ let
       type = merge.types.attrsOf (
         mkInstanceTypeCore kindValue {
           extraModules = allExtraModules;
-          inherit strict specialArgs;
+          inherit strict specialArgs nameOption;
         }
       );
       # ★ THE NAME SET IS THE DEFINITIONS', as the `mkInstanceType` sibling's is.
