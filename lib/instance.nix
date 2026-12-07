@@ -222,8 +222,8 @@ let
               description = "The closed identity-key set this kind's instances are minted over.";
             };
             # A `null` attribute name binds nothing, so caller mode omits the declaration while the default
-            # path keeps ONE two-attribute set per instance, as before the knob: a `//` here allocated two
-            # more sets on every instance (+128 B per element at perf-bench `schemaHosts`).
+            # path keeps ONE two-attribute set per instance: a `//` here would allocate two more sets on
+            # every instance.
             ${if nameOption == "caller" then null else "name"} = merge.mkOption {
               type = merge.types.str;
               default = name;
