@@ -169,8 +169,8 @@ in
   # Republish the frozen, inheritance-aware `schema` above for readers OUTSIDE the declaration
   # plane (e.g. `modules/outputs.nix`'s introspection: `_kindNames`, per-kind `.options`,
   # `renderDocs`, `mkCodec`). `options.schema` (`../schema.nix`) is the outer `gen.tree`'s plain
-  # merge over the same kind files and does NOT resolve `inherits` (den-hoag
-  # examples-demo-outer-merge-introspection-k1sf7) — admin-user's `inherits = [ "user" ]` never
+  # merge over the same kind files and does NOT resolve `inherits`
+  # — admin-user's `inherits = [ "user" ]` never
   # reaches it, so a reader of `options.schema.admin-user.options` sees only admin-user's own two
   # fields instead of the five the inheritance-aware kind actually has.
   #

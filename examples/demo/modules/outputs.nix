@@ -19,7 +19,7 @@
 }:
 let
   # `frozenSchema`, not `genValues.schema`: the latter is the outer `gen.tree`'s plain merge and
-  # does not resolve `inherits` (den-hoag examples-demo-outer-merge-introspection-k1sf7). The
+  # does not resolve `inherits`. The
   # introspection/docs/codec reads below want the SAME evalSchema-staged, inheritance-aware view
   # `fleet`'s registries are built from — `gen-modules/fleet/registries.nix` republishes it.
   inherit (genValues) fleet frozenSchema;
@@ -97,7 +97,7 @@ in
 
       # Guards `adminOptionCount` (and every other read above) against silently sliding back onto
       # `genValues.schema` (the outer `gen.tree` merge, which does not resolve `inherits`) --
-      # exactly the regression den-hoag examples-demo-outer-merge-introspection-k1sf7 measured:
+      # exactly the regression once measured:
       # `adminOptionCount` read 2, not 5, because admin-user's `inherits = [ "user" ]` never
       # reached that merge. Checked STRUCTURALLY rather than against a pinned count, so it holds
       # regardless of how many fields either kind declares: for every kind with a nonempty

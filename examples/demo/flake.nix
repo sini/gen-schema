@@ -28,7 +28,7 @@
         ];
 
         # `config`, not a plain top-level attrset, because one of the values below (`gen.aspectCnf`)
-        # is conditioned on `options` (den-hoag-xork6, next comment down) — and `options` is the
+        # is conditioned on `options` (next comment down) — and `options` is the
         # merged declaration tree from every imported module, so reading it to decide the module's
         # own TOP-LEVEL SHAPE (rather than a value nested inside `config`) is circular: the module
         # system needs this module's declarations to finish computing `options`, before it can call
@@ -57,8 +57,8 @@
             };
           }
           (
-            # THE DECLARATION INPUT for the hub's delivery-class projection (ADR-0028's Rider;
-            # den-hoag-xork6). `null` (the option's own default) is the ABSENT state, not "no
+            # THE DECLARATION INPUT for the hub's delivery-class projection (ADR-0028's Rider).
+            # `null` (the option's own default) is the ABSENT state, not "no
             # aspects": with no category source gen-delivery's `requireCnf` refuses BY NAME rather
             # than degrading to a shape test. This tree declares no aspect keys at all, so the
             # truthful value is the empty declaration in `./aspect-cnf.nix` — the shared home a
@@ -73,7 +73,7 @@
             }
           )
           (
-            # THE NODE REGISTRY (ADR-0035, den-hoag-hub-hardcodes-hosts-mxpd5). The hub used to take
+            # THE NODE REGISTRY (ADR-0035). The hub used to take
             # gen-delivery's `values.hosts or { }` default, so a registry spelled anything else
             # projected `{ }` with no diagnostic — and THIS tree's registries are nested at
             # `fleet.hosts`, which that default could not express at all. The option is an ATTRIBUTE
