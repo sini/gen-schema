@@ -32,32 +32,33 @@ let
   # "caller" makes Schema declare nothing, so the caller's own `options.name` (nixpkgs' idiom, `default =
   # name`) is the only declaration and its type, default, readOnly and apply are the caller's. The `name`
   # module argument is supplied in both. A closed set of strings refused by name at the options step,
-  # before the kind is supplied (gen-scope `resolve`'s `mode` is the precedent).
-  nameOptions = [
-    "schema"
-    "caller"
-  ];
-  checkNameOption =
-    door: o: next:
-    if !(o ? nameOption) || builtins.elem o.nameOption nameOptions then
-      next
-    else
-      throw "${door}: unknown nameOption ${builtins.toJSON o.nameOption} (one of ${builtins.toJSON nameOptions})";
+  # before the kind is supplied (gen-scope `resolve`'s `mode` is the precedent). The set is spelled at
+  # each door and each read rather than bound once: a file-level binding is a thunk on every load, a
+  # door's helper argument is a thunk on every call, and a `let` in the core is a thunk on every type.
 
   # OPTIONS FIRST, then the kind: `mkInstanceType { extraModules?;
   # strict?; specialArgs?; nameOption?; } kind`. The options are one closed set, a `prelude.door`
   # refused by name and catchably at `mkInstanceType opts`'s own WHNF; the kind value is the subject, last. The core
   # below keeps its native defaulted formals (`strict` defaults from the kind), now reached only
   # through the checked door or from this file.
-  mkInstanceType = prelude.door {
-    name = "gen-schema.mkInstanceType";
-    optional = [
-      "extraModules"
-      "strict"
-      "specialArgs"
-      "nameOption"
-    ];
-  } (o: checkNameOption "gen-schema.mkInstanceType" o (kindValue: mkInstanceTypeCore kindValue o));
+  mkInstanceType =
+    prelude.door
+      {
+        name = "gen-schema.mkInstanceType";
+        optional = [
+          "extraModules"
+          "strict"
+          "specialArgs"
+          "nameOption"
+        ];
+      }
+      (
+        o:
+        if !(o ? nameOption) || o.nameOption == "schema" || o.nameOption == "caller" then
+          kindValue: mkInstanceTypeCore kindValue o
+        else
+          throw "gen-schema.mkInstanceType: unknown nameOption ${builtins.toJSON o.nameOption} (one of [\"schema\",\"caller\"])"
+      );
   mkInstanceTypeCore =
     kindValue:
     {
@@ -72,11 +73,10 @@ let
       # is used instead. Empty by default: a kind whose modules declare no extra formal is
       # unaffected, because a function module binds only the formals it declares.
       specialArgs ? { },
-      # "schema" | "caller": who declares `options.name` (see `nameOptions` above). Checked at the doors.
+      # "schema" | "caller": who declares `options.name` (see the doors above). Checked at the doors.
       nameOption ? "schema",
     }:
     let
-      callerName = nameOption == "caller";
       _ =
         assert
           isSchemaKind kindValue
@@ -137,7 +137,7 @@ let
           }
           # Only in caller mode, so an unchanged caller's type mint is the one it had, and "schema" written
           # out mints the same type as the option omitted.
-          // (if callerName then { nameOption = "caller"; } else { });
+          // (if nameOption == "caller" then { nameOption = "caller"; } else { });
         sealed =
           if extraModules == [ ] then
             [ ]
@@ -224,7 +224,7 @@ let
             # A `null` attribute name binds nothing, so caller mode omits the declaration while the default
             # path keeps ONE two-attribute set per instance, as before the knob: a `//` here allocated two
             # more sets on every instance (+128 B per element at perf-bench `schemaHosts`).
-            ${if callerName then null else "name"} = merge.mkOption {
+            ${if nameOption == "caller" then null else "name"} = merge.mkOption {
               type = merge.types.str;
               default = name;
             };
@@ -503,7 +503,11 @@ let
         ];
       }
       (
-        o: checkNameOption "gen-schema.mkInstanceRegistry" o (kindValue: mkInstanceRegistryCore kindValue o)
+        o:
+        if !(o ? nameOption) || o.nameOption == "schema" || o.nameOption == "caller" then
+          kindValue: mkInstanceRegistryCore kindValue o
+        else
+          throw "gen-schema.mkInstanceRegistry: unknown nameOption ${builtins.toJSON o.nameOption} (one of [\"schema\",\"caller\"])"
       );
   mkInstanceRegistryCore =
     kindValue:

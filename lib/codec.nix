@@ -59,8 +59,6 @@ let
     "id_hash"
   ];
 
-  article = t: if builtins.match "[aeiou].*" t != null then "an ${t}" else "a ${t}";
-
   json = {
     encode = builtins.toJSON;
     decode = builtins.fromJSON;
@@ -131,6 +129,10 @@ let
               if builtins.isAttrs v && builtins.isString (v.name or null) then
                 v.name
               else
+                # `article` is bound on the refusal path only: a file-level binding is a thunk on every load.
+                let
+                  article = t: if builtins.match "[aeiou].*" t != null then "an ${t}" else "a ${t}";
+                in
                 throw "gen-schema: codec: ref field '${name}' on kind '${kind}': the referenced value carries no string 'name' (got ${
                   if !(builtins.isAttrs v) then
                     article (builtins.typeOf v)
