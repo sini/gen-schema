@@ -443,8 +443,11 @@ let
     };
     # B8 · the caller's declaration may sit in the kind, in `extraModules`, or in one instance's own
     # definition module (a function module: an attrset definition is config shorthand, as in nixpkgs).
-    # Each is the only declaration. The kind placement is ANOTHER kind (its declarations are in its
-    # mark), so its id is compared with that kind's own unchanged-caller id, not with row 1's.
+    # Each is the only declaration. Two comparisons hold for the kind placement: (i) the same kind
+    # gives the same id in both ownership modes (`kindId`); (ii) a kind that adds a `name` declaration
+    # is another kind (its declarations are in its mark), so it gets an expected different id
+    # (`kindIsAnotherKind`, and the literal `kindPlacedId`). The original prediction, id = row 1's
+    # (2a44…) for the kind placement, FAILED and stays recorded as failed.
     "test-b8-declaration-placements-${route}" = {
       expr =
         let
@@ -456,6 +459,8 @@ let
         {
           kindName = kindPlaced.name;
           kindId = kindPlaced.id_hash == (evalHostsOf schemaNamed.host route { } two).config.hosts.h1.id_hash;
+          kindIsAnotherKind = kindPlaced.id_hash != id1;
+          kindPlacedId = kindPlaced.id_hash;
           extraModules = (hosts route (caller [ nm ]) two).h1.id_hash;
           definition =
             (hosts route (caller [ ]) {
@@ -470,6 +475,8 @@ let
       expected = {
         kindName = "h1";
         kindId = true;
+        kindIsAnotherKind = true;
+        kindPlacedId = "host:5f39f7fdea2f48d14392078d624548fa6d039a39cfb18ca9bf3eea1ecdab89f1";
         extraModules = id1;
         definition = id1;
       };
