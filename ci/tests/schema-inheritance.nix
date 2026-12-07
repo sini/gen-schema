@@ -295,7 +295,7 @@ in
           (evalSchema { } [
             {
               config.schema.derived.imports = [
-                (builtins.toFile "cxlc0-module-path.nix" "{ options.bolt = { }; }")
+                (builtins.toFile "module-path.nix" "{ options.bolt = { }; }")
               ];
               config.schema.derived.options.spool = str "s";
             }
@@ -310,8 +310,9 @@ in
     test-path-cycle-composes = {
       expr =
         builtins.attrNames
-          (evalSchema { } [ { config.schema.derived.imports = [ ../test-fixtures/cxlc0/cycle-a.nix ]; } ])
-          .derived.options;
+          (evalSchema { } [
+            { config.schema.derived.imports = [ ../test-fixtures/kind-value-imports/cycle-a.nix ]; }
+          ]).derived.options;
       expected = [
         "warp"
         "weft"
@@ -320,8 +321,9 @@ in
     test-path-tree-composes = {
       expr =
         builtins.attrNames
-          (evalSchema { } [ { config.schema.derived.imports = [ ../test-fixtures/cxlc0/tree-mid.nix ]; } ])
-          .derived.options;
+          (evalSchema { } [
+            { config.schema.derived.imports = [ ../test-fixtures/kind-value-imports/tree-mid.nix ]; }
+          ]).derived.options;
       expected = [
         "hem"
         "selvedge"

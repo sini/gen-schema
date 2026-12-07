@@ -380,7 +380,7 @@ in
         expectedError = refuses "derived" "'base'";
       };
       test-a-kind-value-two-files-down-is-refused = {
-        expr = viaFiles [ ./test-fixtures/cxlc0/nested-kind-top.nix ];
+        expr = viaFiles [ ./test-fixtures/kind-value-imports/nested-kind-top.nix ];
         expectedError = refuses "derived" "'base'";
       };
       test-a-kind-value-as-a-path-member-is-refused = {
@@ -389,8 +389,8 @@ in
       };
       test-a-diamond-of-files-names-the-kind-once = {
         expr = viaFiles [
-          ./test-fixtures/cxlc0/diamond-left.nix
-          ./test-fixtures/cxlc0/diamond-right.nix
+          ./test-fixtures/kind-value-imports/diamond-left.nix
+          ./test-fixtures/kind-value-imports/diamond-right.nix
         ];
         expectedError = refuses "derived" "'base'";
       };
