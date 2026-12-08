@@ -223,6 +223,14 @@ let
         }
       ];
 
+  # The engine's own options, read off gen-merge's served option tree over a submodule declaring
+  # nothing (`getSubOptions [ ]`, as gen-aspects reads its declared keys): its top-level names are the
+  # config namespace every evaluation holds (`_module`), and `_module`'s are the options the engine
+  # declares there. A non-freeform submodule, because a freeform one adds `_freeformOptions`, an
+  # option-tree node no `config` holds, which a kind of that name must still be refused as.
+  engineOptions = (merge.types.submodule { }).getSubOptions [ ];
+  engineModuleKeys = prelude.attrNames engineOptions._module;
+
   # The PATHS of an open module's content beyond an option's `type`: another
   # attribute of a declaration, a kind-level definition (a structured module's `meta` included,
   # which gen-merge's `configOf` folds into its config), and every kind-level `_module` key but
@@ -290,7 +298,7 @@ let
               "open"
               "config"
               n
-            ]) (builtins.filter (n: n != "_module") (prelude.attrNames defs))
+            ]) (builtins.filter (n: !(engineOptions ? ${n})) (prelude.attrNames defs))
         )
         ++ map (k: [
           "open"
@@ -3689,17 +3697,11 @@ let
 
                 # `_module` is the module engine's namespace, which a module's own `config` holds as
                 # nixpkgs' does (the arguments it is applied to, its `freeformType`): never a kind, and
-                # never enumerated as one. What the engine reads there is these four keys, nixpkgs'
-                # `_module` options; anything else written under `_module` is neither a kind nor an
+                # never enumerated as one. What the engine reads there is its own `_module` options
+                # (`engineModuleKeys`, above); anything else written under `_module` is neither a kind nor an
                 # engine setting, and refuses by name rather than vanishing from the kind set. The
                 # stray keys are not named: the schema's freeform plane coerces whatever was written
                 # there to a kind value, so its keys are the kind's fields, not the author's.
-                engineModuleKeys = [
-                  "args"
-                  "check"
-                  "freeformType"
-                  "specialArgs"
-                ];
                 strayModuleKeys =
                   if config ? _module then
                     builtins.filter (k: !(builtins.elem k engineModuleKeys)) (prelude.attrNames config._module)
@@ -3712,7 +3714,7 @@ let
                 # being refused is exactly the absence-collapse this schema's own reserved
                 # collection keys (__functor, kind — above) already refuse loudly.
                 reservedKindNames = builtins.filter (
-                  n: n != "_module" && !(isInternalField n) && prelude.hasPrefix "_" n
+                  n: !(engineOptions ? ${n}) && !(isInternalField n) && prelude.hasPrefix "_" n
                 ) (prelude.attrNames config);
 
                 kindNames =
@@ -3724,7 +3726,7 @@ let
                     throw "gen-schema: kind name '${builtins.head reservedKindNames}' is reserved — names starting with '_' are internal use only (_kindNames, _topology, etc.)"
                   else
                     prelude.sort (a: b: a < b) (
-                      prelude.filter (n: n != "_module" && !(isInternalField n)) (prelude.attrNames config)
+                      prelude.filter (n: !(engineOptions ? ${n}) && !(isInternalField n)) (prelude.attrNames config)
                     );
 
                 # Containment, read off gen-graph (ADR-0012: one graph notion). `parent` is validated
@@ -3907,5 +3909,7 @@ in
     inheritsResolvedFile
     inheritedModule
     entryReservation
+    # read by `ci/tests/introspect-kind-names.nix`; `default.nix` does not publish it
+    engineModuleKeys
     ;
 }

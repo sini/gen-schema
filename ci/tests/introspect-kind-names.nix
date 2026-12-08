@@ -2,11 +2,37 @@
   lib,
   genSchema,
   genMerge,
+  genGraph,
+  genAlgebra,
+  genIdentity,
+  prelude,
   ...
 }:
 let
   inherit (genSchema) mkSchemaOption;
 
+  # The engine's own names, as `lib/entry-type.nix` derives them over a given gen-merge. Every formal
+  # but `prelude` and `merge` throws, so the derivation is shown to read nothing else.
+  entryTypeOver =
+    merge:
+    let
+      f = ../../lib/entry-type.nix;
+    in
+    import f (
+      builtins.mapAttrs (n: _: throw "engine-owned names read `${n}'") (builtins.functionArgs (import f))
+      // {
+        inherit prelude merge;
+      }
+    );
+  planted = import ../test-fixtures/planted-engine-option.nix {
+    inherit
+      genMerge
+      genGraph
+      genAlgebra
+      genIdentity
+      prelude
+      ;
+  };
   eval = genMerge.evalModuleTree { } [
     {
       options.schema = mkSchemaOption { };
@@ -70,6 +96,28 @@ in
       "_collectionKeys"
     ];
     expected = true;
+  };
+  # The `_module` keys gen-schema admits are gen-merge's, read off the locked gen-merge's served
+  # option tree, and they are the four nixpkgs' `internalModule` declares.
+  flake.tests.introspect-names.test-engine-module-keys-are-derived-from-gen-merge = {
+    expr = (entryTypeOver genMerge).engineModuleKeys;
+    expected = [
+      "args"
+      "check"
+      "freeformType"
+      "specialArgs"
+    ];
+  };
+  # An engine option gen-merge starts serving is picked up without a gen-schema edit.
+  flake.tests.introspect-names.test-a-planted-engine-module-option-is-picked-up = {
+    expr = (entryTypeOver planted.merge).engineModuleKeys;
+    expected = [
+      "args"
+      "check"
+      "freeformType"
+      "planted"
+      "specialArgs"
+    ];
   };
   flake.tests.introspect-names.test-module-args-are-not-a-kind = {
     expr = moduleArgsEval.config.schema._kindNames;

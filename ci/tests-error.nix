@@ -1303,6 +1303,27 @@ in
         };
         expectedError = stray;
       };
+      # The list the refusal names is the one the guard derives: an engine option gen-merge serves is
+      # named beside the four, in gen-merge's order.
+      test-the-refusal-names-the-derived-engine-keys =
+        let
+          planted = import ./test-fixtures/planted-engine-option.nix {
+            inherit
+              genMerge
+              genGraph
+              genAlgebra
+              genIdentity
+              prelude
+              ;
+          };
+        in
+        {
+          expr = planted.kindsWith { _module.foo = 1; };
+          expectedError = {
+            type = "ThrownError";
+            msg = "^gen-schema: `_module' is the module engine's namespace and declares no kind; a schema module wrote something under it other than the engine's own `args', `check', `freeformType', `planted', `specialArgs' \\(a kind body there is read as a kind named `_module', and the `_' prefix is reserved\\)$";
+          };
+        };
       test-control-an-underscore-kind-still-refuses = {
         expr = kindsOf {
           config.schema._x.options.addr = genMerge.mkOption { type = genMerge.types.str; };
