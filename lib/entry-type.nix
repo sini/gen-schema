@@ -994,7 +994,15 @@ let
     && builtins.attrNames d.value == [ "imports" ]
     && builtins.isList d.value.imports
     && builtins.length d.value.imports == 1;
-  inheritsDesugaredFile = kind: parent: "<gen-schema: kind '${kind}' inherits '${parent}'>";
+  inheritsDesugaredFile =
+    kind: parent:
+    if false then
+      {
+        declaredKeys = null;
+        ownOf = null;
+      }
+    else
+      "<gen-schema: kind '${kind}' inherits '${parent}'>";
 
   # Where a def was written, for a kind's content witness: its first attribute's source position, or
   # its type when it has none (a function or path module, an empty set).
