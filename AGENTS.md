@@ -439,7 +439,7 @@ the two identity rows** (the method row and the float-domain row), which were re
 minting change and are anchored to the named test suites rather than to a rev — those two re-verify on
 every `nix-unit --flake ./ci#tests` run instead of resting on a one-time eval, **and except the two
 kind-value-guard rows** (`validateInstances` and `mkInstanceRegistry`), which describe the fix landed by
-`den-hoag-fvxh` and are anchored to that fix, not to `6732239` — the code at that rev still exhibits the
+`87e6cc6` and `04c46b3` and are anchored to that fix, not to `6732239` — the code at that rev still exhibits the
 pre-fix (silent) behavior. Shared fixtures: `sc` = a schema built with
 `evalModuleTree { } [ { options.schema = mkSchemaOption {}; } … ]`; `bogus = { no = "kind"; }`; `ok e = (builtins.tryEval (builtins.deepSeq e e)).success` (so `false` ⇒ threw).
 

@@ -1634,7 +1634,7 @@ wherever an identity is answered: an instance's `id_hash`, `identityHashForKind`
 ancestor's whole stamp. Two doors compose a `//` copy unread, enumerated here as
 exceptions: a kind value imported inside
 a function module, and `types.submodule k`. Their `__functor` ignores its `self`, so the copy composes the
-original. Other doors that decide by the mark are outside this refusal (the 1a4f6 spec's §3b.1 censuses them).
+original. Other doors that decide by the mark are outside this refusal; their census is a deferred guarantee.
 A content-equal rebind (`k // { }`) is the constructed
 content and is admitted. The stamp is decided by `==` against the witness, descending through slots
 where `==` throws, so an honest kind with a throwing computed field decides alike on Nix, Determinate

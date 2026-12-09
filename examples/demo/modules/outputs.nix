@@ -126,8 +126,8 @@ in
           throw ''
             gen-schema examples/demo: schema inheritance is not resolved in `frozenSchema` --
             ${lib.concatStringsSep "\n            " violations}
-            This is the outer-merge-vs-frozen-schema regression den-hoag
-            examples-demo-outer-merge-introspection-k1sf7 fixed. Check that `outputs.nix` and
+            This is the outer-merge-vs-frozen-schema regression, fixed once before.
+            Check that `outputs.nix` and
             `gen-modules/fleet/registries.nix` still read the `evalSchema`-staged `frozenSchema`
             option, not `genValues.schema` (the outer `gen.tree`'s plain merge).''
         else
