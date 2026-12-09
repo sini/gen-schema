@@ -6574,6 +6574,17 @@ in
         extraModules = extra;
       };
       declOf = type: extra: { options.name = lib.mkOption ({ inherit type; } // extra); };
+      plain = extra: { extraModules = extra; };
+      # The copied nixpkgs module of 13a, as `ci/tests/name-option.nix` has it.
+      nm =
+        { name, ... }:
+        {
+          options.name = lib.mkOption {
+            type = lib.types.str;
+            default = name;
+            description = "The instance name (from the attrset key).";
+          };
+        };
       services =
         route: o: hostDefs: binding: target:
         let
@@ -6607,6 +6618,16 @@ in
           "an instance with name and id_hash"
       );
       perRoute = route: {
+        # X1 · 13a, the copied nixpkgs module in an unchanged wrapper: WHICH refusal fires. A6 in
+        # `ci/tests/name-option.nix` pins only that it fails; this pins gen-merge's duplicate-declaration
+        # class, both declarations stating `default'. The file slots are left open.
+        "test-x1-copied-module-unchanged-wrapper-duplicate-declaration-${route}" = {
+          expr = (hosts route (plain [ nm ]) two).h1.id_hash;
+          expectedError = {
+            type = "ThrownError";
+            msg = "^gen-merge: The option `hosts\\.h1\\.name' in `[^']*' is already declared in `[^']*': both declarations state `default'$";
+          };
+        };
         # B6 · caller mode, no declaration: the stamp names `name` and the knob.
         "test-b6-undeclared-name-names-the-knob-${route}" = {
           expr = (hosts route (caller [ ]) two).h1.id_hash;
