@@ -3,8 +3,9 @@
 # defaulting to the attribute key), and an unchanged caller reads what it read before: value, `id_hash`,
 # recompute, reference and reflection. "caller" makes Schema declare nothing, so the ordinary nixpkgs
 # declaration (`options.name = mkOption { type = str; default = name; }`) composes where it is refused
-# beside Schema's. It is an explicit choice, not compatibility: the copied module with no knob is still
-# refused (A6, an open parity row pinned as refused).
+# beside Schema's. It is an explicit choice, not compatibility: the copied module with no knob is refused
+# (A6), lawfully. The wrapper's declaration and the copied one both state a default, and stock nixpkgs refuses
+# the same composed set (pinned in `ci/tests-error.nix`, X1). The escape hatch is the knob (B2, 13b).
 #
 # Every cell runs on both routes, T (`attrsOf (mkInstanceType o kind)`) and R (`mkInstanceRegistry o
 # kind`), and the two must agree. `name` stays an identity key in both modes. A caller-owned `name` is
@@ -269,8 +270,10 @@ let
         ctl = true;
       };
     };
-    # A6 · 13a, the copied nixpkgs module in an unchanged wrapper: REFUSED, an open parity row (nixpkgs
-    # serves it). Pinned so the day a design serves it, this cell flips visibly.
+    # A6 · 13a, the copied nixpkgs module in an unchanged wrapper: REFUSED. Two declarations state a
+    # default, and stock nixpkgs refuses the same composed set; the refusal's text and the stock
+    # comparison are X1 in `ci/tests-error.nix`. B2 is the escape hatch serving the same module (13b).
+    # Scoped to this case: no other generated key or copied module is decided here.
     "test-a6-copied-module-unchanged-wrapper-refused-${route}" = {
       expr = fails (hosts route (plain [ nm ]) two).h1.id_hash;
       expected = true;

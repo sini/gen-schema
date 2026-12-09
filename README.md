@@ -1703,8 +1703,13 @@ caller's own declaration is the only one: its type, `default`, `description`, `r
 caller's. The `name` module argument (the attribute key) is supplied in both modes.
 
 This is **an explicit ownership choice, not compatibility.** A module copied from a nixpkgs submodule
-that declares `options.name` still needs the knob; served unchanged in an unchanged wrapper is an open
-parity row. The refusal a reader meets before knowing the knob reads:
+that declares `options.name`, placed unchanged in an unchanged wrapper, is refused, and that refusal is
+the intended behaviour. The wrapper owns its default `name`, and the copied module adds a second declared
+default. The comparison is with the same composed set, not with a bare nixpkgs submodule that never had
+gen-schema's declaration: stock `evalModules` refuses that set too (`The option … is already declared in …`). The escape hatch is `nameOption = "caller"`. This settles that one case only. It says nothing about
+the rest of `mkInstanceType`, about other keys gen-schema generates, or about other copied modules. Having
+gen-schema stop declaring `name` by default remains a possible future API choice, not taken here. The refusal a
+reader meets before knowing the knob reads:
 
 ```
 gen-merge: The option `hosts.h1.name' in `<unknown-file>' is already declared in `<your file>': both declarations state `default'

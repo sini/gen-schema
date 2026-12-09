@@ -6620,7 +6620,9 @@ in
       perRoute = route: {
         # X1 · 13a, the copied nixpkgs module in an unchanged wrapper: WHICH refusal fires. A6 in
         # `ci/tests/name-option.nix` pins only that it fails; this pins gen-merge's duplicate-declaration
-        # class, both declarations stating `default'. The file slots are left open.
+        # class, both declarations stating `default'. The file slots are left open. The refusal is lawful:
+        # stock nixpkgs refuses the same composed set (the stock cell below), and `nameOption = "caller"`
+        # serves the module (B2, 13b, in `ci/tests/name-option.nix`).
         "test-x1-copied-module-unchanged-wrapper-duplicate-declaration-${route}" = {
           expr = (hosts route (plain [ nm ]) two).h1.id_hash;
           expectedError = {
@@ -6758,6 +6760,39 @@ in
     perRoute "T"
     // perRoute "R"
     // {
+      # X1 · stock: 13a's composed set under nixpkgs `evalModules`, the wrapper's `name` declaration as
+      # `lib/instance.nix` states it plus the copied module's. Stock refuses it too. The comparison is like
+      # with like: a bare submodule holding only the copied module serves, and is not this set.
+      test-x1-stock-refuses-the-same-composed-set = {
+        expr =
+          (lib.evalModules {
+            modules = [
+              {
+                options.hosts = lib.mkOption {
+                  type = lib.types.attrsOf (
+                    lib.types.submodule [
+                      (
+                        { name, ... }:
+                        {
+                          options.name = lib.mkOption {
+                            type = lib.types.str;
+                            default = name;
+                          };
+                        }
+                      )
+                      nm
+                    ]
+                  );
+                };
+                config.hosts.h1 = { };
+              }
+            ];
+          }).config.hosts.h1.name;
+        expectedError = {
+          type = "ThrownError";
+          msg = "^The option `hosts\\.h1\\.name' in `[^']*' is already declared in `[^']*'\\.$";
+        };
+      };
       # B9 · an unknown value, at each door's options step, the kind never supplied.
       test-b9-type-capitalised-value = {
         expr = mkInstanceType { nameOption = "Caller"; };
