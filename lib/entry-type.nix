@@ -223,6 +223,22 @@ let
         }
       ];
 
+  # The engine's own names, as gen-merge publishes them, computed there over a tree declaring nothing
+  # so reading them evaluates no submodule: the top-level names every evaluation's config holds
+  # (`engineOptionNames.submodule`), and the options it serves under `_module`
+  # (`engineModuleOptionNames`). The `submodule` shape and not `freeformSubmodule`: the freeform one
+  # adds `_freeformOptions`, an option-tree node no `config` holds, which a kind of that name must
+  # still be refused as.
+  # Built once at load, so a filter's membership test allocates nothing per name.
+  engineNameSet = builtins.listToAttrs (
+    map (name: {
+      inherit name;
+      value = null;
+    }) merge.engineOptionNames.submodule
+  );
+  isEngineName = n: engineNameSet ? ${n};
+  engineModuleKeys = merge.engineModuleOptionNames;
+
   # The PATHS of an open module's content beyond an option's `type`: another
   # attribute of a declaration, a kind-level definition (a structured module's `meta` included,
   # which gen-merge's `configOf` folds into its config), and every kind-level `_module` key but
@@ -290,7 +306,7 @@ let
               "open"
               "config"
               n
-            ]) (builtins.filter (n: n != "_module") (prelude.attrNames defs))
+            ]) (builtins.filter (n: !(engineNameSet ? ${n})) (prelude.attrNames defs))
         )
         ++ map (k: [
           "open"
@@ -3689,17 +3705,11 @@ let
 
                 # `_module` is the module engine's namespace, which a module's own `config` holds as
                 # nixpkgs' does (the arguments it is applied to, its `freeformType`): never a kind, and
-                # never enumerated as one. What the engine reads there is these four keys, nixpkgs'
-                # `_module` options; anything else written under `_module` is neither a kind nor an
+                # never enumerated as one. What the engine reads there is its own `_module` options
+                # (`engineModuleKeys`, above); anything else written under `_module` is neither a kind nor an
                 # engine setting, and refuses by name rather than vanishing from the kind set. The
                 # stray keys are not named: the schema's freeform plane coerces whatever was written
                 # there to a kind value, so its keys are the kind's fields, not the author's.
-                engineModuleKeys = [
-                  "args"
-                  "check"
-                  "freeformType"
-                  "specialArgs"
-                ];
                 strayModuleKeys =
                   if config ? _module then
                     builtins.filter (k: !(builtins.elem k engineModuleKeys)) (prelude.attrNames config._module)
@@ -3712,7 +3722,7 @@ let
                 # being refused is exactly the absence-collapse this schema's own reserved
                 # collection keys (__functor, kind — above) already refuse loudly.
                 reservedKindNames = builtins.filter (
-                  n: n != "_module" && !(isInternalField n) && prelude.hasPrefix "_" n
+                  n: !(engineNameSet ? ${n}) && !(isInternalField n) && prelude.hasPrefix "_" n
                 ) (prelude.attrNames config);
 
                 kindNames =
@@ -3724,7 +3734,7 @@ let
                     throw "gen-schema: kind name '${builtins.head reservedKindNames}' is reserved — names starting with '_' are internal use only (_kindNames, _topology, etc.)"
                   else
                     prelude.sort (a: b: a < b) (
-                      prelude.filter (n: n != "_module" && !(isInternalField n)) (prelude.attrNames config)
+                      prelude.filter (n: !(engineNameSet ? ${n}) && !(isInternalField n)) (prelude.attrNames config)
                     );
 
                 # Containment, read off gen-graph (ADR-0012: one graph notion). `parent` is validated
@@ -3907,5 +3917,8 @@ in
     inheritsResolvedFile
     inheritedModule
     entryReservation
+    # read by `ci/tests/introspect-kind-names.nix`; `default.nix` does not publish them
+    engineModuleKeys
+    isEngineName
     ;
 }

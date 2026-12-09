@@ -1303,6 +1303,39 @@ in
         };
         expectedError = stray;
       };
+      # The list the refusal names is gen-merge's publication: an option it starts publishing under
+      # `_module` is named beside the four, in its order.
+      test-the-refusal-names-the-published-engine-keys =
+        let
+          planted = import ./test-fixtures/planted-engine-option.nix {
+            inherit
+              genMerge
+              genGraph
+              genAlgebra
+              genIdentity
+              prelude
+              ;
+          };
+        in
+        {
+          expr = planted.kindsWith { _module.foo = 1; };
+          expectedError = {
+            type = "ThrownError";
+            msg = "^gen-schema: `_module' is the module engine's namespace and declares no kind; a schema module wrote something under it other than the engine's own `args', `check', `freeformType', `planted', `specialArgs' \\(a kind body there is read as a kind named `_module', and the `_' prefix is reserved\\)$";
+          };
+        };
+      # `_freeformOptions` is an engine name only in a freeform submodule's option tree, never in a
+      # `config`, so a kind of that name is refused like any `_` kind: the names are the `submodule`
+      # shape's, not `freeformSubmodule`'s.
+      test-a-freeform-options-kind-refuses-as-reserved = {
+        expr = kindsOf {
+          config.schema._freeformOptions.options.addr = genMerge.mkOption { type = genMerge.types.str; };
+        };
+        expectedError = {
+          type = "ThrownError";
+          msg = "^gen-schema: kind name '_freeformOptions' is reserved — names starting with '_' are internal use only \\(_kindNames, _topology, etc\\.\\)$";
+        };
+      };
       test-control-an-underscore-kind-still-refuses = {
         expr = kindsOf {
           config.schema._x.options.addr = genMerge.mkOption { type = genMerge.types.str; };
