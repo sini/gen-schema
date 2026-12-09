@@ -253,7 +253,7 @@ let
     field: kind: registry: customCoerce: type:
     let
       resolve =
-        prelude.resolve
+        prelude.identifierOf
           {
             hint = "name";
             form = declarationForm;

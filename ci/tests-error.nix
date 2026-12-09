@@ -2471,7 +2471,7 @@ in
       };
       # A registry whose members are not gen-schema instances has no identity-key datum to compare.
       # This is the one refusal in the suite that does NOT name the door: it throws from
-      # `isCanonicalOf` (lib/ref.nix), which `prelude.resolve` binds registry-first so the by-hint
+      # `isCanonicalOf` (lib/ref.nix), which `prelude.identifierOf` binds registry-first so the by-hint
       # index is shared across every option location — the calling door is not yet known there, so
       # the message names the library instead.
       test-member-without-identity-keys-refused = {

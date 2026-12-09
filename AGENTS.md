@@ -393,7 +393,7 @@ those contracts.
   the admissible non-collection keys of a kind declaration (gen-merge's `moduleSyntax.structured`).
 - `_reservedCollectionKeys` — writer `mkSchemaOptionCore` (`lib/entry-type.nix`, from `reservedCollectionKeys`); read by gen-aspects (ci, `ci/tests/construction-formals.nix`):
   the collection names refused by name at construction, for a consumer that GENERATES collection names.
-- `_identityKeys` — writer `mkInstanceTypeCore` (`lib/instance.nix`, a read-only internal option, default `identityKeys`), reader `isCanonicalOf` (`lib/ref.nix`, `resolve`'s canonical test); written by gen-prelude's ci fixtures (`ci/tests/door.nix`):
+- `_identityKeys` — writer `mkInstanceTypeCore` (`lib/instance.nix`, a read-only internal option, default `identityKeys`), reader `isCanonicalOf` (`lib/ref.nix`, `identifierOf`'s canonical test); written by gen-prelude's ci fixtures (`ci/tests/door.nix`):
   the closed identity-key set an instance is minted over. A registry member without it is refused by
   name as a resolve target.
 - `_identity` — writer `mkIdentityModule` (`lib/id-hash.nix`, `options._identity`), readers `mkIdentityModule`'s `id_hash` and `identityHashForKind` (same file):

@@ -22,9 +22,9 @@
 }:
 let
   # ── THE CANONICAL-MEMBER PREDICATE ──
-  # A declaration value resolves to the IDENTIFIER of the registry member it is (`prelude.resolve`'s
+  # A declaration value resolves to the IDENTIFIER of the registry member it is (`prelude.identifierOf`'s
   # R1), so both a written identifier and a written value reach one entry. This is
-  # the one thing `prelude.resolve` cannot know on gen-schema's behalf — arm (d) of its verdict,
+  # the one thing `prelude.identifierOf` cannot know on gen-schema's behalf — arm (d) of its verdict,
   # handed in as `isCanonical` — everything else (the hint-first lookup, the by-hint index, the
   # refusal text) is the shared resolver's, and the local copy of that machinery is gone.
   #
@@ -39,9 +39,9 @@ let
   # datum is not a gen-schema instance, and comparing its stamp alone would admit an override and
   # drop the edit silently, so it is refused by name.
   #
-  # Registry-first, matching `prelude.resolve`'s own bind order (its header: the by-hint index is
+  # Registry-first, matching `prelude.identifierOf`'s own bind order (its header: the by-hint index is
   # shared by every door and every reference; a door-first binding would rebuild it per reference).
-  # That order is why this throws directly rather than through `prelude.resolve`'s `refuse`: the
+  # That order is why this throws directly rather than through `prelude.identifierOf`'s `refuse`: the
   # calling door is not yet known here, so the message names the library instead.
   isCanonicalOf =
     registry: v: k:
@@ -58,7 +58,7 @@ let
       (v.id_hash or null) == (c.id_hash or null)
       && prelude.all (f: v ? ${f} && v.${f} == c.${f}) c._identityKeys;
 
-  # The form named in `prelude.resolve`'s own refusals ("a declaration must carry a string 'name' to
+  # The form named in `prelude.identifierOf`'s own refusals ("a declaration must carry a string 'name' to
   # locate it (expected …)", "expected an identifier … or a declaration (…), got a <type>").
   declarationForm = "an instance with name and id_hash";
 
@@ -67,7 +67,7 @@ let
     instances:
     let
       resolve =
-        prelude.resolve
+        prelude.identifierOf
           {
             hint = "name";
             form = declarationForm;
