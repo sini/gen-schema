@@ -99,10 +99,8 @@
     # The hub — ADR-0015's single sanctioned input, carrying `flakeModules.default` (ADR-0031 F1:
     # rehomed from gen-flake, marked INTERIM). It threads the published pure stack (gen-schema /
     # gen-aspects / gen-merge / …) into the tree, so definition modules receive
-    # `{ genSchema, genMerge, ... }` as before. The hub evaluates no nixpkgs of its own, so its
-    # nixpkgs slot follows ours rather than locking a second one.
+    # `{ genSchema, genMerge, ... }` as before. The hub declares no nixpkgs input of its own.
     gen.url = "github:sini/gen";
-    gen.inputs.nixpkgs.follows = "nixpkgs";
 
     # Reuse the EXACT gen-schema / gen-algebra instances the composition threads into the pure tree, so
     # the reader-side renderDocs/mkCodec/applyMixin operate on type + record objects structurally
