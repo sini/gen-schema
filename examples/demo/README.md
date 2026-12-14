@@ -343,8 +343,8 @@ Both contributions merge through `deferredModule` — the kind type is open, not
 | Introspection       | None without evaluating instances           | `_kindNames`, per-kind `.options`/`.refs`                   |
 | Declarative methods | Manual `functionTo` options + config wiring | `schemaFn` — auto-resolves config args                      |
 | Documentation       | Write it yourself                           | `renderDocs` generates from schema metadata                 |
-| Dependencies        | None                                        | nixpkgs only                                                |
-| Overhead            | None                                        | Thin layer (~330 lines) over `deferredModule` + `submodule` |
+| Dependencies        | None                                        | Direct `gen-{prelude,merge,algebra,identity,graph}` inputs  |
+| Overhead            | None                                        | Typed schema registry using `gen-merge.lib.evalModuleTree`. |
 
 ### When to use which
 
