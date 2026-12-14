@@ -286,7 +286,7 @@ Each step in the pipeline receives the previous step's `right` value. If any ste
 
 ## Why gen-schema Over Bare Submodules
 
-The NixOS module system gives you `lib.types.submodule` — a typed record with options, defaults, and merge semantics. You can build entity registries with `attrsOf submodule` directly. gen-schema is built on top of this, not instead of it. The question is what you get for the extra layer.
+The NixOS module system gives you `lib.types.submodule` — a typed record with options, defaults, and merge semantics. You can build entity registries with `attrsOf submodule` directly. gen-schema provides entity registries using gen-merge's `evalModuleTree` and option types.
 
 ### Bare submodule approach
 
@@ -352,7 +352,7 @@ Both contributions merge through `deferredModule` — the kind type is open, not
 
 **gen-schema:** multi-module projects, types extended across flake inputs, entity registries where typos matter, anything where you need safe cross-instance references or introspection.
 
-gen-schema doesn't replace the module system — it's a pattern library on top of it. Every `mkSchemaOption`, `mkInstanceType`, and `declarationOf` produces standard module system types. You can mix gen-schema kinds with bare submodules in the same project.
+gen-schema's `mkSchemaOption`, `mkInstanceType`, and `declarationOf` use gen-merge option types. In this demo, flake-parts receives the evaluated values as `genValues`, so the project can also use bare nixpkgs submodules in the flake-parts evaluation.
 
 ## Extending
 
