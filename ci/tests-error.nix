@@ -4798,9 +4798,9 @@ in
     };
 
   # THE PRE-L4 REGISTRY CALL, `mkInstanceRegistry <kind> { … }`, under the options-first door.
-  # Two of its three spellings are refused by name: a kind read through a module's
-  # own `config` meets gen-merge's declaration guard, and a kind from a closed evaluation meets the
-  # door. The third, a `let` knot reading the SAME evaluation's `config`, aborts uncatchably on every
+  # Two of its three spellings are refused by name, both at the door: the kind lands in the options
+  # slot, so `__functor` is refused as an unknown option, whether the kind is read through a module's
+  # own `config` or comes from a closed evaluation. The third, a `let` knot reading the SAME evaluation's `config`, aborts uncatchably on every
   # evaluator, an argued exception under ADR-0025 item 1: telling the kind operand from an options
   # set needs a read of an operand, and the option record's WHNF is in the declaration spine that
   # same `config` waits on. Reading the first operand aborts on this order's knot, reading the second
@@ -4844,7 +4844,22 @@ in
           ]).config.hosts.h1.addr;
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: a module read `config' while its own declarations were being folded";
+          msg =
+            "^"
+            + escapeRegex (
+              refusals.unknownOption "gen-schema.mkInstanceRegistry" [
+                "extraModules"
+                "refs"
+                "refinements"
+                "strict"
+                "description"
+                "derive"
+                "deriveEither"
+                "specialArgs"
+                "nameOption"
+              ] "__functor"
+            )
+            + "$";
         };
       };
       test-the-pre-l4-call-with-a-closed-kind-refuses = {

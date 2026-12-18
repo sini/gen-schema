@@ -475,9 +475,9 @@ let
   # closed set, a `prelude.door` refused by name and catchably at `mkInstanceRegistry opts`'s own WHNF,
   # which never reads the kind, so the deferred guard below keeps its timing.
   #
-  # The kind-first call `mkInstanceRegistry kindValue { … }` is refused by name when the kind comes
-  # through the module's own `config` (gen-merge's declaration guard) or from a closed evaluation
-  # (this door). Through a `let` knot over the SAME evaluation, `eval.config.schema.host`, it aborts
+  # The kind-first call `mkInstanceRegistry kindValue { … }` is refused by name at this door, as an
+  # unknown `__functor` option, whether the kind comes through the module's own `config` or from a
+  # closed evaluation. Through a `let` knot over the SAME evaluation, `eval.config.schema.host`, it aborts
   # uncatchably. Argued impossibility (ADR-0013 form): the option record's WHNF is in
   # the declaration spine `eval.config` waits on, and telling a kind from an options set needs a read
   # of an operand at that WHNF, so the knot on whichever operand is read is the cycle. Reading the
