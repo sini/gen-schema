@@ -2225,6 +2225,55 @@ in
       test-strict-mount-private-evalschema-names-no-path = mountCell (
         (evalSchema { } [ { config.schema.KINDNAME.options.DECLAREDOPTION = opt; } ]).KINDNAME
       );
+      # K1. The keys list is every SETTABLE option leaf. A user option declared `internal = true` is
+      # declared and settable (`internal` only hides it from docs), so it is listed, and the control
+      # sets it; a `readOnly` option with a default takes no definition, so it is not listed — the
+      # same rule that keeps `id_hash` and `_identityKeys` out of every list above.
+      test-strict-lists-a-user-internal-option-not-a-readonly-one = {
+        expr =
+          let
+            kind =
+              (evalSchema { } [
+                {
+                  config.schema.KINDNAME.options = {
+                    DECLAREDOPTION = opt;
+                    INTERNALOPTION = genMerge.mkOption {
+                      internal = true;
+                      type = genMerge.types.anything;
+                    };
+                    READONLYOPTION = genMerge.mkOption {
+                      readOnly = true;
+                      default = 1;
+                      type = genMerge.types.anything;
+                    };
+                  };
+                }
+              ]).KINDNAME;
+          in
+          assert
+            let
+              c = forced (
+                instanceOfKind kind {
+                  DECLAREDOPTION = 1;
+                  INTERNALOPTION = 2;
+                }
+              );
+            in
+            c.success && c.value.INTERNALOPTION == 2;
+          builtins.deepSeq (instanceOfKind kind {
+            DECLAREDOPTION = 1;
+            OFFENDINGKEY = 2;
+          }) null;
+        expectedError = {
+          type = "ThrownError";
+          msg = refusal (
+            [
+              "STRICT MODE: \"OFFENDINGKEY\" is not declared on KINDNAME (instance at registry.INSTANCENAME, defined in <unknown-file>)."
+            ]
+            ++ tailLines "DECLAREDOPTION, INTERNALOPTION, _identity, name"
+          );
+        };
+      };
       test-strict-mount-nested-kind-names-no-path = mountCell (
         (evalSchema { } [
           { config.schema.PARENTKIND.options.PARENTOPTION = opt; }

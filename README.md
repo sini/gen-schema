@@ -348,7 +348,7 @@ This is standard module-system priority behavior (gen-merge reproduces it byte-f
 
 ### Strict Validation
 
-Kinds are **strict by default** — undeclared keys error immediately, every one named at its path under the instance (a key that is not a bare Nix identifier prints quoted), followed by the keys the kind does declare and a remedy:
+Kinds are **strict by default** — undeclared keys error immediately, every one named at its path under the instance (a key that is not a bare Nix identifier prints quoted), followed by the keys the kind does declare (every settable option leaf, so `readOnly` options with a default such as `id_hash` are left out; `internal` options are listed, since `internal` only hides them from docs) and a remedy:
 
 ```
 STRICT MODE: "addrr", "net.mtuu" are not declared on host (instance at hosts.web, defined in /etc/nixos/hosts.nix).
@@ -356,7 +356,7 @@ Declared keys on host: _identity, addr, name, net.mtu.
 Fix: declare the missing option on host's schema if you own it, or use one of the declared keys.
 ```
 
-The remedy names no path, by design. Where a kind's declaration can be written depends on where its schema is mounted: `schema.host` for the default mount, `den.schema.host` for a framework mounting `mkSchemaOption` at `den.schema`, and nowhere at all for a kind a framework mints in its own private `evalSchema`. The refusal sees the same inputs at every one of those mounts, so any path it printed would be wrong at all but one. Earlier versions printed `Fix: schema.<kind>.options.<key> = mkOption { ... };`, which was right only at the default mount; that mount-specific line is the one thing given up. A framework that knows its mount can print its own specific hint from its own refusal, as Den does for its aspects. The first line of the refusal is unchanged, so callers matching its prefix keep matching.
+The remedy names no path, by design. Where a kind's declaration can be written depends on where its schema is mounted: `schema.host` for the default mount, `den.schema.host` for a framework mounting `mkSchemaOption` at `den.schema`, and nowhere at all for a kind a framework mints in its own private `evalSchema`. The default mount and a private kind give the refusal byte-identical inputs, and the other mounts differ only in rendered declaration text, which the refusal does not parse; so no path it could print is right at every mount. Earlier versions printed `Fix: schema.<kind>.options.<key> = mkOption { ... };`, which was right only at the default mount; that mount-specific line is the one thing given up. A framework that knows its mount can print its own specific hint from its own refusal, as Den does for its aspects. The first line of the refusal is unchanged, so callers matching its prefix keep matching.
 
 Opt out per-kind:
 

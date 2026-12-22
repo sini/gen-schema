@@ -107,10 +107,12 @@ in
                 at = if path == [ ] then "" else "instance at ${merge.showOption path}, ";
                 # Every option leaf a definition may set at this level, descending declared groups.
                 # `_module` is the module system's namespace, not the kind's (the kind's own
-                # `options` view drops it too), and `internal` options are the system's own datums,
-                # so neither is offered as a key. Bound here, not at file scope, so the success path
-                # allocates nothing for it (the process plane's thunk counts pin that).
-                declaredUnder =
+                # `options` view drops it too). An option that is `readOnly` with a default takes no
+                # definition (`id_hash`, `_identityKeys`), so it is not offered as a key; `internal`
+                # is presentation only and filters nothing. `go` is bound here, not at file scope,
+                # and is a name the library already interns, so the success path allocates no thunk
+                # and no symbol for it (the process plane pins the thunks).
+                go =
                   opts:
                   builtins.concatMap (
                     n:
@@ -118,17 +120,19 @@ in
                       o = opts.${n};
                     in
                     if isOptionDecl o then
-                      if o.internal or false then [ ] else [ [ n ] ]
+                      if (o.readOnly or false) && o ? default then [ ] else [ [ n ] ]
                     else if builtins.isAttrs o then
-                      map (p: [ n ] ++ p) (declaredUnder o)
+                      map (p: [ n ] ++ p) (go o)
                     else
                       [ ]
                   ) (builtins.attrNames opts);
-                declared = map renderPath (declaredUnder (builtins.removeAttrs options [ "_module" ]));
+                declared = map renderPath (go (builtins.removeAttrs options [ "_module" ]));
               in
-              # The remedy names no path: where the kind's declaration is writable (`schema.<kind>`,
+              # The remedy names no path. Where a kind's declaration is writable (`schema.<kind>`,
               # `den.schema.<kind>`, or nowhere for a framework-private kind) is known only to the
-              # mount's owner, and the inputs here are identical across mounts (den-hoag-nmgj5).
+              # mount's owner. No input this refusal may read without parsing rendered declaration
+              # text tells the mounts apart, and the default mount and a private kind present
+              # byte-identical inputs (den-hoag-nmgj5).
               throw (
                 "STRICT MODE: ${shown} ${verb} not declared on ${kind} (${at}defined in ${builtins.concatStringsSep ", " files})."
                 + "\nDeclared keys on ${kind}: ${
