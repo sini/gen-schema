@@ -168,7 +168,7 @@ in
       expected = true;
     };
     test-a2-an-instance-type-is-not-the-bare-refusing-submodule = {
-      expr = digest tU != digest (genMerge.refusingSubmodule null [ "config" "options" "prefix" ] { });
+      expr = digest tU != digest (genMerge.refusingSubmodule null [ "config" "options" ] { });
       expected = true;
     };
     test-a3-twins-of-one-kind-are-one-type = {
