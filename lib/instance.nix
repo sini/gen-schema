@@ -154,9 +154,9 @@ let
     # behind an `if specialArgs == { }` — one path, so every instance gen-schema builds goes through
     # the same construction and the empty case is not a second, untested one.
     #
-    # ★ THE INSTANCE REFUSES A CALLER'S `config`, `options` AND `prefix`. Its own modules read
+    # ★ THE INSTANCE REFUSES A CALLER'S `config` AND `options`. Its own modules read
     # `config` to bind the kind argument and the identity, and gen-merge serves a caller's base module
-    # args as nixpkgs serves them, so the type states the three keys and gen-merge refuses each by name
+    # args as nixpkgs serves them, so the type states the two keys and gen-merge refuses each by name
     # on presence wherever a caller's args join it: this `withArgs`, a returned type's `withArgs`, a
     # derivation's, and a redeclaration's union. The door below refuses `config` first, in this
     # library's own words.
@@ -164,7 +164,6 @@ let
       refused = [
         "config"
         "options"
-        "prefix"
       ];
     in
     if specialArgs ? config then
@@ -173,19 +172,19 @@ let
       (merge.refusingSubmodule stated refused (
         # The stated set, enforced where it protects: the instance's own evaluation, whichever engine runs it
         # and whichever join reached it, including a redeclaration beside a nixpkgs `submoduleWith', whose join
-        # is nixpkgs' record and carries no set. The test spells the three keys rather than
+        # is nixpkgs' record and carries no set. The test spells the two keys rather than
         # closing over `refused`, so an instance allocates nothing for it (perf-bench `schemaHosts`); the
         # list is read only on the refusal's path.
         { name, config, ... }@args:
         {
           imports =
             assert
-              !(args.specialArgs ? config || args.specialArgs ? options || args.specialArgs ? prefix)
+              !(args.specialArgs ? config || args.specialArgs ? options)
               || throw "gen-schema: an instance of kind '${kind}' is evaluated with a caller's ${
                 builtins.concatStringsSep ", " (
                   map (k: "`${k}'") (builtins.filter (k: args.specialArgs ? ${k}) refused)
                 )
-              }: the instance type states `config', `options' and `prefix' as arguments its own evaluation supplies (`refusingSubmodule'), so a caller's value would replace the instance's own";
+              }: the instance type states `config' and `options' as arguments its own evaluation supplies (`refusingSubmodule'), so a caller's value would replace the instance's own";
             [
               (builtins.seq _ importedKind)
             ]

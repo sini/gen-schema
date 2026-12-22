@@ -201,7 +201,7 @@ let
         refl = true;
         sameType = true;
         callerType = true;
-        unchangedType = "type:b91941268e21386341cd374dc0b10b55d8565d041c1b7af6d688858d7563336a";
+        unchangedType = "type:f89a4af5deb550d8e8e38ab805abbc881bda2b8a07479b60bb42fe6cd1ab4fac";
       };
     };
     # A3 · row 4, two explicit equal names: one id, the equal-explicit-name preimage unchanged.

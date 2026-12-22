@@ -115,16 +115,16 @@ in
       expr = read;
       expected = {
         host = {
-          mark = "schemakind:6143a1a8ea1262e81a557456e2e48ec45ff6e95cbed9ff255b86865f760c3c11";
-          id = "host:6e386c2559937cebc7f05e196b69ef9803284f5a0b772a55f0a81ae299a35a04";
+          mark = "schemakind:6c0807b724cec3515cc1187b80ab50094e64d4081f385e69dd84d4320cb84912";
+          id = "host:6df8d75cd76a46862825190348c8f5951f110e054d7ed8b76c7db1bd2328651b";
         };
         farm = {
-          mark = "schemakind:7c5ec2de20adc54d11d675eab9247b7f68c8082051ccc118ce3210ecc79a4f4e";
-          id = "farm:29073a8e2164b9e6e2470497116b3322129b2796f4321b35cea8c36f7a5b1d1a";
+          mark = "schemakind:9661d6b4839a28c5c52b572343a978af855a63eda462c62f51550a07068ed736";
+          id = "farm:ab16c8f0efe68ebe2dcc7496c280239445837c85990a000de494c63a103265bb";
         };
         site = {
-          mark = "schemakind:1b2980f5b267e09ccde172d15c1aaf4bc284c5114ee849a152d623a79a1dd6fb";
-          id = "site:ffd8cff68b0f7050bbe181c4b0af58ee569993077e1abd80c214c674f0800c0e";
+          mark = "schemakind:bfbbb431a36869999819b692da6a1a7803b2f070072339a675cdba4bfaa89953";
+          id = "site:62fac7f9e8054895c222a05709eb653be5363fe95f93e526542aab99c4e4abf7";
         };
         inherit (before) ctl;
       };

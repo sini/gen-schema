@@ -2713,7 +2713,8 @@ in
   # ── a caller's base module arguments reaching an instance's own evaluation ──────────
   # gen-merge serves a caller's `config`, `options` and `prefix` as nixpkgs serves them, and an instance's
   # own modules read `config` to bind the kind argument and the identity. The instance type is a
-  # `refusingSubmodule` stating those three keys, so gen-merge refuses each by name, on presence, on every
+  # `refusingSubmodule` stating `config` and `options` (gen-merge supplies no `prefix`, so a caller's is
+  # served, on every route, as the no-key control's third row reads), so gen-merge refuses each by name, on presence, on every
   # route a caller's args join the instance: the type's `withArgs`, a derivation's lifted `withArgs`, and a
   # redeclaration's union in either order. The constructor's door refuses `config` first, in this
   # library's words. `configInst` (another instance's evaluated `config`) is the value a read-site check
@@ -2859,7 +2860,6 @@ in
         config.config.marker = "CALLER";
         configInst.config = other;
         options.options.marker = "CALLER";
-        prefix.prefix.marker = "CALLER";
         # a forwarded argument set: the caller's set carries its own `specialArgs`
         fwd = {
           config = other;
@@ -2881,7 +2881,7 @@ in
         exact "gen-merge: option `h1' is declared with types that do not merge (${reason "a redeclaration" k}); declared in <unknown-file>, <unknown-file>";
       instanceRefusal =
         k:
-        exact "gen-schema: an instance of kind 'host' is evaluated with a caller's `${keyOf k}': the instance type states `config', `options' and `prefix' as arguments its own evaluation supplies (`refusingSubmodule'), so a caller's value would replace the instance's own";
+        exact "gen-schema: an instance of kind 'host' is evaluated with a caller's `${keyOf k}': the instance type states `config' and `options' as arguments its own evaluation supplies (`refusingSubmodule'), so a caller's value would replace the instance's own";
       # nixpkgs' relation asks gen's exported `typeMerge`, whose refusal it reads as no merge
       npAlreadyDeclared = exact "The option `h1' in `<unknown-file>' is already declared in `<unknown-file>'.";
       # the joined record keeps the stated keys, so the second join refuses before the instance is evaluated: gen's
@@ -2893,14 +2893,12 @@ in
         door = {
           config = door;
           options = withArgsRefusal "options";
-          prefix = withArgsRefusal "prefix";
         };
         reg = expect.door;
         wa = {
           config = withArgsRefusal "config";
           configInst = withArgsRefusal "configInst";
           options = withArgsRefusal "options";
-          prefix = withArgsRefusal "prefix";
         };
         derive = expect.wa;
         redecl = builtins.mapAttrs (k: _: unionRefusal k) expect.wa;
@@ -2944,6 +2942,7 @@ in
         expr = map served [
           { }
           { argand = "CALLER"; }
+          { prefix.marker = "CALLER"; }
         ];
         expected =
           let
@@ -2955,6 +2954,7 @@ in
             all = builtins.mapAttrs (_: _: own) expect;
           in
           [
+            all
             all
             all
           ];
