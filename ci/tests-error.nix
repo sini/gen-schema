@@ -1921,8 +1921,10 @@ in
   };
 
   # `mkStrictModule`'s refusal names the undeclared KEY — never the instance, which
-  # is all the freeform site's `path` can name — and its printed remedy is shown to be the one that
-  # works: each control declares exactly what the `Fix:` line prints and reads the value back.
+  # is all the freeform site's `path` can name — lists the keys the level does declare, and gives a
+  # remedy that names NO path: where a kind's declaration is writable depends on its mount, which the
+  # refusal cannot see (den-hoag-nmgj5; the M cells below pin it at five mounts). Each control
+  # declares the missing option on the kind and reads the value back, so the remedy works.
   # Self-labelling names: KINDNAME, INSTANCENAME, OFFENDINGKEY, DECLAREDOPTION, GROUPNAME,
   # DECLAREDINNER.
   flake.testsError.strict-mode-refusals =
@@ -1947,9 +1949,46 @@ in
       instanceOf = decls: inst: strictInstance decls [ inst ];
       flat = [ { options.DECLAREDOPTION = opt; } ];
       grouped = [ { options.GROUPNAME.DECLAREDINNER = opt; } ];
-      fixLine = k: "Fix: schema\\.KINDNAME\\.options\\.${k} = mkOption \\{ \\.\\.\\. \\};";
+      # The two lines after the header: the declared keys, then the path-free remedy.
+      tailLines = keys: [
+        "Declared keys on KINDNAME: ${keys}."
+        "Fix: declare the missing option on KINDNAME's schema if you own it, or use one of the declared keys."
+      ];
+      tailRe = keys: escapeRegex (builtins.concatStringsSep "\n" (tailLines keys));
       # The refusal's exact text, anchored, from its literal lines.
       refusal = lines: "^${prelude.escapeRegex (builtins.concatStringsSep "\n" lines)}$";
+      # A kind declared through `mkSchemaOption` mounted at `mount`, read back from that mount.
+      kindAt =
+        mount:
+        builtins.foldl' (v: n: v.${n})
+          (genMerge.evalModuleTree { } [
+            { options = prelude.setAttrByPath mount (mkSchemaOption { }); }
+            { config = prelude.setAttrByPath (mount ++ [ "KINDNAME" ]) { options.DECLAREDOPTION = opt; }; }
+          ]).config
+          (mount ++ [ "KINDNAME" ]);
+      instanceOfKind =
+        kind: inst:
+        (genMerge.evalModuleTree { } [
+          { options.registry = mkInstanceRegistry { } kind; }
+          { config.registry.INSTANCENAME = inst; }
+        ]).config.registry.INSTANCENAME;
+      mountCell = kind: {
+        expr =
+          assert (forced (instanceOfKind kind { DECLAREDOPTION = 1; })).success;
+          builtins.deepSeq (instanceOfKind kind {
+            DECLAREDOPTION = 1;
+            OFFENDINGKEY = 2;
+          }) null;
+        expectedError = {
+          type = "ThrownError";
+          msg = refusal (
+            [
+              "STRICT MODE: \"OFFENDINGKEY\" is not declared on KINDNAME (instance at registry.INSTANCENAME, defined in <unknown-file>)."
+            ]
+            ++ tailLines "DECLAREDOPTION, _identity, name"
+          );
+        };
+      };
       # The strict type itself, for the arms no module evaluation reaches: its `merge` handed defs
       # directly, under a level whose options declare DECLAREDOPTION.
       strictMerge =
@@ -1963,8 +2002,8 @@ in
     in
     {
       # S1. One undeclared key at depth 1: the refusal names the KEY and the instance's location, and
-      # its remedy declares the KEY. The control is the same kind with the remedy APPLIED, which must
-      # evaluate and carry the value — so the printed fix is shown to be the one that works.
+      # lists the declared keys. The control is the same kind with the KEY declared, which must
+      # evaluate and carry the value — so declaring the missing option is shown to be a remedy.
       test-strict-names-the-key-not-the-instance = {
         expr =
           assert
@@ -1983,7 +2022,7 @@ in
           }) null;
         expectedError = {
           type = "ThrownError";
-          msg = "^STRICT MODE: \"OFFENDINGKEY\" is not declared on KINDNAME \\(instance at registry\\.INSTANCENAME, defined in <unknown-file>\\)\\.\n${fixLine "OFFENDINGKEY"}$";
+          msg = "^STRICT MODE: \"OFFENDINGKEY\" is not declared on KINDNAME \\(instance at registry\\.INSTANCENAME, defined in <unknown-file>\\)\\.\n${tailRe "DECLAREDOPTION, _identity, name"}$";
         };
       };
       # S2. An undeclared key UNDER a declared group: the blamed name is the capture path, not the
@@ -2010,10 +2049,10 @@ in
           }) null;
         expectedError = {
           type = "ThrownError";
-          msg = "^STRICT MODE: \"GROUPNAME\\.OFFENDINGKEY\" is not declared on KINDNAME \\(instance at registry\\.INSTANCENAME, defined in <unknown-file>\\)\\.\n${fixLine "GROUPNAME\\.OFFENDINGKEY"}$";
+          msg = "^STRICT MODE: \"GROUPNAME\\.OFFENDINGKEY\" is not declared on KINDNAME \\(instance at registry\\.INSTANCENAME, defined in <unknown-file>\\)\\.\n${tailRe "GROUPNAME.DECLAREDINNER, _identity, name"}$";
         };
       };
-      # S3. Two undeclared keys: both named, one remedy each.
+      # S3. Two undeclared keys: both named, one keys list and one remedy.
       test-strict-names-every-undeclared-key = {
         expr = builtins.deepSeq (instanceOf flat {
           DECLAREDOPTION = 1;
@@ -2022,7 +2061,7 @@ in
         }) null;
         expectedError = {
           type = "ThrownError";
-          msg = "^STRICT MODE: \"OFFENDINGKEYA\", \"OFFENDINGKEYB\" are not declared on KINDNAME \\(instance at registry\\.INSTANCENAME, defined in <unknown-file>\\)\\.\n${fixLine "OFFENDINGKEYA"}\n${fixLine "OFFENDINGKEYB"}$";
+          msg = "^STRICT MODE: \"OFFENDINGKEYA\", \"OFFENDINGKEYB\" are not declared on KINDNAME \\(instance at registry\\.INSTANCENAME, defined in <unknown-file>\\)\\.\n${tailRe "DECLAREDOPTION, _identity, name"}$";
         };
       };
       # S4. mkStrictModule at a ROOT evaluation (prefix = [ ]), `ci/tests/strict-module.nix`'s shape:
@@ -2041,7 +2080,7 @@ in
             null;
         expectedError = {
           type = "ThrownError";
-          msg = "^STRICT MODE: \"OFFENDINGKEY\" is not declared on KINDNAME \\(defined in <unknown-file>\\)\\.\n${fixLine "OFFENDINGKEY"}$";
+          msg = "^STRICT MODE: \"OFFENDINGKEY\" is not declared on KINDNAME \\(defined in <unknown-file>\\)\\.\n${tailRe "DECLAREDOPTION"}$";
         };
       };
       # S4b. A PATH module's definition is attributed to the `_file` its own content sets, else its
@@ -2063,7 +2102,7 @@ in
             null;
         expectedError = {
           type = "ThrownError";
-          msg = "^STRICT MODE: \"OFFENDINGKEY\" is not declared on KINDNAME \\(defined in /real/ST\\.nix\\)\\.\n${fixLine "OFFENDINGKEY"}$";
+          msg = "^STRICT MODE: \"OFFENDINGKEY\" is not declared on KINDNAME \\(defined in /real/ST\\.nix\\)\\.\n${tailRe "DECLAREDOPTION"}$";
         };
       };
       # S5. The same undeclared key defined by two modules is ONE key: named once, one remedy. Two
@@ -2078,15 +2117,17 @@ in
         ]) null;
         expectedError = {
           type = "ThrownError";
-          msg = refusal [
-            "STRICT MODE: \"OFFENDINGKEY\" is not declared on KINDNAME (instance at registry.INSTANCENAME, defined in <unknown-file>)."
-            "Fix: schema.KINDNAME.options.OFFENDINGKEY = mkOption { ... };"
-          ];
+          msg = refusal (
+            [
+              "STRICT MODE: \"OFFENDINGKEY\" is not declared on KINDNAME (instance at registry.INSTANCENAME, defined in <unknown-file>)."
+            ]
+            ++ tailLines "DECLAREDOPTION, _identity, name"
+          );
         };
       };
       # S6. Keys that are not bare Nix identifiers — a dot, a quote, a leading digit — print QUOTED, so
-      # the remedy parses and declares the key rather than a nested path. The control declares
-      # exactly the printed attribute paths and reads every value back.
+      # each names one key rather than a nested path. The control declares exactly the printed
+      # attribute paths and reads every value back.
       test-strict-quotes-a-key-that-is-not-an-identifier = {
         expr =
           assert
@@ -2120,12 +2161,12 @@ in
           }) null;
         expectedError = {
           type = "ThrownError";
-          msg = refusal [
-            "STRICT MODE: \"\"1DIGITKEY\"\", \"\"KEY\\\"QUOTE\"\", \"\"KEY.WITH.DOT\"\" are not declared on KINDNAME (instance at registry.INSTANCENAME, defined in <unknown-file>)."
-            "Fix: schema.KINDNAME.options.\"1DIGITKEY\" = mkOption { ... };"
-            "Fix: schema.KINDNAME.options.\"KEY\\\"QUOTE\" = mkOption { ... };"
-            "Fix: schema.KINDNAME.options.\"KEY.WITH.DOT\" = mkOption { ... };"
-          ];
+          msg = refusal (
+            [
+              "STRICT MODE: \"\"1DIGITKEY\"\", \"\"KEY\\\"QUOTE\"\", \"\"KEY.WITH.DOT\"\" are not declared on KINDNAME (instance at registry.INSTANCENAME, defined in <unknown-file>)."
+            ]
+            ++ tailLines "DECLAREDOPTION, _identity, name"
+          );
         };
       };
       # S7. The fallback no module evaluation reaches: defs whose names the walk finds all declared
@@ -2139,10 +2180,12 @@ in
         ];
         expectedError = {
           type = "ThrownError";
-          msg = refusal [
-            "STRICT MODE: \"DECLAREDOPTION\" is not declared on KINDNAME (instance at registry.INSTANCENAME, defined in FILENAME)."
-            "Fix: schema.KINDNAME.options.DECLAREDOPTION = mkOption { ... };"
-          ];
+          msg = refusal (
+            [
+              "STRICT MODE: \"DECLAREDOPTION\" is not declared on KINDNAME (instance at registry.INSTANCENAME, defined in FILENAME)."
+            ]
+            ++ tailLines "DECLAREDOPTION"
+          );
         };
       };
       # S8. And with no name at all, the refusal still reads as a sentence.
@@ -2155,11 +2198,44 @@ in
         ];
         expectedError = {
           type = "ThrownError";
-          msg = refusal [
-            "STRICT MODE: a definition is not declared on KINDNAME (instance at registry.INSTANCENAME, defined in FILENAME)."
-          ];
+          msg = refusal (
+            [
+              "STRICT MODE: a definition is not declared on KINDNAME (instance at registry.INSTANCENAME, defined in FILENAME)."
+            ]
+            ++ tailLines "DECLAREDOPTION"
+          );
         };
       };
+
+      # M1-M5. One refusal text at every mount (den-hoag-nmgj5). The refusal's inputs are the same
+      # whether the kind sits at `schema`, under a caller's `mkSchemaOption` at `fw.schema` or
+      # `den.schema`, inside a framework's private `evalSchema`, or under a parent kind, so a remedy
+      # naming a path is wrong at all but one of them. Each cell is anchored, so a `Fix:` line naming
+      # any path fails it; each carries a control that the same instance with only declared keys
+      # evaluates, so the refusal is the offending key's and not a broken fixture's.
+      test-strict-mount-default-schema-names-no-path = mountCell (kindAt [ "schema" ]);
+      test-strict-mount-fw-schema-names-no-path = mountCell (kindAt [
+        "fw"
+        "schema"
+      ]);
+      test-strict-mount-den-schema-names-no-path = mountCell (kindAt [
+        "den"
+        "schema"
+      ]);
+      test-strict-mount-private-evalschema-names-no-path = mountCell (
+        (evalSchema { } [ { config.schema.KINDNAME.options.DECLAREDOPTION = opt; } ]).KINDNAME
+      );
+      test-strict-mount-nested-kind-names-no-path = mountCell (
+        (evalSchema { } [
+          { config.schema.PARENTKIND.options.PARENTOPTION = opt; }
+          {
+            config.schema.KINDNAME = {
+              parent = "PARENTKIND";
+              options.DECLAREDOPTION = opt;
+            };
+          }
+        ]).KINDNAME
+      );
     };
 
   # Containment is well-founded and a parent is a kind NAME. Each

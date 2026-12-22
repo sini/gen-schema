@@ -1,7 +1,7 @@
 # mkStrictModule — closed-world instance schemas.
 #
 # Sets a kind's `_module.freeformType` to a type whose merge always throws, so
-# any key not declared as an option is rejected with a fix suggestion. This turns
+# any key not declared as an option is rejected, naming the declared keys. This turns
 # the module system's open (freeform) default into a closed record for instances
 # that opt into `strict` (see instance.nix).
 #
@@ -40,12 +40,12 @@ let
         [ ]
     ) (builtins.attrNames v);
 
-  # A path rendered as Nix SOURCE, so the printed remedy parses and declares the key it names. Each
+  # A path rendered as Nix SOURCE, so a printed key reads as the one attribute path it names. Each
   # segment follows nixpkgs' `showOption`/`escapeNixIdentifier` rule: bare when it is an identifier
   # and not a keyword, else a string literal — `renderValue`'s JSON string with `$` escaped, which
   # is nixpkgs' `escapeNixString`. The rule is applied here rather than read off `merge.showOption`,
   # whose rendering is the refusal's display: a key holding a dot must print as one quoted segment,
-  # or the remedy would declare a nested option instead of the one it names.
+  # or it would read as a nested option instead of the one it names.
   keywords = [
     "assert"
     "else"
@@ -65,6 +65,26 @@ let
     else
       builtins.replaceStrings [ "$" ] [ "\\$" ] (prelude.renderValue s);
   renderPath = p: builtins.concatStringsSep "." (map renderSegment p);
+
+  # declaredPaths : options -> [ [ name ] ] — every option leaf a definition may set at this level,
+  # descending declared groups. `_module` is the module system's namespace, not the kind's (the
+  # kind's own `options` view drops it too), and `internal` options are the system's own datums, so
+  # neither is offered as a key.
+  declaredPaths = opts: declaredPathsUnder (builtins.removeAttrs opts [ "_module" ]);
+  declaredPathsUnder =
+    opts:
+    builtins.concatMap (
+      n:
+      let
+        o = opts.${n};
+      in
+      if isOptionDecl o then
+        if o.internal or false then [ ] else [ [ n ] ]
+      else if builtins.isAttrs o then
+        map (p: [ n ] ++ p) (declaredPathsUnder o)
+      else
+        [ ]
+    ) (builtins.attrNames opts);
 in
 {
   mkStrictModule =
@@ -104,12 +124,17 @@ in
                     builtins.concatStringsSep ", " (map (k: "\"${renderPath k}\"") keys);
                 verb = if builtins.length keys > 1 then "are" else "is";
                 at = if path == [ ] then "" else "instance at ${merge.showOption path}, ";
+                declared = map renderPath (declaredPaths options);
               in
+              # The remedy names no path: where the kind's declaration is writable (`schema.<kind>`,
+              # `den.schema.<kind>`, or nowhere for a framework-private kind) is known only to the
+              # mount's owner, and the inputs here are identical across mounts (den-hoag-nmgj5).
               throw (
                 "STRICT MODE: ${shown} ${verb} not declared on ${kind} (${at}defined in ${builtins.concatStringsSep ", " files})."
-                + builtins.concatStringsSep "" (
-                  map (k: "\nFix: schema.${kind}.options.${renderPath k} = mkOption { ... };") keys
-                )
+                + "\nDeclared keys on ${kind}: ${
+                  if declared == [ ] then "none" else builtins.concatStringsSep ", " declared
+                }."
+                + "\nFix: declare the missing option on ${kind}'s schema if you own it, or use one of the declared keys."
               );
           };
         in
