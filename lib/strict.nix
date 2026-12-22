@@ -66,25 +66,6 @@ let
       builtins.replaceStrings [ "$" ] [ "\\$" ] (prelude.renderValue s);
   renderPath = p: builtins.concatStringsSep "." (map renderSegment p);
 
-  # declaredPaths : options -> [ [ name ] ] — every option leaf a definition may set at this level,
-  # descending declared groups. `_module` is the module system's namespace, not the kind's (the
-  # kind's own `options` view drops it too), and `internal` options are the system's own datums, so
-  # neither is offered as a key.
-  declaredPaths = opts: declaredPathsUnder (builtins.removeAttrs opts [ "_module" ]);
-  declaredPathsUnder =
-    opts:
-    builtins.concatMap (
-      n:
-      let
-        o = opts.${n};
-      in
-      if isOptionDecl o then
-        if o.internal or false then [ ] else [ [ n ] ]
-      else if builtins.isAttrs o then
-        map (p: [ n ] ++ p) (declaredPathsUnder o)
-      else
-        [ ]
-    ) (builtins.attrNames opts);
 in
 {
   mkStrictModule =
@@ -124,7 +105,26 @@ in
                     builtins.concatStringsSep ", " (map (k: "\"${renderPath k}\"") keys);
                 verb = if builtins.length keys > 1 then "are" else "is";
                 at = if path == [ ] then "" else "instance at ${merge.showOption path}, ";
-                declared = map renderPath (declaredPaths options);
+                # Every option leaf a definition may set at this level, descending declared groups.
+                # `_module` is the module system's namespace, not the kind's (the kind's own
+                # `options` view drops it too), and `internal` options are the system's own datums,
+                # so neither is offered as a key. Bound here, not at file scope, so the success path
+                # allocates nothing for it (the process plane's thunk counts pin that).
+                declaredUnder =
+                  opts:
+                  builtins.concatMap (
+                    n:
+                    let
+                      o = opts.${n};
+                    in
+                    if isOptionDecl o then
+                      if o.internal or false then [ ] else [ [ n ] ]
+                    else if builtins.isAttrs o then
+                      map (p: [ n ] ++ p) (declaredUnder o)
+                    else
+                      [ ]
+                  ) (builtins.attrNames opts);
+                declared = map renderPath (declaredUnder (builtins.removeAttrs options [ "_module" ]));
               in
               # The remedy names no path: where the kind's declaration is writable (`schema.<kind>`,
               # `den.schema.<kind>`, or nowhere for a framework-private kind) is known only to the
