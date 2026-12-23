@@ -6302,8 +6302,56 @@ in
           }).options;
         expectedError = {
           type = "ThrownError";
-          msg = "^" + escapeRegex "rec: missing required fields: port" + "$";
+          msg =
+            "^"
+            + escapeRegex "gen-schema: mixin 'anonymous' requires [port], which kind 'user' does not have where the mixin is applied"
+            + "$";
         };
+      };
+    };
+
+  # A composition hides which member failed unless the refusal says so: each names the member, never
+  # `composed`, at any nesting. The values are `tests/mixin-composition.nix`'s.
+  flake.testsError.mixin-composition-refusals =
+    let
+      inherit (genSchema) composeMixins beta applyMixin;
+      on = m: applyMixin m (genAlgebra.record.fromAttrs { }) "user";
+      nest = m: composeMixins [ (composeMixins [ m ]) ];
+      serviceOnly = mkMixin {
+        kinds = [ "service" ];
+        name = "service-only";
+      } (_: { });
+      falseDeclarer = mkMixin {
+        provides = [ "port" ];
+        name = "false-declarer";
+      } (_: { });
+      reader = mkMixin {
+        requires = [
+          "port"
+          "host"
+        ];
+        name = "reader";
+      } (_: { });
+      refusedWith = msg: {
+        type = "ThrownError";
+        msg = "^" + escapeRegex msg + "$";
+      };
+    in
+    {
+      test-kinds-refusal-names-the-member = {
+        expr = on (nest serviceOnly);
+        expectedError = refusedWith "gen-schema: mixin 'service-only' constrained to kinds [service], got 'user'";
+      };
+      test-requires-refusal-names-the-member = {
+        expr = on (composeMixins [
+          falseDeclarer
+          reader
+        ]);
+        expectedError = refusedWith "gen-schema: mixin 'reader' requires [port host], which kind 'user' does not have where the mixin is applied";
+      };
+      test-beta-of-a-composition-says-where-beta-goes = {
+        expr = beta (composeMixins [ reader ]);
+        expectedError = refusedWith "gen-schema.beta: a composed mixin has no Beta direction; apply `beta` to each member that must lose to the fields already there";
       };
     };
 

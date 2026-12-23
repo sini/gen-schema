@@ -41,8 +41,14 @@ let
   beta =
     mixin:
     assert mixin ? __isMixin;
-    mixin // { __direction = "beta"; };
+    if mixin ? members then
+      throw "gen-schema.beta: a composed mixin has no Beta direction; apply `beta` to each member that must lose to the fields already there"
+    else
+      mixin // { __direction = "beta"; };
 
+  # A composition keeps its members and `applyMixin` applies them in turn, so each is held to its own
+  # `kinds`, `requires` and direction over the record the earlier ones left. `requires`, `provides`
+  # and `kinds` here are a summary of the members' declarations; nothing is checked against them.
   composeMixins =
     mixins:
     let
@@ -63,52 +69,44 @@ let
             required = [ ];
           }
           mixins;
-
-      # Per-mixin direction: Smalltalk mixins override what came before,
-      # Beta mixins are overridden by what came before.
-      # In foldl', acc = what came before, m = current mixin:
-      #   Smalltalk: compose m.delta acc — m is outer, wins
-      #   Beta:      compose acc m.delta — acc is outer, wins
-      composedDelta = builtins.foldl' (
-        acc: m: if m.__direction == "beta" then record.compose acc m.delta else record.compose m.delta acc
-      ) (p: p) mixins;
     in
     {
       __isMixin = true;
       __isComposed = true;
       requires = computeEffective.required;
       provides = computeEffective.provided;
-      kinds = null;
+      kinds = builtins.foldl' (
+        acc: m:
+        if m.kinds == null then
+          acc
+        else if acc == null then
+          m.kinds
+        else
+          builtins.filter (k: builtins.elem k m.kinds) acc
+      ) null mixins;
       name = "composed";
-      __direction = "smalltalk";
-      delta = composedDelta;
+      members = mixins;
     };
 
   applyMixin =
     mixin: kindRecord: kindName:
-    let
-      kindCheck =
-        if mixin.kinds != null && !(builtins.elem kindName mixin.kinds) then
-          throw "gen-schema: mixin '${mixin.name}' constrained to kinds [${builtins.concatStringsSep " " mixin.kinds}], got '${kindName}'"
-        else
-          null;
-      structCheck = record.assertSatisfies mixin.requires kindRecord;
-    in
-    builtins.seq kindCheck (
-      builtins.seq structCheck (
-        if
-          mixin.__direction == "beta"
-        # Beta: kind (parent) controls — kind fields take precedence over mixin's
-        then
-          record.combine {
-            left = kindRecord;
-            right = mixin.delta kindRecord;
-          }
-        # Smalltalk: mixin (child) wins — mixin fields override kind's
-        else
-          record.mixin mixin.delta kindRecord
-      )
-    );
+    if mixin ? members then
+      builtins.foldl' (r: m: applyMixin m r kindName) kindRecord mixin.members
+    else if mixin.kinds != null && !(builtins.elem kindName mixin.kinds) then
+      throw "gen-schema: mixin '${mixin.name}' constrained to kinds [${builtins.concatStringsSep " " mixin.kinds}], got '${kindName}'"
+    else if !(record.satisfies mixin.requires kindRecord) then
+      throw "gen-schema: mixin '${mixin.name}' requires [${
+        builtins.concatStringsSep " " (builtins.filter (l: !(record.has l kindRecord)) mixin.requires)
+      }], which kind '${kindName}' does not have where the mixin is applied"
+    # Beta: kind (parent) controls — kind fields take precedence over mixin's
+    else if mixin.__direction == "beta" then
+      record.combine {
+        left = kindRecord;
+        right = mixin.delta kindRecord;
+      }
+    # Smalltalk: mixin (child) wins — mixin fields override kind's
+    else
+      record.mixin mixin.delta kindRecord;
 in
 {
   inherit

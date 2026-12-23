@@ -2068,7 +2068,7 @@ monitorable = genSchema.mkMixin {
 
 ### `composeMixins`
 
-Compose multiple mixins into one. Requires propagation: earlier mixins' `provides` satisfy later mixins' `requires`.
+Compose multiple mixins into one. Applying the composition is applying its members in turn: each member reads the record the earlier ones left, and is held to its own `requires`, `kinds` and direction, so a refusal names the member. A member may itself be a composition, any bracketing gives one result, and `composeMixins [ ]` changes nothing.
 
 ```nix
 enhanced = genSchema.composeMixins [ monitorable loggable healthcheck ];
@@ -2081,9 +2081,11 @@ combined = genSchema.composeMixins [
 ];
 ```
 
+A composition's own `requires`, `provides` and `kinds` summarise its members' declarations, and nothing is checked against them. `requires` lists what no earlier member declares in `provides`, so it can be wrong both ways: it omits a field an earlier member declares and does not add, and lists one an earlier member adds without declaring it. `kinds` is the kinds every limited member accepts, or `null` when none is limited.
+
 ### `beta`
 
-Annotates a mixin for Beta direction (§ Bracha 1990) — parent controls, meaning existing fields take precedence over the mixin's contributions.
+Annotates a mixin for Beta direction (§ Bracha 1990) — parent controls, meaning existing fields take precedence over the mixin's contributions. It takes a single mixin: `beta` of a composition is refused by name, catchably. Put `beta` on each member that must lose to the fields already there.
 
 ### `applyMixin`
 
@@ -2091,7 +2093,7 @@ Annotates a mixin for Beta direction (§ Bracha 1990) — parent controls, meani
 applyMixin mixin kindRecord kindName
 ```
 
-Applies a single mixin to a record-algebra record. Validates structural compatibility (`requires`) and optional kind constraint (`kinds`). Respects Smalltalk/Beta direction.
+Applies a mixin to a record-algebra record; a composition is applied member by member. Validates structural compatibility (`requires`, read from the record) and optional kind constraint (`kinds`); each refusal names the mixin. Respects Smalltalk/Beta direction.
 
 ### `emitModule`
 
@@ -2205,8 +2207,8 @@ refinement record's `check` (a refinement that is not such a record is refused a
 
 ## Testing
 
-1436 tests via nix-unit across 186 suites, collected from 181 files in `ci/tests/` — all three figures are command
-output rather than hand-maintained prose: `nix-unit --flake ./ci#tests` ⇒ `1436/1436 successful` (exit 0) in 186
+1446 tests via nix-unit across 186 suites, collected from 181 files in `ci/tests/` — all three figures are command
+output rather than hand-maintained prose: `nix-unit --flake ./ci#tests` ⇒ `1446/1446 successful` (exit 0) in 186
 distinct suites, and `git ls-tree --name-only HEAD ci/tests/ | grep -c '\.nix$'` ⇒ `181`. The suite count is not
 the file count: a file may declare more than one suite. Covering kinds, extension, strict validation, instances, identity hashing, cross-instance refs (deferred/direct/self-referential coerce, `listOf`/`setOf`/`nullOr` wrappers), collections and computed fields, methods, mixins, refinement contracts, blame, validators, derive hooks, codec round-trips, topology/edges introspection, and docs generation.
 
@@ -2239,13 +2241,13 @@ gen-schema draws on seven papers. Four are directly implemented in the codebase;
 | ---------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Refinement contracts with blame tracking | § Findler & Felleisen -- *Contracts for Higher-Order Functions* (ICFP 2002) | `refined.nix`: predicate contracts co-located with NixOS type declarations; `blame.nix`: field-level error attribution with `{ field, message }` blame records; `instance.nix`: the instance registry checks refinements no type carries                                                                                                                                                  |
 | Lazy contracts with deferred validation  | § Chitil -- *Practical Typed Lazy Contracts* (ICFP 2012)                    | `instance.nix`: a field whose refinements are all `lazy = true` is left unforced and checked at access -- matching Chitil's partial-identity semantics where unevaluated parts never trigger violations; one strict refinement on a field carrying no module set decides its whole conjunction at construction (§7.3, on flat values); a field carrying a module set is checked at access |
-| Mixin composition                        | § Bracha & Cook -- *Mixin-Based Inheritance* (OOPSLA 1990)                  | `mixin.nix`: `mkMixin`/`composeMixins` implement Bracha's `M1 * M2 = fun(i) M1(M2(i) + i) + M2(i)` formula; `beta` reverses direction so parent controls; `applyMixin` validates structural requires                                                                                                                                                                                      |
+| Mixin composition                        | § Bracha & Cook -- *Mixin-Based Inheritance* (OOPSLA 1990)                  | `mixin.nix`: `applyMixin` lays a mixin's delta over its parent; `composeMixins` is application in turn, which agrees with Bracha's `M1 * M2 = fun(i) M1(M2(i) + i) + M2(i)` for mixins of the default direction; `beta` reverses direction so parent controls; `applyMixin` validates structural requires                                                                                 |
 | Refinement types                         | § Rondon, Kawaguchi & Jhala -- *Liquid Types* (PLDI 2008)                   | `refined.nix`: `refined` attaches predicate refinements to base NixOS types via `__schema` metadata, following Rondon's model of `{v:B \| e}` base refinements co-located with type declarations                                                                                                                                                                                          |
 
 ### Informed by
 
 | Concept                | Paper                                                                             | Influence                                                                                                                                                                                                                                                                                 |
 | ---------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Record algebra         | § Leijen -- *Extensible Records with Scoped Labels* (TFP 2005)                    | gen-schema consumes gen-algebra's `record.compose`, `record.select`, `record.mixin` etc. The record algebra itself lives in gen-algebra; gen-schema uses it for mixin application and module bridging                                                                                     |
+| Record algebra         | § Leijen -- *Extensible Records with Scoped Labels* (TFP 2005)                    | gen-schema consumes gen-algebra's `record.mixin`, `record.combine`, `record.satisfies` etc. The record algebra itself lives in gen-algebra; gen-schema uses it for mixin application and module bridging                                                                                  |
 | Module linking         | § Cardelli -- *Program Fragments, Linking, and Modularization* (POPL 1997)        | `bridge.nix`: `emitModule` translates record-algebra records into NixOS modules (one-directional). Cardelli's linkset model -- separately compiled fragments linked via type-compatible substitution -- informs the design, though gen-schema doesn't implement the full linking calculus |
 | Scope graph edge model | § Neron, Tolmach, Visser & Wachsmuth -- *A Theory of Name Resolution* (ESOP 2015) | `entry-type.nix`: `_edges` introspection uses Neron's P (parent) and I (import/ref) edge vocabulary to expose schema topology. gen-schema doesn't implement scope graphs or the resolution calculus -- that lives in gen-scope                                                            |
