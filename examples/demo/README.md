@@ -2,7 +2,7 @@
 
 A minimal fleet management example using gen-schema as a standalone typed record registry. Demonstrates how to define entity kinds, create instance registries, enforce strict validation, and wire cross-instance references.
 
-The gen definition tree (`gen-modules/`) is composed **purely** by the hub's `flakeModules.default` (ADR-0031 F1: rehomed from [gen-flake](https://github.com/sini/gen-flake), marked INTERIM) — gen-merge's byte-mode `evalModuleTree`, not flake-parts' nixpkgs `lib.evalModules`. it injects the resolved config **values** into the flake-parts eval as the `genValues` module arg; the reader (`modules/outputs.nix`) renders over those values. No gen *type* ever enters the flake-parts options tree — the value-injection invariant that lets a gen schema coexist with flake-parts.
+The gen definition tree (`gen-modules/`) is composed **purely** by the hub's `flakeModules.default` (ADR-0031 F1: rehomed from gen-flake, marked INTERIM) — gen-merge's byte-mode `evalModuleTree`, not flake-parts' nixpkgs `lib.evalModules`. it injects the resolved config **values** into the flake-parts eval as the `genValues` module arg; the reader (`modules/outputs.nix`) renders over those values. No gen *type* ever enters the flake-parts options tree — the value-injection invariant that lets a gen schema coexist with flake-parts.
 
 ## What This Showcases
 
