@@ -443,25 +443,108 @@ let
 
   isRefined = type: type ? __schema && type.__schema ? refinements;
 
+  # Whether a type carries a module set at any depth, to gen-merge's own walk bound, and `true` at exhaustion
+  # (`instance.nix` states why at its use).
+  carriesModuleSet =
+    let
+      go =
+        fuel: ty:
+        let
+          e = merge.importedCarried "element" ty;
+          alts = merge.importedCarried "alternatives" ty;
+        in
+        builtins.isAttrs ty
+        && (
+          merge.importedCarried "moduleSet" ty != null
+          || fuel <= 0
+          || e != null && go (fuel - 1) e
+          || alts != null && builtins.any (go (fuel - 1)) alts
+        );
+    in
+    go merge.importedTypeWalkFuel;
   checkRefinements =
     fieldPath: type: value:
     let
       refs = getRefinements type;
-    in
-    builtins.filter (r: r != null) (
-      builtins.map (
-        r:
-        if r.check value then
-          null
+      failure = message: lazy: {
+        field = fieldPath;
+        inherit message value lazy;
+      };
+      base = type.__schema.baseType;
+      # One ordinary option of the base type, defined once by the value.
+      asOption = merge.evalModuleTree { } [
+        {
+          _file = fieldPath;
+          options.value = merge.mkOption { type = base; };
+          config = { inherit value; };
+        }
+      ];
+      # `mkIf false` defines nothing, and a base with an empty value (`nullOr`, `attrsOf`, a submodule) would
+      # answer for it. `unset` marks the failure, since there is no value to show beside its message.
+      unset = isRefined type && value ? _type && !asOption.options.value.isDefined;
+      # `{v:B | e}`: B is judged first and whole, so no condition runs on a value outside it. A refined B is
+      # judged by this same check, so its conditions read the held value too, as its option's do.
+      baseFailures =
+        if !(isRefined type) then
+          [ ]
+        else if isRefined base then
+          checkRefinements fieldPath base value
         else
-          {
-            field = fieldPath;
-            message = r.message;
-            inherit value;
-            lazy = r.lazy or false;
-          }
-      ) refs
-    );
+          let
+            # The judgement throws where the base's own merge does, and where a part of the value does. Caught, that
+            # is one failure beside the caller's others, without the thrown text, which `tryEval` drops.
+            judged = builtins.tryEval (merge.verifyValue base value);
+          in
+          if !judged.success then
+            [
+              (failure "`<value>': reading it as type `${base.name or "?"}' threw, so that type's own merge refused it or a part of it throws; an option of that type shows the thrown text" false)
+            ]
+          else if judged.value == null then
+            [ ]
+          else
+            [ (failure judged.value false) ];
+      # What that option holds, which the conditions read: property wrappers removed, defaults filled, values
+      # coerced. The called fold answers the same at a fifth of the cost, but it evaluates no nested tree and
+      # refuses one, so a base carrying a module set is read through the option itself.
+      held =
+        if !(isRefined type) then
+          value
+        else if carriesModuleSet base then
+          asOption.config.value
+        else
+          merge.mergeDefs [ "value" ] base [
+            {
+              file = fieldPath;
+              inherit value;
+            }
+          ];
+      # A wrapper over the refined type (`addCheck`) states its predicate only in the rewritten `check`.
+      rewritten = type ? _checkWitness && type ? check && type.check != type._checkWitness;
+      failures = builtins.filter (r: r != null) (
+        builtins.map (
+          r:
+          let
+            answer = r.check held;
+          in
+          if answer == true then
+            null
+          else if answer == false then
+            failure r.message (r.lazy or false)
+          else
+            failure
+              "the condition \"${r.message}\" answered a value of type ${builtins.typeOf answer}, not true or false"
+              (r.lazy or false)
+        ) refs
+      );
+    in
+    if unset then
+      [ (failure "nothing is set: every definition is switched off" false // { unset = true; }) ]
+    else if baseFailures != [ ] then
+      baseFailures
+    else if failures == [ ] && rewritten && !(type.check held) then
+      [ (failure "not of type `${type.name or "?"}'" false) ]
+    else
+      failures;
 
 in
 {
@@ -471,6 +554,7 @@ in
     getRefinements
     isRefined
     checkRefinements
+    carriesModuleSet
     ;
   types.refined = mkRefinedType;
 }

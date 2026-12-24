@@ -2206,9 +2206,9 @@ refinement record's `check` (a refinement that is not such a record is refused a
 
 ## Testing
 
-1509 tests via nix-unit across 188 suites, collected from 183 files in `ci/tests/` — all three figures are command
-output rather than hand-maintained prose: `nix-unit --flake ./ci#tests` ⇒ `1509/1509 successful` (exit 0) in 188
-distinct suites, and `git ls-tree --name-only HEAD ci/tests/ | grep -c '\.nix$'` ⇒ `183`. The suite count is not
+1522 tests via nix-unit across 189 suites, collected from 184 files in `ci/tests/` — all three figures are command
+output rather than hand-maintained prose: `nix-unit --flake ./ci#tests` ⇒ `1522/1522 successful` (exit 0) in 189
+distinct suites, and `git ls-tree --name-only HEAD ci/tests/ | grep -c '\.nix$'` ⇒ `184`. The suite count is not
 the file count: a file may declare more than one suite. Covering kinds, extension, strict validation, instances, identity hashing, cross-instance refs (deferred/direct/self-referential coerce, `listOf`/`setOf`/`nullOr` wrappers), collections and computed fields, methods, mixins, refinement contracts, blame, validators, derive hooks, codec round-trips, topology/edges introspection, and docs generation.
 
 Run the itemized suite, behind the read-roots guard:

@@ -680,23 +680,7 @@ let
           # walk reads it) carries a module set when an option beneath it does; the group is the kind's
           # own finite declaration, which the module system walks too. Computed once per field, never
           # per instance.
-          carriesModuleSet =
-            let
-              go =
-                fuel: ty:
-                let
-                  e = merge.importedCarried "element" ty;
-                  alts = merge.importedCarried "alternatives" ty;
-                in
-                builtins.isAttrs ty
-                && (
-                  merge.importedCarried "moduleSet" ty != null
-                  || fuel <= 0
-                  || e != null && go (fuel - 1) e
-                  || alts != null && builtins.any (go (fuel - 1)) alts
-                );
-            in
-            go merge.importedTypeWalkFuel;
+          inherit (refinedLib) carriesModuleSet;
           declCarriesModuleSet =
             o:
             if (o._type or null) == "option" then
