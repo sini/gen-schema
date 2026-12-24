@@ -469,7 +469,7 @@ The kind enters the digest as one more pair, `_identity`, whose value is the kin
 
 **The stamp is defined only where the kind's mark is.** The mark forces an option declaration's `type` and no other attribute of it (`default`, `description`, `example`, `readOnly`, `apply`, …), nor an option's kind-level value: written in a function module, each may read instance data (`config.name`, the instance's own `id_hash` on a non-key field) that the kind level does not have, and the function module is the sealed component that distinguishes it. Their presence enters instead, by path, as sealed components: a kind with a default and one without are distinct, and two kinds whose declarations differ only in such an attribute, or two separate constructions of one declaration carrying one, are refused by `kindEq` naming the `open.*` path. The path carries no module index, so the same content stated in another module or order is the same path; `meta` and every kind-level `_module` key but `freeformType` enter the same way. A kind value carried through gen-merge's `types.anything` is rebuilt, and comparing it with itself is then refused on nix and Determinate and `true` on Lix, never `false`. So a default reading an instance identity leaves the stamp well-founded. A component the mark does force that reads instance data has no mark, and demanding one aborts uncatchably. An instance's own non-key field reading its `id_hash`, and the self-referential `mkInstanceRegistry config.schema.host` idiom, are unaffected.
 
-The pairs are all primitive options (str, int, bool, float) minus the declared opt-outs. `internal = true` is presentation only (hidden from generated docs) and does not exclude an option from identity; among primitive options `identity = false` is the one exclusion channel, and a non-primitive option is never a key. Two hosts with the same values hash identically. A host and a user with the same name hash differently — the tag separates them, so `id_hash` says what it is and the kind is recoverable by splitting on the first colon. Because the tag rides outside the digest, `:` is refused in a kind name; values are unconstrained, since JSON quotes and escapes them.
+The pairs are all primitive options (str, int, bool, float) minus the declared opt-outs. `internal = true` is presentation only (hidden from generated docs) and does not exclude an option from identity; among primitive options `identity = false` is the one exclusion channel, and a non-primitive option is never a key. Two hosts of the same kind with the same identity keys and values hash identically, even if their package lists differ. Equal `id_hash` values do not imply interchangeable content. A host and a user with the same name hash differently — the tag separates them, so `id_hash` says what it is and the kind is recoverable by splitting on the first colon. Because the tag rides outside the digest, `:` is refused in a kind name; values are unconstrained, since JSON quotes and escapes them.
 
 Order does not enter. The pairs are rendered as an attrset and attrsets carry no order, so a caller supplying keys in any order mints the same node — there is no sort for a caller to get wrong.
 
@@ -1875,13 +1875,17 @@ Outside a registry binding, a `setOf` of an unbound `declarationOf "<kind>"` ref
 toSet instances
 ```
 
-Converts a list of instances to a set with O(1) membership lookup via attrset backing. Deduplicates by `id_hash` (first-seen wins), so safe to call on any instance list. Returns:
+Use `toSet` for O(1) membership checks by `id_hash` on any instance list. For each identity, `toList` keeps the first instance in input order and discards later instances without merging their content. If two hosts share an identity but have different package lists, `member` returns true for both even when only the first host is in the input. Keep the original list when every contribution matters.
+
+See [`mkInstanceRegistry`](#mkinstanceregistry) for how registries construct instances.
+
+Returns:
 
 ```nix
 {
   member = x: ...;  # O(1) membership test
   toList = [ ... ];  # deduplicated list, first-seen order
-  length = n;        # number of unique instances
+  length = n;        # number of distinct identities
 }
 ```
 
