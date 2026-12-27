@@ -129,11 +129,9 @@ let
         isBoundRef = bound;
         functor = constructionRelationCore "declarationOf(${kindName})" {
           minted.kind = kindName;
-          parameters = {
-            values = { inherit bound; };
-            join = a: b: { bound = (a.bound or false) || (b.bound or false); };
-            rebuild = p: mkRef (p.bound or false) kindName;
-          };
+          parameters = { inherit bound; };
+          join = a: b: { bound = (a.bound or false) || (b.bound or false); };
+          rebuild = p: mkRef (p.bound or false) kindName;
         } self;
       };
     in
