@@ -178,6 +178,8 @@
       "minted"
       "compared"
       "parameters"
+      "join"
+      "rebuild"
     ];
     valid = { };
     call = genSchema.constructionRelation;

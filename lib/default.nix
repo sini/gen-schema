@@ -54,14 +54,14 @@ let
   # facet's `module`, declaring an option typed by a per-call `mkOptionType` aborts in the order
   # that interns `functor` first, and in every order when that type has a `description` back-edge.
   #
-  # `parameters` is what two records of ONE construction may still differ in, and how they join: exactly
-  # `{ values; join; rebuild; }`. `values` enter the payload beside the construction, `join a b` answers the
-  # joined values of two payloads, and `rebuild p` the type at a payload. The three are one input because
-  # stating a value without its join would drop one operand's. With none, two records of one construction
-  # denote one type and the relation answers `self`.
+  # `parameters` are the payload values two records of ONE construction may still differ in. `join a b` answers
+  # their joined values from two payloads (one it omits keeps `a`'s) and `rebuild p` the type at a payload. The
+  # three are given together or not at all: a value stated without its join would drop one operand's. `name`,
+  # `mark` and `sealed` are the construction's own fields, so a parameter so named is refused. With none, two
+  # records of one construction denote one type and the relation answers `self`.
   #
   # OPTIONS FIRST, then the name, then the type:
-  # `constructionRelation { minted?; compared?; parameters?; } name self`. The three are optional,
+  # `constructionRelation { minted?; compared?; parameters?; join?; rebuild?; } name self`. All are optional,
   # so they leave for one closed options set, a `prelude.door` refused by name and catchably at
   # `constructionRelation opts`'s own WHNF. The name is configuration; the type the relation is
   # stated for is the subject, last. This library's own constructors call the unchecked core.
@@ -73,11 +73,18 @@ let
           "minted"
           "compared"
           "parameters"
+          "join"
+          "rebuild"
         ];
       }
       (
-        o: name: self:
-        constructionRelationCore name o self
+        o:
+        if (o ? parameters || o ? join || o ? rebuild) && !(o ? parameters && o ? join && o ? rebuild) then
+          throw "gen-schema.constructionRelation: `parameters`, `join` and `rebuild` are given together or not at all: `join a b` answers the joined parameters of two payloads and `rebuild p` the type at a payload"
+        else if o ? parameters.name || o ? parameters.mark || o ? parameters.sealed then
+          throw "gen-schema.constructionRelation: `parameters` states `name`, `mark` or `sealed`, which are the construction's own payload fields; give the parameter another name"
+        else
+          name: self: constructionRelationCore name o self
       );
   constructionRelationCore =
     name:
@@ -85,6 +92,8 @@ let
       minted ? { },
       compared ? { },
       parameters ? null,
+      join ? null,
+      rebuild ? null,
     }:
     self:
     let
@@ -126,48 +135,34 @@ let
           );
       pre = algebra.componentsPreimage identity.hashIdentity components;
     in
-    if
-      parameters != null
-      && !(
-        builtins.isAttrs parameters
-        &&
-          builtins.attrNames parameters == [
-            "join"
-            "rebuild"
-            "values"
-          ]
-      )
-    then
-      throw "gen-schema: ${name}: `parameters` must be exactly { values; join = a: b: <the joined values>; rebuild = p: <the type at a payload>; }"
-    else
-      {
+    {
+      inherit name;
+      payload = (if parameters == null then { } else parameters) // {
         inherit name;
-        payload = (if parameters == null then { } else parameters.values) // {
-          inherit name;
-          mark = identity.hashIdentity "gen-schema-type" [ "components" ] (_: pre.tags);
-          inherit (pre) sealed;
-        };
-        # The marks are forced OUTSIDE the `tryEval`: a construction that cannot be minted (a
-        # component list that has drifted from its constructor's formals, a compared component
-        # stating no `records`, a minted component the mint refuses) is a defect in the type and is
-        # refused as itself, not answered as "do not merge".
-        binOp =
-          a: b:
-          let
-            same = builtins.tryEval (algebra.sealedCollisionEq "gen-schema: ${name}" a b);
-          in
-          builtins.seq a.mark (
-            builtins.seq (b.mark or null) (
-              if !(same.success && same.value) then
-                null
-              else if parameters == null then
-                a
-              else
-                a // parameters.join a b
-            )
-          );
-        type = if parameters == null then _: self else parameters.rebuild;
+        mark = identity.hashIdentity "gen-schema-type" [ "components" ] (_: pre.tags);
+        inherit (pre) sealed;
       };
+      # The marks are forced OUTSIDE the `tryEval`: a construction that cannot be minted (a
+      # component list that has drifted from its constructor's formals, a compared component
+      # stating no `records`, a minted component the mint refuses) is a defect in the type and is
+      # refused as itself, not answered as "do not merge".
+      binOp =
+        a: b:
+        let
+          same = builtins.tryEval (algebra.sealedCollisionEq "gen-schema: ${name}" a b);
+        in
+        builtins.seq a.mark (
+          builtins.seq (b.mark or null) (
+            if !(same.success && same.value) then
+              null
+            else if parameters == null then
+              a
+            else
+              a // join a b
+          )
+        );
+      type = if parameters == null then _: self else rebuild;
+    };
 
   # The type records a `keySemantics` value holds at the one position its grammar fixes, an entry's
   # `option.type` (`{ <key> = { category; option?; }; }`). Shared with gen-aspects, whose cnf carries

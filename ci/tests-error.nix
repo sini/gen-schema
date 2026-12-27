@@ -3523,18 +3523,59 @@ in
         msg = (
           "^"
           + escapeRegex (
-            refusals.optionsNotASet "gen-schema.constructionRelation" [ "minted" "compared" "parameters" ] 1
+            refusals.optionsNotASet "gen-schema.constructionRelation" [
+              "minted"
+              "compared"
+              "parameters"
+              "join"
+              "rebuild"
+            ] 1
           )
           + "$"
         );
       };
     };
-    # a value stated without its join would drop one operand's, so the three are one input
+    # a value stated without its join would drop one operand's, so the three are given together
     test-constructionrelation-partial-parameters-refuse-by-name = {
-      expr = (genSchema.constructionRelation { parameters.values.n = 1; } "partial" null).name;
+      expr = (genSchema.constructionRelation { parameters.n = 1; } "partial" null).name;
       expectedError = {
         type = "ThrownError";
-        msg = "^gen-schema: partial: `parameters` must be exactly .*$";
+        msg = "^gen-schema\\.constructionRelation: `parameters`, `join` and `rebuild` are given together or not at all: .*$";
+      };
+    };
+    # `name`, `mark` and `sealed` are the construction's own payload fields: a value so named would be dropped
+    # from the payload and would overwrite them in the join
+    test-constructionrelation-a-value-named-name-is-refused-by-name = {
+      expr = genSchema.constructionRelation {
+        parameters.name = "mine";
+        join = _: _: { };
+        rebuild = p: p;
+      } "own" null;
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-schema\\.constructionRelation: `parameters` states `name`, `mark` or `sealed`, .*$";
+      };
+    };
+    test-constructionrelation-a-value-named-mark-is-refused-by-name = {
+      expr = genSchema.constructionRelation {
+        parameters.mark = "mine";
+        join = _: _: { };
+        rebuild = p: p;
+      } "own" null;
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-schema\\.constructionRelation: `parameters` states `name`, `mark` or `sealed`, .*$";
+      };
+    };
+    test-constructionrelation-a-value-named-sealed-is-refused-by-name = {
+      expr = genSchema.constructionRelation {
+        parameters.sealed = "mine";
+        join = _: _: { };
+        rebuild = p: p;
+      } "own" null;
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-schema\\.constructionRelation: `parameters` states `name`, `mark` or `sealed`, .*$";
       };
     };
     test-constructionrelation-unknown-option-names-the-door = {
@@ -3548,6 +3589,8 @@ in
               "minted"
               "compared"
               "parameters"
+              "join"
+              "rebuild"
             ] "bogus"
           )
           + "$"
