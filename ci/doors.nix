@@ -177,6 +177,7 @@
     options = [
       "minted"
       "compared"
+      "parameters"
     ];
     valid = { };
     call = genSchema.constructionRelation;

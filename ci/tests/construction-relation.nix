@@ -245,5 +245,107 @@ in
         twoStrings = "REFUSED";
       };
     };
+
+    # ── `parameters`: what two records of one construction may still differ in ──
+    # `flag` joins symmetrically and `order` in operand order, so each operand's value is kept either way round,
+    # and a different construction refuses whatever the parameters say. The join is itself such a type, so a
+    # third declaration joins it.
+    test-parameters-join-by-their-own-law = {
+      expr =
+        let
+          mk =
+            kind: flag: order:
+            let
+              self = genMerge.mkOptionType {
+                name = "param";
+                merge = _: _: [
+                  flag
+                  order
+                ];
+                functor = genSchema.constructionRelation {
+                  minted.kind = kind;
+                  parameters = {
+                    values = { inherit flag order; };
+                    join = a: b: {
+                      flag = a.flag || b.flag;
+                      order = a.order ++ b.order;
+                    };
+                    rebuild = p: mk kind p.flag p.order;
+                  };
+                } "param" self;
+              };
+            in
+            self;
+          a = mk "k" false [ 1 ];
+          b = mk "k" true [ 2 ];
+          read =
+            types:
+            (genMerge.evalModuleTree { } (
+              map (type: { options.x = genMerge.mkOption { inherit type; }; }) types ++ [ { x = 0; } ]
+            )).config.x;
+        in
+        {
+          flags = map (ts: builtins.head (read ts)) [
+            [
+              a
+              b
+            ]
+            [
+              b
+              a
+            ]
+          ];
+          kept = map (ts: builtins.sort builtins.lessThan (builtins.elemAt (read ts) 1)) [
+            [
+              a
+              b
+            ]
+            [
+              b
+              a
+            ]
+            [
+              a
+              b
+              a
+            ]
+          ];
+          orderFollowsTheOperands =
+            builtins.elemAt (read [
+              a
+              b
+            ]) 1 != builtins.elemAt (read [
+              b
+              a
+            ]) 1;
+          otherKind = verdict (read [
+            a
+            (mk "other" true [ 2 ])
+          ]);
+        };
+      expected = {
+        flags = [
+          true
+          true
+        ];
+        kept = [
+          [
+            1
+            2
+          ]
+          [
+            1
+            2
+          ]
+          [
+            1
+            1
+            2
+          ]
+        ];
+        orderFollowsTheOperands = true;
+        otherKind = "REFUSED";
+      };
+    };
   };
 }
