@@ -115,7 +115,6 @@ let
   mkRef =
     bound: kindName:
     let
-      relation = constructionRelationCore "declarationOf(${kindName})" { minted.kind = kindName; } self;
       self = merge.mkOptionType {
         name = "declarationOf(${kindName})";
         description = "reference to a ${kindName} instance";
@@ -128,18 +127,14 @@ let
             throw "gen-schema: ${merge.showOption loc}: `declarationOf \"${kindName}\"' is unbound here. A deferred declaration resolves only through a registry binding (`refs.<field>' on `mkInstanceRegistry'), so outside one its value is never resolved or checked; bind it, or name the registry directly with `declarationOf <registry>'.";
         refKind = kindName;
         isBoundRef = bound;
-        functor = relation // {
-          payload = relation.payload // {
-            inherit bound;
+        functor = constructionRelationCore "declarationOf(${kindName})" {
+          minted.kind = kindName;
+          parameters = {
+            values = { inherit bound; };
+            join = a: b: { bound = (a.bound or false) || (b.bound or false); };
+            rebuild = p: mkRef (p.bound or false) kindName;
           };
-          binOp =
-            a: b:
-            let
-              r = relation.binOp a b;
-            in
-            if r == null then null else r // { bound = (a.bound or false) || (b.bound or false); };
-          type = p: mkRef (p.bound or false) kindName;
-        };
+        } self;
       };
     in
     self;
