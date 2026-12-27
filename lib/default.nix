@@ -54,8 +54,14 @@ let
   # facet's `module`, declaring an option typed by a per-call `mkOptionType` aborts in the order
   # that interns `functor` first, and in every order when that type has a `description` back-edge.
   #
+  # `parameters` is what two records of ONE construction may still differ in, and how they join: exactly
+  # `{ values; join; rebuild; }`. `values` enter the payload beside the construction, `join a b` answers the
+  # joined values of two payloads, and `rebuild p` the type at a payload. The three are one input because
+  # stating a value without its join would drop one operand's. With none, two records of one construction
+  # denote one type and the relation answers `self`.
+  #
   # OPTIONS FIRST, then the name, then the type:
-  # `constructionRelation { minted?; compared?; } name self`. The two component maps are optional,
+  # `constructionRelation { minted?; compared?; parameters?; } name self`. The three are optional,
   # so they leave for one closed options set, a `prelude.door` refused by name and catchably at
   # `constructionRelation opts`'s own WHNF. The name is configuration; the type the relation is
   # stated for is the subject, last. This library's own constructors call the unchecked core.
@@ -66,6 +72,7 @@ let
         optional = [
           "minted"
           "compared"
+          "parameters"
         ];
       }
       (
@@ -77,6 +84,7 @@ let
     {
       minted ? { },
       compared ? { },
+      parameters ? null,
     }:
     self:
     let
@@ -118,27 +126,48 @@ let
           );
       pre = algebra.componentsPreimage identity.hashIdentity components;
     in
-    {
-      inherit name;
-      payload = {
+    if
+      parameters != null
+      && !(
+        builtins.isAttrs parameters
+        &&
+          builtins.attrNames parameters == [
+            "join"
+            "rebuild"
+            "values"
+          ]
+      )
+    then
+      throw "gen-schema: ${name}: `parameters` must be exactly { values; join = a: b: <the joined values>; rebuild = p: <the type at a payload>; }"
+    else
+      {
         inherit name;
-        mark = identity.hashIdentity "gen-schema-type" [ "components" ] (_: pre.tags);
-        inherit (pre) sealed;
+        payload = (if parameters == null then { } else parameters.values) // {
+          inherit name;
+          mark = identity.hashIdentity "gen-schema-type" [ "components" ] (_: pre.tags);
+          inherit (pre) sealed;
+        };
+        # The marks are forced OUTSIDE the `tryEval`: a construction that cannot be minted (a
+        # component list that has drifted from its constructor's formals, a compared component
+        # stating no `records`, a minted component the mint refuses) is a defect in the type and is
+        # refused as itself, not answered as "do not merge".
+        binOp =
+          a: b:
+          let
+            same = builtins.tryEval (algebra.sealedCollisionEq "gen-schema: ${name}" a b);
+          in
+          builtins.seq a.mark (
+            builtins.seq (b.mark or null) (
+              if !(same.success && same.value) then
+                null
+              else if parameters == null then
+                a
+              else
+                a // parameters.join a b
+            )
+          );
+        type = if parameters == null then _: self else parameters.rebuild;
       };
-      # The marks are forced OUTSIDE the `tryEval`: a construction that cannot be minted (a
-      # component list that has drifted from its constructor's formals, a compared component
-      # stating no `records`, a minted component the mint refuses) is a defect in the type and is
-      # refused as itself, not answered as "do not merge".
-      binOp =
-        a: b:
-        let
-          same = builtins.tryEval (algebra.sealedCollisionEq "gen-schema: ${name}" a b);
-        in
-        builtins.seq a.mark (
-          builtins.seq (b.mark or null) (if same.success && same.value then a else null)
-        );
-      type = _: self;
-    };
 
   # The type records a `keySemantics` value holds at the one position its grammar fixes, an entry's
   # `option.type` (`{ <key> = { category; option?; }; }`). Shared with gen-aspects, whose cnf carries

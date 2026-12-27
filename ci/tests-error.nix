@@ -3522,9 +3522,19 @@ in
         type = "ThrownError";
         msg = (
           "^"
-          + escapeRegex (refusals.optionsNotASet "gen-schema.constructionRelation" [ "minted" "compared" ] 1)
+          + escapeRegex (
+            refusals.optionsNotASet "gen-schema.constructionRelation" [ "minted" "compared" "parameters" ] 1
+          )
           + "$"
         );
+      };
+    };
+    # a value stated without its join would drop one operand's, so the three are one input
+    test-constructionrelation-partial-parameters-refuse-by-name = {
+      expr = (genSchema.constructionRelation { parameters.values.n = 1; } "partial" null).name;
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-schema: partial: `parameters` must be exactly .*$";
       };
     };
     test-constructionrelation-unknown-option-names-the-door = {
@@ -3534,7 +3544,11 @@ in
         msg = (
           "^"
           + escapeRegex (
-            refusals.unknownOption "gen-schema.constructionRelation" [ "minted" "compared" ] "bogus"
+            refusals.unknownOption "gen-schema.constructionRelation" [
+              "minted"
+              "compared"
+              "parameters"
+            ] "bogus"
           )
           + "$"
         );
