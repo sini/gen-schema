@@ -3578,6 +3578,34 @@ in
         msg = "^gen-schema\\.constructionRelation: `parameters` states `name`, `mark` or `sealed`, .*$";
       };
     };
+    test-constructionrelation-null-parameters-beside-a-join-refuse-by-name = {
+      expr =
+        (genSchema.constructionRelation {
+          parameters = null;
+          join = _: _: { };
+          rebuild = p: p;
+        } "partial" null).name;
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-schema\\.constructionRelation: `parameters`, `join` and `rebuild` are given together or not at all: .*$";
+      };
+    };
+    test-constructionrelation-a-join-answering-the-name-is-refused-by-name = {
+      expr =
+        let
+          relation = genSchema.constructionRelation {
+            minted.kind = "k";
+            parameters.n = 1;
+            join = _: _: { name = "forged"; };
+            rebuild = p: p;
+          } "own" null;
+        in
+        relation.binOp relation.payload relation.payload;
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-schema: own: `join` answers `name`, `mark` or `sealed`, .*$";
+      };
+    };
     test-constructionrelation-unknown-option-names-the-door = {
       expr = doors.constructionRelation.call (doors.constructionRelation.valid // { bogus = 1; });
       expectedError = {

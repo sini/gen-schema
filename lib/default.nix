@@ -57,7 +57,7 @@ let
   # `parameters` are the payload values two records of ONE construction may still differ in. `join a b` answers
   # their joined values from two payloads (one it omits keeps `a`'s) and `rebuild p` the type at a payload. The
   # three are given together or not at all: a value stated without its join would drop one operand's. `name`,
-  # `mark` and `sealed` are the construction's own fields, so a parameter so named is refused. With none, two
+  # `mark` and `sealed` are the construction's own fields, so a parameter so named is refused, and so is a join answering one. With none, two
   # records of one construction denote one type and the relation answers `self`.
   #
   # OPTIONS FIRST, then the name, then the type:
@@ -79,7 +79,10 @@ let
       }
       (
         o:
-        if (o ? parameters || o ? join || o ? rebuild) && !(o ? parameters && o ? join && o ? rebuild) then
+        if
+          (o.parameters or null != null || o ? join || o ? rebuild)
+          && !(o.parameters or null != null && o ? join && o ? rebuild)
+        then
           throw "gen-schema.constructionRelation: `parameters`, `join` and `rebuild` are given together or not at all: `join a b` answers the joined parameters of two payloads and `rebuild p` the type at a payload"
         else if o ? parameters.name || o ? parameters.mark || o ? parameters.sealed then
           throw "gen-schema.constructionRelation: `parameters` states `name`, `mark` or `sealed`, which are the construction's own payload fields; give the parameter another name"
@@ -158,7 +161,13 @@ let
             else if parameters == null then
               a
             else
-              a // join a b
+              let
+                joined = join a b;
+              in
+              if joined ? name || joined ? mark || joined ? sealed then
+                throw "gen-schema: ${name}: `join` answers `name`, `mark` or `sealed`, which are the construction's own payload fields, not parameters"
+              else
+                a // joined
           )
         );
       type = if parameters == null then _: self else rebuild;
