@@ -264,14 +264,12 @@ in
                 ];
                 functor = genSchema.constructionRelation {
                   minted.kind = kind;
-                  parameters = {
-                    values = { inherit flag order; };
-                    join = a: b: {
-                      flag = a.flag || b.flag;
-                      order = a.order ++ b.order;
-                    };
-                    rebuild = p: mk kind p.flag p.order;
+                  parameters = { inherit flag order; };
+                  join = a: b: {
+                    flag = a.flag || b.flag;
+                    order = a.order ++ b.order;
                   };
+                  rebuild = p: mk kind p.flag p.order;
                 } "param" self;
               };
             in
