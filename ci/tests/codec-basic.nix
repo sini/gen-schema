@@ -77,6 +77,68 @@ let
 in
 {
   flake.tests.codec-basic = {
+    test-author-name-round-trip = {
+      expr =
+        let
+          load =
+            hosts:
+            (genMerge.evalModuleTree { } [
+              {
+                options.hosts = mkInstanceRegistry { } schema.host;
+                config.hosts = hosts;
+              }
+            ]).config.hosts;
+          before = load {
+            a = {
+              name = "authored";
+              addr = "A";
+            };
+          };
+          after = load (codec.decodeAll (codec.encodeAll before));
+        in
+        [
+          after.a.name
+          (before.a.id_hash == after.a.id_hash)
+        ];
+      expected = [
+        "authored"
+        true
+      ];
+    };
+    # An exclusion of `name` holds in both directions, whichever way it is written.
+    test-excluded-name-is-not-kept = {
+      expr =
+        map
+          (
+            o:
+            let
+              c = mkCodec o schema.host;
+              a = {
+                name = "authored";
+                addr = "A";
+              };
+            in
+            [
+              (c.encodeAll { inherit a; }).a
+              (c.decodeAll { inherit a; }).a
+            ]
+          )
+          [
+            { excludeFields = [ "name" ]; }
+            { fields.name.exclude = true; }
+          ];
+      expected =
+        let
+          row = [
+            { addr = "A"; }
+            { addr = "A"; }
+          ];
+        in
+        [
+          row
+          row
+        ];
+    };
     test-encode-has-user-fields = {
       expr = encoded;
       expected = {

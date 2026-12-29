@@ -1471,7 +1471,7 @@ The codec returns:
 {
   encode        # instance → attrset (strips internals, encodes refs to names)
   decode        # attrset → attrset (drops unknown fields, passes through known)
-  encodeAll     # registry → attrsOf attrset
+  encodeAll     # registry → attrsOf attrset (keeps a `name` that differs from its key)
   decodeAll     # attrsOf attrset → attrsOf attrset
   serialize     # format → instance → value
   deserialize   # format → value → attrset
@@ -1498,7 +1498,10 @@ codec.serialize toml config.hosts.igloo;
 
 **Field resolution:**
 
-- Internals (`name`, `id_hash`, methods, collections) are always excluded
+- Internals (`id_hash`, methods, collections) are always excluded, and so is `name` in the single-instance functions
+- The registry functions (`encodeAll`, `decodeAll`, `serializeAll`, `deserializeAll`) keep a `name` that differs from its registry key, so the instance reloads under the same id. The value is written as it is, with no codec applied. `excludeFields = [ "name" ]` or `fields.name.exclude = true` drops it
+- A `name` in a loaded file **takes effect**: a hand-written one, which `decodeAll` used to ignore, now names the instance and so changes its id
+- A `name` your modules compute is stored like any other computed field. Exclude it when its option is `readOnly` with a default, or has an `apply` that is not idempotent: the stored value would be refused, or transformed again, on reload
 - Ref fields auto-encode to `v.name` (scalar), `map (v: v.name)` (listOf/setOf), with null-guard for nullOr
 - `types` parameter registers codecs by NixOS type name — auto-wrapped through `nullOr`/`listOf`/`attrsOf`/`lazyAttrsOf`/`setOf`
 - `either`/`oneOf` fields dispatch to the matching branch's codec via `.check` (left-biased)
@@ -1506,7 +1509,7 @@ codec.serialize toml config.hosts.igloo;
 - `fields.x = { fields = { ... }; }` recurses into submodule structure
 - `fields.x = { exclude = true; }` removes a field
 
-**Round-trip:** `decode` produces plain attrsets — ref fields return as strings. Resolution occurs when the decoded attrset enters an `mkInstanceRegistry` and passes through the existing ref coerce pipeline.
+**Round-trip:** `decode` produces plain attrsets — ref fields return as strings. Resolution occurs when the decoded attrset enters an `mkInstanceRegistry` and passes through the existing ref coerce pipeline. A reference encodes as its referent's `name` and resolves by registry key, so a reference to an instance whose `name` differs from its key is refused on reload.
 
 ## API Reference
 

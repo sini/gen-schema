@@ -2,7 +2,8 @@
 #
 # mkCodec builds per-field encoders/decoders from schema introspection.
 # Built-in internals (name, id_hash) and collection keys (methods, validators,
-# parent, kind, mixins, refinements) are excluded automatically. Additional
+# parent, kind, mixins, refinements) are excluded automatically, except that the
+# registry functions keep a name that differs from its key. Additional
 # fields can be excluded via excludeFields. Remaining fields get identity
 # transforms unless overridden via the fields spec or types registry.
 {
@@ -305,28 +306,42 @@ let
 
       activeFields = builtins.attrNames fieldCodecs;
 
-      encode =
-        instance:
-        prelude.foldl' (
-          acc: name:
-          let
-            fc = fieldCodecs.${name};
-          in
-          if instance ? ${name} then acc // { ${name} = fc.encode instance.${name}; } else acc
-        ) { } activeFields;
+      # `name` has no field codec, so an exclusion of it is read here.
+      excludesName = builtins.elem "name" excludeFields || (fields.name.exclude or false);
 
-      decode =
-        attrs:
-        prelude.foldl' (
-          acc: name:
-          let
-            fc = fieldCodecs.${name};
-          in
-          if attrs ? ${name} then acc // { ${name} = fc.decode attrs.${name}; } else acc
-        ) { } activeFields;
+      # The key restores a default name, so only an override is written: losing it would change the id.
+      encode = encoder null;
+      encoder =
+        key: instance:
+        prelude.foldl'
+          (
+            acc: name:
+            if instance ? ${name} then
+              acc // { ${name} = fieldCodecs.${name}.encode instance.${name}; }
+            else
+              acc
+          )
+          (
+            if key != null && !excludesName && (instance.name or key) != key then
+              { inherit (instance) name; }
+            else
+              { }
+          )
+          activeFields;
 
-      encodeAll = registry: prelude.mapAttrs (_: encode) registry;
-      decodeAll = attrs: prelude.mapAttrs (_: decode) attrs;
+      decode = decoder null;
+      decoder =
+        key: attrs:
+        prelude.foldl'
+          (
+            acc: name:
+            if attrs ? ${name} then acc // { ${name} = fieldCodecs.${name}.decode attrs.${name}; } else acc
+          )
+          (if key != null && !excludesName && attrs ? name then { inherit (attrs) name; } else { })
+          activeFields;
+
+      encodeAll = prelude.mapAttrs encoder;
+      decodeAll = prelude.mapAttrs decoder;
 
       serialize = fmt: instance: fmt.encode (encode instance);
       deserialize = fmt: raw: decode (fmt.decode raw);
