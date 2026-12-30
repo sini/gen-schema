@@ -69,9 +69,13 @@ in
   flake.tests.derived-containers = {
     test-readme = {
       expr = [
-        (lib.hasInfix (builtins.readFile ../test-fixtures/derive-users.nix) (
-          builtins.readFile ../../README.md
-        ))
+        (
+          let
+            fixture = builtins.readFile ../test-fixtures/derive-users.nix;
+            readme = builtins.readFile ../../README.md;
+          in
+          builtins.replaceStrings [ fixture ] [ "" ] readme != readme
+        )
         (uid 1234)
         (refused (uid "text"))
       ];
