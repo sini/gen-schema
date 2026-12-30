@@ -5202,7 +5202,7 @@ in
         ]).config.spools.a.count;
       expectedError = {
         type = "ThrownError";
-        msg = ".*host[.]a[.]count.*count must be positive.*";
+        msg = ".*derive[.]host[.]a[.]count.*count must be positive.*";
       };
     };
   };

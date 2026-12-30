@@ -603,19 +603,6 @@ let
             else
               builtins.length refResult.modules; # forces builtins.seq inside mkRefBindingModules
 
-          validators = builtins.seq refValidation (
-            let
-              raw = kindValue.validators or [ ];
-              # Derive option names from any instance — all share the same kind schema.
-              optionNames =
-                if instances == { } then
-                  [ ]
-                else
-                  builtins.attrNames (builtins.head (builtins.attrValues instances));
-            in
-            validate.filterValidators optionNames raw
-          );
-
           # Deferred coerce: rebuild coerce chains using raw instances as registry.
           # This breaks self-referential cycles: the coerce hook accesses `instances`
           # (the pre-apply value, already materialized) instead of `config.traits`
@@ -730,21 +717,19 @@ let
           # Validators run on refinement-checked instances — deferred ref fields are resolved,
           # so validators can inspect .name, .id_hash etc. on referenced instances.
           vResult =
-            if validators == [ ] then
+            if kindValue.validators or [ ] == [ ] then
               null
             else
               let
-                r = validate.runValidators kind validators refinementChecked;
+                r = validate.validateInstances kindValue refinementChecked;
               in
               if r ? right then null else r.left;
 
+          recovery = onError vResult;
           validated =
             if vResult == null then
               refinementChecked
             else
-              let
-                recovery = onError vResult;
-              in
               prelude.mapAttrs (name: instance: instance // (recovery.${name} or { })) refinementChecked;
 
           derived = if deriveFn == null then { } else deriveFn validated;
@@ -759,25 +744,37 @@ let
                   merge
                   refinedLib
                   kind
-                  typeRefinements
                   derived
                   validated
                   checkFields
                   kindValue
                   vResult
+                  recovery
                   onError
                   ;
                 inherit (validate) validateInstances;
-                hasExtras = allExtraModules != [ ] || specialArgs != { };
-                declarations =
-                  if allExtraModules == [ ] && specialArgs == { } then
-                    kindValue.options
-                  else
-                    (mkInstanceTypeCore kindValue {
-                      extraModules = allExtraModules;
-                      inherit strict specialArgs nameOption;
-                    }).getSubOptions
-                      [ ];
+                resolve = builtins.mapAttrs (
+                  field: binding:
+                  mkCoerceChain field kind (
+                    if binding.deferred or false then
+                      instances
+                    else if binding ? coerce then
+                      binding.instances
+                    else
+                      binding
+                  ) null refFields.${field}.type
+                ) refs;
+                declaration =
+                  let
+                    declared = if allExtraModules == [ ] && specialArgs == { } then kindValue.options else { };
+                    complete =
+                      (mkInstanceTypeCore kindValue {
+                        extraModules = allExtraModules;
+                        inherit strict specialArgs nameOption;
+                      }).getSubOptions
+                        [ ];
+                  in
+                  field: declared.${field} or (complete.${field} or null);
               };
         in
         # Force refValidation explicitly — ensures missing-binding errors throw

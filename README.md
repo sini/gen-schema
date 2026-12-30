@@ -1399,7 +1399,11 @@ result = genSchema.validateInstances config.schema.host config.fleet.hosts;
 
 ### Derive Hooks
 
-`derive` and `deriveEither` on `mkInstanceRegistry` compute values from the validated registry. Each replacement must satisfy its declared option type and refinements. A strict refinement on a flat field runs when the instance is demanded. A lazy refinement or a field carrying a module set waits for the field read. Validators see the input first and run again on records with a nonempty overlay. A failure already handled on input is reported only once.
+`derive` and `deriveEither` on `mkInstanceRegistry` return settled values. A replacement must satisfy its declared type and refinements when the same field would be checked on input. A strict refinement on a flat kind field runs at instance demand. Lazy refinements, module-bearing fields and fields added by `extraModules` wait for the field read. For a bound reference, return a member or its identifier. A missing identifier fails on lookup.
+
+An option's `apply` can change the value's type. A hook copying the resulting record already has that output, so the registry neither runs `apply` again nor checks that field against the input type. Use a record validator to check the output. Bound reference resolution still applies.
+
+On a kind with validators, reading any entry runs the applicable predicates on every patched entry after input validation. A failure still present after recovery is reported once. A repaired failure introduced again by the hook is reported again. Derive from the hook's argument. Reading the finished registry inside the hook can recurse through those predicates.
 
 **Plain derive** — attrset in, attrset out:
 
@@ -1956,7 +1960,7 @@ mkFieldValidator {
 }
 ```
 
-Row-polymorphic validators with automatic field filtering. Validators with `fields` are automatically skipped for kinds that don't have all required fields. Validators without `fields` run unconditionally (backwards compatible).
+Each required name must be declared by the kind or present on that record. Otherwise the validator is skipped on that record, both in the registry and in `validateInstances`. A misspelt name can silently disable a check. A declared option with no value still qualifies. Validators without field requirements run unconditionally.
 
 ### `filterValidators`
 

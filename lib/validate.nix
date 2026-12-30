@@ -79,14 +79,21 @@ in
       isSchemaKind kindValue
       || throw "gen-schema: validateInstances: expected a kind value carrying a mint-backed mark (`__mint.minted`); got an attrset with no mark";
     let
-      names =
-        builtins.attrNames (kindValue.options or { })
-        ++ (
-          if instances == { } then [ ] else builtins.attrNames (builtins.head (builtins.attrValues instances))
-        );
-      validators = filterValidators names (kindValue.validators or [ ]);
+      options = kindValue.options or { };
+      select =
+        v:
+        let
+          missing = builtins.filter (field: !(options ? ${field})) (v.__fields or [ ]);
+        in
+        if missing == [ ] then
+          v
+        else
+          v
+          // {
+            pred = instance: !(builtins.all (field: instance ? ${field}) missing) || v.pred instance;
+          };
     in
-    runValidators kindValue.kind validators instances;
+    runValidators kindValue.kind (map select (kindValue.validators or [ ])) instances;
 
   # Wrap mkValidator with field requirements.
   # Validators with __fields are skipped when any required field is absent from the kind.

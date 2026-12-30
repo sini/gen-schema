@@ -132,7 +132,7 @@ in
       (reg k {
         extraModules = [ { options.extra = m.mkOption { type = s.refined t.int positive; }; } ];
         derive = _: { a.extra = (-1); };
-      } { }).a.label
+      } { }).a.extra
     ) true;
     test-tree =
       cell

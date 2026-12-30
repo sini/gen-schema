@@ -3,21 +3,23 @@
   merge,
   refinedLib,
   kind,
-  declarations,
-  hasExtras,
-  typeRefinements,
+  declaration,
+  resolve,
   derived,
   validated,
   checkFields,
   validateInstances,
   kindValue,
   vResult,
+  recovery,
   onError,
 }:
 let
   check =
     loc: option: value:
-    if option ? type then
+    if option ? apply then
+      value
+    else if option ? type then
       if refinedLib.carriesModuleSet option.type then
         (merge.evalModuleTree { prefix = prelude.init loc; } [
           {
@@ -39,34 +41,45 @@ let
         throw "gen-schema: expected a record at ${builtins.concatStringsSep "." loc}"
     else
       value;
-  strictExtra =
-    field:
-    let
-      o = declarations.${field} or null;
-    in
-    hasExtras
-    && !(typeRefinements ? ${field})
-    && o ? type
-    && builtins.any (r: !(r.lazy or false)) (refinedLib.getRefinements o.type)
-    && !(refinedLib.carriesModuleSet o.type);
   overlay =
     name: instance:
     let
       patch = derived.${name} or { };
-      typed = prelude.mapAttrs (field: check [ kind name field ] (declarations.${field} or null)) patch;
-      forced = builtins.filter strictExtra (builtins.attrNames patch);
+      typed = prelude.mapAttrs (
+        field: value:
+        let
+          loc = [
+            "derive"
+            kind
+            name
+            field
+          ];
+          option = declaration field;
+        in
+        if resolve ? ${field} then
+          resolve.${field} (check loc (removeAttrs option [ "apply" ]) value)
+        else
+          check loc option value
+      ) patch;
     in
-    if patch == { } then
-      instance
-    else
-      builtins.foldl' (out: f: builtins.seq typed.${f} out) (instance // (checkFields name typed)) forced;
+    if patch == { } then instance else instance // (checkFields name typed);
   updated = prelude.mapAttrs overlay validated;
   changed = prelude.filterAttrs (n: _: (derived.${n} or { }) != { }) updated;
   outcome = validateInstances kindValue changed;
-  failures = builtins.filter (f: vResult == null || !(builtins.elem f vResult)) (outcome.left or [ ]);
-  recovery = onError failures;
+  # Recovery can clear an input failure that the overlay then introduces again.
+  repaired = prelude.filterAttrs (n: _: (recovery.${n} or { }) != { }) (
+    builtins.intersectAttrs changed validated
+  );
+  stillFailing = (validateInstances kindValue repaired).left or [ ];
+  failures = builtins.filter (
+    f:
+    vResult == null
+    || !(builtins.elem f vResult)
+    || (repaired ? ${f.name} && !(builtins.elem f stillFailing))
+  ) (outcome.left or [ ]);
+  after = onError failures;
 in
 if kindValue.validators or [ ] == [ ] || failures == [ ] then
   updated
 else
-  prelude.mapAttrs (name: instance: instance // (recovery.${name} or { })) updated
+  prelude.mapAttrs (name: instance: instance // (after.${name} or { })) updated
