@@ -134,7 +134,7 @@ in
         derive = _: { a.extra = (-1); };
       } { }).a.extra
     ) true;
-    test-tree =
+    test-deferred-tree =
       cell
         (
           let
@@ -158,8 +158,30 @@ in
         [
           3
           "kept"
-          true
+          false
         ];
+    test-structured-validator =
+      let
+        custom = kind [
+          (s.mkFieldValidator {
+            name = "child";
+            fields = [ "child" ];
+            check = x: builtins.isInt x.child.n;
+            message = "child.n must be an integer";
+          })
+        ];
+        read =
+          n:
+          (reg custom {
+            extraModules = [
+              {
+                options.child = m.mkOption { type = t.submodule { options.n = m.mkOption { type = t.int; }; }; };
+              }
+            ];
+            derive = _: { a.child = { inherit n; }; };
+          } { child.n = 1; }).a.child.n;
+      in
+      cell [ (read 2) (refused (read "bad")) ] [ 2 true ];
     test-unread = cell [ bad.label (refused bad.next) ] [ "kept" true ];
     test-lazy =
       cell

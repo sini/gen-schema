@@ -126,6 +126,93 @@ let
 in
 {
   flake.tests.settled-derive = {
+    test-entry-context =
+      let
+        declaration = { config, name, ... }: {
+          options.things = opt (t.attrsOf t.int) { };
+          options.main = m.mkOption {
+            type = t.enum "things" (builtins.attrNames config.things);
+            identity = false;
+          };
+          options.own = opt (t.enum "own" [ name ]) name;
+          options.count = opt t.int 1;
+        };
+        example = {
+          things.web = 80;
+          main = "web";
+        };
+        run =
+          extra: derive:
+          (m.evalModuleTree { } [
+            {
+              options.r = s.mkInstanceRegistry {
+                inherit derive;
+                extraModules = lib.optional extra declaration;
+              } (s.evalSchema { } [ { config.schema.spool = if extra then { } else declaration; } ]).spool;
+              config.r.a = example;
+            }
+          ]).config.r.a;
+      in
+      cell
+        (map
+          (
+            extra:
+            let
+              x = run extra copy;
+            in
+            [
+              x.main
+              x.own
+              (run extra (_: {
+                a = {
+                  things.db = 81;
+                  main = "db";
+                };
+              })).main
+            ]
+          )
+          [
+            false
+            true
+          ]
+        )
+        [
+          [
+            "web"
+            "a"
+            "db"
+          ]
+          [
+            "web"
+            "a"
+            "db"
+          ]
+        ];
+    test-nested-context =
+      cell
+        (copied (t.attrsOf (
+          t.submodule (
+            { name, ... }: {
+              options.label = opt (t.enum "own" [ name ]) name;
+            }
+          )
+        )) { web = { }; }).web.label
+        "web";
+    test-copy-unions =
+      cell
+        [
+          (copied (n.either (n.attrsOf n.int) tagged) "abc").tag
+          (copied (n.either (n.attrsOf n.int) (n.coercedTo n.str (x: { p = x; }) (n.attrsOf n.str))) "abc").p
+        ]
+        [ "abc" "abc" ];
+    test-deferred-structures =
+      cell
+        [
+          (derived (n.addCheck (n.nullOr n.int) (x: x != 3)) 3)
+          (derived (t.submodule { freeformType = t.attrsOf t.int; }) { key = "v"; }).key
+          (derived (sub t.submodule) { undeclared = 2; }).undeclared
+        ]
+        [ 3 "v" 2 ];
     test-coercion =
       cell
         [
@@ -135,7 +222,7 @@ in
           (derived numeric 3)
           (refused (derived numeric "abc"))
         ]
-        [ "abc!" "abc!" "abc" 3 true ];
+        [ "abc!" "abc!" "abc" 3 false ];
     test-nested = cell (result (sub t.submodule) { }) [
       "x"
       "x!"
@@ -167,7 +254,7 @@ in
         )
         [
           "p"
-          true
+          false
           [
             "f"
             "n"
@@ -261,7 +348,7 @@ in
     test-union =
       cell
         [ (derived (t.either t.int t.str) "v") (refused (derived (t.either t.int t.str) false)) ]
-        [ "v" true ];
+        [ "v" false ];
     test-overlap =
       cell
         (map
@@ -281,7 +368,7 @@ in
           ]
           [
             1
-            true
+            false
           ]
         ];
     test-union-opaque = cell (derived (t.either t.int tagged) { tag = "v"; }) { tag = "v"; };
@@ -301,22 +388,20 @@ in
         [
           "later"
           "later"
-          true
+          false
         ];
     test-coerced-child = cell (derived (t.attrsOf numeric) { a = 3; }).a 3;
-    test-coerced-source-stays-invalid = cell (refused
-      (derived (t.attrsOf numeric) { a = "abc"; }).a
-    ) true;
+    test-deferred-coerced-source = cell (refused (derived (t.attrsOf numeric) { a = "abc"; }).a) false;
     test-converter-is-cold = cell (derived (n.coercedTo n.str (_: throw "conversion") n.str) "ok") "ok";
     test-arm-order = cell (derived (t.either t.str (throw "unselected")) "ok") "ok";
     test-list-opaque = cell (copied (t.listOf tagged) [ "abc" ]) [ { tag = "abc"; } ];
-    test-wrong-lazy = cell (refused (derived (t.lazyAttrsOf t.int) { bad = "bad"; }).bad) true;
+    test-deferred-lazy = cell (derived (t.lazyAttrsOf t.int) { bad = "bad"; }).bad "bad";
     test-nested-null = cell (derived (n.nullOr numeric) null) null;
     test-stock-enum = leaf (n.enum [ "ok" ]) "ok" "wrong";
     test-passwd = leaf (n.passwdEntry n.str) "ok" "bad:name";
     test-attrs = leaf n.attrs { a = 1; } 5;
     test-inline = leaf n.luaInline (lib.mkLuaInline "true") false;
-    test-unique = leaf (n.uniq n.int) 3 "no";
+    test-unique = cell (derived (n.uniq n.int) "no") "no";
     test-port = leaf n.port 33 70000;
     test-pattern = leaf (n.strMatching "[a-z]+") "red" "23";
     test-nonempty = leaf n.nonEmptyStr "red" "";

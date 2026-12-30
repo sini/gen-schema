@@ -55,124 +55,15 @@ let
     ];
     unique = [ "pkgs" ];
   };
-  checked =
-    loc: r:
-    if r.reason == null then r.value else throw "gen-schema: ${merge.showOption loc}: ${r.reason}";
-  record =
-    loc: options: value:
-    if builtins.isAttrs value then
-      prelude.mapAttrs (key: check (loc ++ [ key ]) (options.${key} or null)) value
-    else
-      throw "gen-schema: expected a record at ${merge.showOption loc}";
-  check =
-    loc: option: value:
-    if option ? apply then
-      value
-    else if option ? type then
-      checked loc (judge loc option.type value)
-    else if builtins.isAttrs option then
-      record loc option value
-    else
-      value;
-  # The two fields let a union choose on the head without entering the children.
-  judge =
-    loc: type: value:
+  isLeaf =
+    type:
     let
       name = type.name or "";
       ctor = type.functor.name or name;
-      element = merge.importedCarried "element" type;
-      ok = {
-        reason = null;
-        inherit value;
-      };
-      invalid = {
-        reason = "not of type `${name}'";
-      };
-      admit = type.check.__verifyProjection or type.check;
-      valid = if type ? verify then type.verify value else null;
-      leaf =
-        if valid != null then
-          { reason = valid; }
-        else if type ? verify && (!(type ? _checkWitness) || type.check == type._checkWitness) then
-          ok
-        else if admit value then
-          ok
-        else
-          invalid;
-      child = at: v: checked at (judge at element v);
-      descend =
-        result:
-        if !(admit value) then
-          invalid
-        else
-          {
-            reason = valid;
-            value = result;
-          };
-      choose =
-        choices:
-        if choices == [ ] then
-          invalid
-        else
-          let
-            trial = judge loc (builtins.head choices) value;
-          in
-          if trial.reason == null then trial else choose (builtins.tail choices);
     in
-    if type ? refKind then
-      if builtins.isString value || builtins.isAttrs value then ok else invalid
-    else if name == "declarationOf" && ctor == name then
-      if admit value then
-        {
-          reason = null;
-          value = type.merge loc [
-            {
-              file = "<derive>";
-              inherit value;
-            }
-          ];
-        }
-      else
-        invalid
-    else if name == "coercedTo" && ctor == name && type ? nestedTypes.finalType then
-      judge loc type.nestedTypes.finalType value
-    else if name == "unique" && ctor == name && element != null then
-      judge loc element value
-    else if name == "nullOr" && ctor == name && element != null then
-      if value == null then ok else judge loc element value
-    else if name == "either" && ctor == name && type ? nestedTypes.left && type ? nestedTypes.right then
-      choose (merge.importedCarried "alternatives" type)
-    else if name == "submodule" && ctor == name && type ? getSubOptions then
-      if builtins.isAttrs value then
-        {
-          reason = null;
-          value = record loc (type.getSubOptions loc) value;
-        }
-      else
-        invalid
-    else if (name == "listOf" && ctor == name || type.isSetOf or false) && element != null then
-      descend (prelude.imap0 (i: child (loc ++ [ (toString i) ])) value)
-    else if
-      builtins.elem name [
-        "attrsOf"
-        "lazyAttrsOf"
-      ]
-      && ctor == "attrsWith"
-      && element != null
-    then
-      descend (builtins.mapAttrs (k: child (loc ++ [ k ])) value)
-    else if type ? __schema && refinedLib.isRefined type then
-      let
-        base = judge loc type.__schema.baseType value;
-        failure = prelude.findFirst (r: !(r.check base.value)) null type.__schema.refinements;
-      in
-      if base.reason != null then
-        base
-      else if failure == null then
-        base
-      else
-        { reason = failure.message; }
-    else if
+    if type ? __schema && refinedLib.isRefined type then
+      isLeaf type.__schema.baseType
+    else
       type._protoLeafMerge or false && type ? verify
       || builtins.elem name (leafNames.${ctor} or [ ])
       || ctor == "enum" && (type.functor.payload or { }) ? values
@@ -185,11 +76,36 @@ let
           "strMatching"
           "singleLineStr"
           "separatedString"
+        ];
+  check =
+    loc: option: value:
+    let
+      type = option.type;
+      reason = if type ? verify then type.verify value else null;
+    in
+    if option ? apply || !(option ? type) then
+      value
+    else if type.name or "" == "declarationOf" && !(type ? refKind) then
+      if !(type.check value) then
+        throw "gen-schema: ${merge.showOption loc}: expected a reference"
+      else
+        type.merge loc [
+          {
+            file = "<derive>";
+            inherit value;
+          }
         ]
+    else if !(isLeaf type) then
+      value
+    else if reason != null then
+      throw "gen-schema: ${merge.showOption loc}: ${reason}"
+    else if
+      type ? verify && (!(type ? _checkWitness) || type.check == type._checkWitness)
+      || (type.check.__verifyProjection or type.check) value
     then
-      leaf
+      value
     else
-      ok;
+      throw "gen-schema: ${merge.showOption loc}: not of type `${type.name}'";
   overlay =
     name: instance:
     let
@@ -205,10 +121,7 @@ let
           ];
           option = declaration field;
         in
-        if resolve ? ${field} then
-          resolve.${field} (check loc (removeAttrs option [ "apply" ]) value)
-        else
-          check loc option value
+        if resolve ? ${field} then resolve.${field} value else check loc option value
       ) patch;
     in
     if patch == { } then instance else instance // (checkFields name typed);

@@ -1399,15 +1399,15 @@ result = genSchema.validateInstances config.schema.host config.fleet.hosts;
 
 ### Derive Hooks
 
-`derive` and `deriveEither` on `mkInstanceRegistry` return settled values. A replacement must satisfy its declared type and refinements when the same field would be checked on input. A strict refinement on a flat kind field runs at instance demand. Lazy refinements, module-bearing fields and fields added by `extraModules` wait for the field read. For a bound reference, return a member or its identifier. A missing identifier fails on lookup.
+`derive` and `deriveEither` return settled values. Write `ply = 5`, for example. A property such as `mkForce 5` would be a record where an integer is expected. A hook may copy an entry without replaying its conversions, defaults or option `apply`.
 
-An option's `apply` can change the value's type. A hook copying the resulting record already has that output, so the registry neither runs `apply` again nor checks that field against the input type. This skips refinements in that type too, even inside a submodule. Sibling options keep their checks. Registry-level refinements and validators still apply.
+The registry checks derived fields declared as plain leaves, including refined leaves, enums and recognized nixpkgs leaves such as `port` and `strMatching`. It recognizes stock types by their published type and functor names. Reusing those names for a custom merge can give a false refusal. A strict refinement on a flat kind field runs when the instance is read. Lazy refinements and extra-module fields wait until the field is read. An option with `apply` skips its input type and the refinements in that type. Separate registry refinements and validators still run.
 
-The registry checks the final type of `coercedTo` without converting again. It checks the children of lists, attribute sets and submodules as they are read, without filling defaults or counting a copied read-only field as another definition. For `either`, the first accepting head selects the child checks. A bad key in that arm fails at the key.
+Automatic leaf checks need declarations independent of the entry. They are deferred for the whole registry if the kind lacks that proof or an extra module is a function, a path, or uses imports or other module closure syntax. An enum based on `config.things`, for example, can change when the hook replaces `things`. The original entry's options would judge the wrong record.
 
-A custom merge can accept one type and produce another without declaring its result type. Its input check cannot judge a settled output. The registry passes such opaque values through, including an opaque alternative in a union. Use a record validator to check the result. The registry recognizes standard constructors by the type and functor names they publish. A custom type that borrows those names may be checked as the standard type.
+Checking entry-dependent declarations and structured outputs is separate work. Containers, submodules (including freeform keys), unions, `uniq`, `coercedTo` and custom merges without a known output domain pass through unchanged. This includes `functionTo`, `deferredModule`, `loaOf`, `attrTag` and a custom type such as `tagged`. Use a record validator to check these results, including the tag and payload of an `attrTag`.
 
-For references with a custom `coerce`, a record is already settled. An identifier still goes through the resolver and the hook. Without a custom hook, a record must identify a member of the bound registry.
+For bound references, return a member or its identifier. A missing identifier fails on lookup. A custom `coerce` should return a record so that a copy recognizes its result as settled. A string goes through the resolver as an identifier again.
 
 On a kind with validators, reading any entry runs the applicable predicates on every patched entry after input validation. A failure still present after recovery is reported once. A repaired failure introduced again by the hook is reported again. Derive from the hook's argument. Reading the finished registry inside the hook can recurse through those predicates.
 

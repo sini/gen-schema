@@ -788,7 +788,19 @@ let
                       }).getSubOptions
                         [ ];
                   in
-                  field: declared.${field} or (complete.${field} or null);
+                  # A finished entry's options still close over its pre-hook config.
+                  if
+                    kindValue.__kindContextFree or false
+                    && builtins.all (
+                      v:
+                      builtins.isAttrs v
+                      && !(v ? __functor || v ? _module)
+                      && !builtins.any (key: builtins.hasAttr key v) merge.moduleSyntax.closure
+                    ) extraModules
+                  then
+                    field: declared.${field} or (complete.${field} or null)
+                  else
+                    _: null;
               };
         in
         # Force refValidation explicitly — ensures missing-binding errors throw
