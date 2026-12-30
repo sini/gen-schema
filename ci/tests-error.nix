@@ -5182,6 +5182,24 @@ in
     };
 
   flake.testsError.derived-value = {
+    test-missing-bound-target-names-derive = {
+      expr =
+        (genMerge.evalModuleTree { } [
+          {
+            options.spools = mkInstanceRegistry {
+              refs.peer = {
+                present = { };
+              };
+              derive = _: { a.peer = "missing"; };
+            } (kindOf { } { options.peer = genMerge.mkOption { type = genSchema.declarationOf "host"; }; });
+            config.spools.a = { };
+          }
+        ]).config.spools.a.peer;
+      expectedError = {
+        type = "ThrownError";
+        msg = ".*derive[.]peer.*reference 'missing' not found in instance registry.*";
+      };
+    };
     test-the-failed-refinement-names-the-derived-field = {
       expr =
         (genMerge.evalModuleTree { } [

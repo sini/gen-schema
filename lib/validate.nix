@@ -96,7 +96,7 @@ in
     runValidators kindValue.kind (map select (kindValue.validators or [ ])) instances;
 
   # Wrap mkValidator with field requirements.
-  # Validators with __fields are skipped when any required field is absent from the kind.
+  # Field applicability depends on the kind and the individual record.
   #
   # ONE REQUIRED RECORD (as `mkValidator` above, with the fields the
   # validator requires): all four fields are required, so R5 leaves it open — an extra field is

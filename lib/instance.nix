@@ -247,7 +247,7 @@ let
   # Walks the type tree at binding time so the runtime dispatch is exact.
   # Supports optional custom coerce hooks for domain-specific resolution.
   mkCoerceChain =
-    field: kind: registry: customCoerce: type:
+    settled: field: kind: registry: customCoerce: type:
     let
       resolve =
         prelude.identifierOf
@@ -277,6 +277,8 @@ let
         v:
         if customCoerce == null then
           defaultCoerce v
+        else if settled && builtins.isAttrs v then
+          v
         else
           let
             result = customCoerce (defaultCoerce v) v;
@@ -292,6 +294,8 @@ let
         v:
         if customCoerce == null then
           [ (defaultCoerce v) ]
+        else if settled && builtins.isAttrs v then
+          [ v ]
         else
           let
             result = customCoerce [ (defaultCoerce v) ] v;
@@ -430,7 +434,7 @@ let
           else
             {
               inherit isDeferred;
-              coerceChain = mkCoerceChain field kind norm.registry norm.customCoerce fieldInfo.type;
+              coerceChain = mkCoerceChain false field kind norm.registry norm.customCoerce fieldInfo.type;
             }
         ) refs
       );
@@ -622,7 +626,7 @@ let
                 # calls `wrappedCoerce default val`.
                 chains = builtins.mapAttrs (
                   field: binding:
-                  mkCoerceChain field kind instances (
+                  mkCoerceChain false field kind instances (
                     if binding.rawCustomCoerce != null then binding.rawCustomCoerce instances else null
                   ) binding.type
                 ) refResult.deferredCoerce;
@@ -755,14 +759,24 @@ let
                 inherit (validate) validateInstances;
                 resolve = builtins.mapAttrs (
                   field: binding:
-                  mkCoerceChain field kind (
-                    if binding.deferred or false then
-                      instances
-                    else if binding ? coerce then
-                      binding.instances
-                    else
-                      binding
-                  ) null refFields.${field}.type
+                  mkCoerceChain true "derive.${field}" kind
+                    (
+                      if binding.deferred or false then
+                        instances
+                      else if binding ? coerce then
+                        binding.instances
+                      else
+                        binding
+                    )
+                    (
+                      if binding.coerce or null == null then
+                        null
+                      else if binding.deferred or false then
+                        binding.coerce instances
+                      else
+                        binding.coerce
+                    )
+                    refFields.${field}.type
                 ) refs;
                 declaration =
                   let
