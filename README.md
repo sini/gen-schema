@@ -1399,7 +1399,7 @@ result = genSchema.validateInstances config.schema.host config.fleet.hosts;
 
 ### Derive Hooks
 
-`derive` and `deriveEither` on `mkInstanceRegistry` compute values from the full evaluated registry and merge them back at high priority. The pipeline is: **validate -> derive -> apply**.
+`derive` and `deriveEither` on `mkInstanceRegistry` compute values from the validated registry. Each replacement must satisfy its declared option type and refinements. A strict refinement on a flat field runs when the instance is demanded. A lazy refinement or a field carrying a module set waits for the field read. Validators see the input first and run again on records with a nonempty overlay. A failure already handled on input is reported only once.
 
 **Plain derive** — attrset in, attrset out:
 
@@ -1961,7 +1961,7 @@ Row-polymorphic validators with automatic field filtering. Validators with `fiel
 ### `filterValidators`
 
 ```nix
-filterValidators validators kindOptionNames
+filterValidators kindOptionNames validators
 ```
 
 Filters a list of validators to only those whose `fields` (if declared) are all present in `kindOptionNames`. Used internally by `mkInstanceRegistry` to skip inapplicable field validators. Exported for consumers building custom validation pipelines.

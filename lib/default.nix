@@ -243,11 +243,7 @@ let
     stampOk = entryType.stampImportOk;
     inherit (strictLib) mkStrictModule;
     inherit (idHashLib) mkIdentityModule identityKeysForKind;
-    inherit (validate)
-      runValidators
-      defaultOnError
-      filterValidators
-      ;
+    inherit validate;
     inherit (refLib)
       dedupByHash
       bindRefType

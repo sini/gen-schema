@@ -16,14 +16,12 @@
   mkStrictModule,
   mkIdentityModule,
   identityKeysForKind,
-  runValidators,
-  defaultOnError,
+  validate,
   dedupByHash,
   bindRefType,
   unwalkedContainer,
   isCanonicalOf,
   declarationForm,
-  filterValidators,
   refinedLib,
 }:
 let
@@ -560,7 +558,11 @@ let
           mkRefBindingModules kind refs refFields kindValue.options;
       allExtraModules = extraModules ++ refResult.modules;
 
-      onError = if deriveEither != null then deriveEither.onError or defaultOnError else defaultOnError;
+      onError =
+        if deriveEither != null then
+          deriveEither.onError or validate.defaultOnError
+        else
+          validate.defaultOnError;
 
       deriveFn =
         if derive != null then
@@ -611,7 +613,7 @@ let
                 else
                   builtins.attrNames (builtins.head (builtins.attrValues instances));
             in
-            filterValidators optionNames raw
+            validate.filterValidators optionNames raw
           );
 
           # Deferred coerce: rebuild coerce chains using raw instances as registry.
@@ -680,11 +682,10 @@ let
           # walk reads it) carries a module set when an option beneath it does; the group is the kind's
           # own finite declaration, which the module system walks too. Computed once per field, never
           # per instance.
-          inherit (refinedLib) carriesModuleSet;
           declCarriesModuleSet =
             o:
             if (o._type or null) == "option" then
-              o ? type && carriesModuleSet o.type
+              o ? type && refinedLib.carriesModuleSet o.type
             else
               builtins.isAttrs o && builtins.any declCarriesModuleSet (builtins.attrValues o);
           accessCheckedFields = prelude.genAttrs refinedFields (
@@ -695,40 +696,36 @@ let
             )
           );
 
-          refinementChecked =
-            if refinedFields == [ ] then
-              coerced
-            else
-              prelude.mapAttrs (
-                instanceName: instance:
-                builtins.foldl' (
-                  inst: fieldName:
-                  let
-                    refs' = passRefinements.${fieldName} or [ ];
-                    at = "${kind}:${instanceName}.${fieldName}";
-                    deferred = accessCheckedFields.${fieldName};
-                    value = inst.${fieldName} or null;
-                    failing = builtins.filter (r: !(r.check value)) refs';
-                  in
-                  if deferred && inst ? ${fieldName} then
-                    inst
-                    // {
-                      ${fieldName} = builtins.foldl' (
-                        v: r:
-                        if v == null then
-                          v
-                        else
-                          builtins.addErrorContext "gen-schema: lazy contract at ${at}: \"${r.message}\"" (
-                            if r.check v then v else throw "gen-schema: lazy contract violated at ${at}: ${r.message}"
-                          )
-                      ) inst.${fieldName} refs';
-                    }
-                  else if value == null || failing == [ ] then
-                    inst
-                  else
-                    throw "gen-schema: refinement failed at ${at}\n  check: \"${(builtins.head failing).message}\"\n  value: ${builtins.toJSON value}"
-                ) instance refinedFields
-              ) coerced;
+          checkFields =
+            instanceName: instance:
+            builtins.foldl' (
+              inst: fieldName:
+              let
+                refs' = passRefinements.${fieldName} or [ ];
+                at = "${kind}:${instanceName}.${fieldName}";
+                deferred = accessCheckedFields.${fieldName};
+                value = inst.${fieldName} or null;
+                failing = builtins.filter (r: !(r.check value)) refs';
+              in
+              if deferred && inst ? ${fieldName} then
+                inst
+                // {
+                  ${fieldName} = builtins.foldl' (
+                    v: r:
+                    if v == null then
+                      v
+                    else
+                      builtins.addErrorContext "gen-schema: lazy contract at ${at}: \"${r.message}\"" (
+                        if r.check v then v else throw "gen-schema: lazy contract violated at ${at}: ${r.message}"
+                      )
+                  ) inst.${fieldName} refs';
+                }
+              else if value == null || failing == [ ] then
+                inst
+              else
+                throw "gen-schema: refinement failed at ${at}\n  check: \"${(builtins.head failing).message}\"\n  value: ${builtins.toJSON value}"
+            ) instance refinedFields;
+          refinementChecked = if refinedFields == [ ] then coerced else prelude.mapAttrs checkFields coerced;
 
           # Validators run on refinement-checked instances — deferred ref fields are resolved,
           # so validators can inspect .name, .id_hash etc. on referenced instances.
@@ -737,7 +734,7 @@ let
               null
             else
               let
-                r = runValidators kind validators refinementChecked;
+                r = validate.runValidators kind validators refinementChecked;
               in
               if r ? right then null else r.left;
 
@@ -756,7 +753,32 @@ let
             if derived == { } then
               validated
             else
-              prelude.mapAttrs (name: instance: instance // (derived.${name} or { })) validated;
+              import ./derived.nix {
+                inherit
+                  prelude
+                  merge
+                  refinedLib
+                  kind
+                  typeRefinements
+                  derived
+                  validated
+                  checkFields
+                  kindValue
+                  vResult
+                  onError
+                  ;
+                inherit (validate) validateInstances;
+                hasExtras = allExtraModules != [ ] || specialArgs != { };
+                declarations =
+                  if allExtraModules == [ ] && specialArgs == { } then
+                    kindValue.options
+                  else
+                    (mkInstanceTypeCore kindValue {
+                      extraModules = allExtraModules;
+                      inherit strict specialArgs nameOption;
+                    }).getSubOptions
+                      [ ];
+              };
         in
         # Force refValidation explicitly — ensures missing-binding errors throw
         # even when no validators or deferred coerce are present.

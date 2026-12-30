@@ -5181,6 +5181,31 @@ in
       };
     };
 
+  flake.testsError.derived-value = {
+    test-the-failed-refinement-names-the-derived-field = {
+      expr =
+        (genMerge.evalModuleTree { } [
+          {
+            options.spools = mkInstanceRegistry { derive = _: { a.count = -1; }; } (
+              kindOf { } {
+                options.count = genMerge.mkOption {
+                  type = genSchema.refined genMerge.types.int {
+                    check = n: n > 0;
+                    message = "count must be positive";
+                  };
+                  default = 1;
+                };
+              }
+            );
+            config.spools.a = { };
+          }
+        ]).config.spools.a.count;
+      expectedError = {
+        type = "ThrownError";
+        msg = ".*host[.]a[.]count.*count must be positive.*";
+      };
+    };
+  };
   # A registry-level refusal fires at the first ELEMENT read, by name; the name set is
   # the definitions' and answers without it (`derive-either-left.test-the-name-set-is-the-definitions`).
   # Here the derive failure: a `deriveEither` left under the default `onError`.

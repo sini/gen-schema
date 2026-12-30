@@ -79,7 +79,12 @@ in
       isSchemaKind kindValue
       || throw "gen-schema: validateInstances: expected a kind value carrying a mint-backed mark (`__mint.minted`); got an attrset with no mark";
     let
-      validators = kindValue.validators or [ ];
+      names =
+        builtins.attrNames (kindValue.options or { })
+        ++ (
+          if instances == { } then [ ] else builtins.attrNames (builtins.head (builtins.attrValues instances))
+        );
+      validators = filterValidators names (kindValue.validators or [ ]);
     in
     runValidators kindValue.kind validators instances;
 
