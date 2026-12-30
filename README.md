@@ -1403,28 +1403,48 @@ result = genSchema.validateInstances config.schema.host config.fleet.hosts;
 
 The registry checks derived fields declared as plain leaves, including refined leaves, enums and recognized nixpkgs leaves such as `port` and `strMatching`. It recognizes stock types by their published type and functor names. Reusing those names for a custom merge can give a false refusal. A strict refinement on a flat kind field runs when the instance is read. Lazy refinements and extra-module fields wait until the field is read. An option with `apply` skips its input type and the refinements in that type. Separate registry refinements and validators still run.
 
-Automatic leaf checks need declarations independent of the entry. They are deferred for the whole registry if the kind lacks that proof or an extra module is a function, a path, or uses imports or other module closure syntax. An enum based on `config.things`, for example, can change when the hook replaces `things`. The original entry's options would judge the wrong record.
+For automatic leaf checks, write the kind and each extra module as plain attribute sets. The kind may have several plain definitions or inherit from a proven static parent. Functions (even `{ ... }: { ... }`), imports, injected base or method modules and custom kind constructors can prevent that proof. An extra module with `imports`, `require`, `key`, `disabledModules`, `_module` or `__functor` also disables automatic leaf checks for the whole registry. An enum based on `config.things`, for example, can change when the hook replaces `things`. The original entry's options would judge the wrong record.
 
 Checking entry-dependent declarations and structured outputs is separate work. Containers, submodules (including freeform keys), unions, `uniq`, `coercedTo` and custom merges without a known output domain pass through unchanged. This includes `functionTo`, `deferredModule`, `loaOf`, `attrTag` and a custom type such as `tagged`. Use a record validator to check these results, including the tag and payload of an `attrTag`.
 
-For bound references, return a member or its identifier. A missing identifier fails on lookup. A custom `coerce` should return a record so that a copy recognizes its result as settled. A string goes through the resolver as an identifier again.
+For a field bound through `refs`, keep its list or attribute-set shape at every level. Containers around a direct `declarationOf <registry>` without a binding are unchecked. A missing identifier inside one can remain a string. For bound references, return a member or its identifier. A missing identifier fails on lookup. A custom `coerce` should return a record so that a copy recognizes its result as settled. A string goes through the resolver as an identifier again.
 
 On a kind with validators, reading any entry runs the applicable predicates on every patched entry after input validation. A failure still present after recovery is reported once. A repaired failure introduced again by the hook is reported again. Derive from the hook's argument. Reading the finished registry inside the hook can recurse through those predicates.
 
-**Plain derive** — attrset in, attrset out:
+**Plain derive** takes an attribute set and returns one. This [tested example](ci/test-fixtures/derive-users.nix) takes the schema configuration and an ID allocator as arguments.
 
 ```nix
-options.fleet.users = genSchema.mkInstanceRegistry {
-  derive = users:
-    let uids = assignIds { min = 1000; max = 60000; } users;
-    in lib.mapAttrs (name: _: { uid = uids.${name}; }) users;
-  extraModules = [({ ... }: {
-    options.uid = lib.mkOption { type = lib.types.int; readOnly = true; internal = true; };
-  })];
-} config.schema.user;
-
-config.fleet.users.tux.uid  # → 34213 (deterministic from id_hash)
+{
+  genSchema,
+  lib,
+  assignIds,
+  config,
+}:
+{
+  options.fleet.users = genSchema.mkInstanceRegistry {
+    derive =
+      users:
+      let
+        uids = assignIds {
+          min = 1000;
+          max = 60000;
+        } users;
+      in
+      lib.mapAttrs (name: _: { uid = uids.${name}; }) users;
+    extraModules = [
+      {
+        options.uid = lib.mkOption {
+          type = lib.types.int;
+          readOnly = true;
+          internal = true;
+        };
+      }
+    ];
+  } config.schema.user;
+}
 ```
+
+Read the result at `config.fleet.users.tux.uid`.
 
 Derive can read `id_hash` and all instance config — it runs after full module system evaluation. A derived field must stay out of `id_hash` (derive reads it, so admitting the field would be a cycle): declare it through `extraModules`, which has nowhere to attach to the kind's identity-key set, as above, or on the kind with `identity = false`. `internal = true` only hides it from generated docs. Mark it `readOnly = true` (the derive hook is the only writer).
 

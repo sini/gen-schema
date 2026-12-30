@@ -305,6 +305,10 @@ let
           else
             throw "gen-schema: ref field '${field}' on kind '${kind}': custom coerce must return a list in listOf/setOf context";
 
+      badShape =
+        want: v:
+        throw "gen-schema: ref field '${field}' on kind '${kind}': expected ${want}, got ${builtins.typeOf v}";
+
       go =
         t:
         if isRefLeaf t then
@@ -325,16 +329,22 @@ let
               let
                 listInner = goList et;
               in
-              v: dedupByHash (builtins.concatMap listInner v)
+              v:
+              dedupByHash (
+                builtins.concatMap listInner (if settled && !builtins.isList v then badShape "a list" v else v)
+              )
             else if isAttrsOf t then
               # attrsOf: each value is a scalar position of its own, so it takes `go`, not the 1→many `goList`
-              v: builtins.mapAttrs (_: inner) v
+              v:
+              builtins.mapAttrs (_: inner) (
+                if settled && !builtins.isAttrs v then badShape "an attribute set" v else v
+              )
             else if isListOf t then
               # listOf: use concatMap with list-producing coerce for 1→many expansion
               let
                 listInner = goList et;
               in
-              v: builtins.concatMap listInner v
+              v: builtins.concatMap listInner (if settled && !builtins.isList v then badShape "a list" v else v)
             else
               unwalkedContainer field kind t;
 
@@ -359,11 +369,21 @@ let
               let
                 listInner = goList et;
               in
-              v: [ (dedupByHash (builtins.concatMap listInner v)) ]
+              v: [
+                (dedupByHash (
+                  builtins.concatMap listInner (if settled && !builtins.isList v then badShape "a list" v else v)
+                ))
+              ]
             else if isAttrsOf t then
-              v: [ (builtins.mapAttrs (_: inner) v) ]
+              v: [
+                (builtins.mapAttrs (_: inner) (
+                  if settled && !builtins.isAttrs v then badShape "an attribute set" v else v
+                ))
+              ]
             else if isListOf t then
-              v: [ (builtins.concatMap (goList et) v) ]
+              v: [
+                (builtins.concatMap (goList et) (if settled && !builtins.isList v then badShape "a list" v else v))
+              ]
             else
               unwalkedContainer field kind t;
     in
