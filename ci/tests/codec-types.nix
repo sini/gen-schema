@@ -32,9 +32,11 @@ let
         };
         options.role = genMerge.mkOption { type = genMerge.types.str; };
       };
+      config.schema.peer = { };
       config.schema.service = {
         options.name = genMerge.mkOption { type = genMerge.types.str; };
         options.host = genMerge.mkOption { type = declarationOf "host"; };
+        options.peer = genMerge.mkOption { type = declarationOf "peer"; };
       };
     }
   ];
@@ -42,9 +44,12 @@ let
   eval = genMerge.evalModuleTree { } [
     {
       options.hosts = mkInstanceRegistry { } schema.host;
+      options.peers = mkInstanceRegistry { } schema.peer;
       options.services = mkInstanceRegistry {
         refs.host = eval.config.hosts;
+        refs.peer = eval.config.peers;
       } schema.service;
+      config.peers.ice = { };
       config.hosts.igloo = {
         addr = "10.0.1.1";
         port = 8080;
@@ -67,6 +72,7 @@ let
       };
       config.services.nginx = {
         host = "igloo";
+        peer = "ice";
       };
     }
   ];
@@ -205,8 +211,12 @@ in
 
     # Ref auto-detection takes priority over type registration
     test-ref-priority-over-type = {
-      expr = (serviceCodec.encode eval.config.services.nginx).host;
-      expected = "igloo";
+      expr = (serviceCodec.encode eval.config.services.nginx).peer;
+      expected = {
+        __reference = 1;
+        kind = "peer";
+        fields.name = "ice";
+      };
     };
   };
 }

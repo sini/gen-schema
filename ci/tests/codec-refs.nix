@@ -16,7 +16,10 @@ let
   schema = evalSchema { } [
     {
       config.schema.host = {
-        options.addr = genMerge.mkOption { type = genMerge.types.str; };
+        # outside the identity, so `name' alone identifies a host and a reference is saved by itself
+        options.addr = genMerge.mkOption { type = genMerge.types.str; } // {
+          identity = false;
+        };
       };
       config.schema.service = {
         options.port = genMerge.mkOption { type = genMerge.types.int; };
@@ -91,56 +94,61 @@ let
 
   encoded = codec.encode eval.config.services.nginx;
   encodedSolo = codec.encode eval.config.services.solo;
+  saved = name: {
+    __reference = 1;
+    kind = "host";
+    fields = { inherit name; };
+  };
 in
 {
   flake.tests.codec-refs = {
     test-scalar-ref-encodes-name = {
       expr = encoded.host;
-      expected = "igloo";
+      expected = saved "igloo";
     };
     test-listof-ref-encodes-names = {
       expr = encoded.replicas;
       expected = [
-        "igloo"
-        "iceberg"
+        (saved "igloo")
+        (saved "iceberg")
       ];
     };
     test-nullor-ref-encodes-name = {
       expr = encoded.primary;
-      expected = "igloo";
+      expected = saved "igloo";
     };
     test-nullor-ref-null = {
       expr = encodedSolo.primary;
       expected = null;
     };
     test-setof-ref-encodes-names = {
-      expr = builtins.sort (a: b: a < b) encoded.backends;
+      expr = builtins.sort (a: b: a < b) (map (r: r.fields.name) encoded.backends);
       expected = [
         "iceberg"
         "igloo"
       ];
     };
-    # attrsOf and lazyAttrsOf of a declaration encode the NAME at every value, alike.
+    # attrsOf and lazyAttrsOf of a declaration save a reference at every value, alike.
     test-attrsof-ref-encodes-names = {
       expr = encoded.byName;
-      expected.front = "igloo";
+      expected.front = saved "igloo";
     };
     test-lazyattrsof-ref-encodes-names = {
       expr = encoded.byNameLazy;
-      expected.front = "igloo";
+      expected.front = saved "igloo";
     };
     test-ref-decode-identity = {
       expr = codec.decode {
         port = 80;
-        host = "igloo";
-        replicas = [ "igloo" ];
+        host = saved "igloo";
+        replicas = [ (saved "igloo") ];
         primary = null;
         backends = [ ];
       };
       expected = {
         port = 80;
-        host = "igloo";
-        replicas = [ "igloo" ];
+        host = saved "igloo";
+        replicas = [ (saved "igloo") ];
         primary = null;
         backends = [ ];
       };

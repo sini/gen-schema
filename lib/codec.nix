@@ -119,30 +119,64 @@ let
           typeName = type.name or "";
           et = (type.nestedTypes or { }).elemType or null;
         in
-        # Ref leaf — always takes priority. A reference encodes as its referent's STRING `name`, the
-        # codec's whole supported domain; any other referent is refused here, at encode, by name
-        # (`nameOption = "caller"` lets an instance's `name` be any value its caller's type admits, and a
-        # `coerce` hook can return a non-instance). Encode reads `name` and never `id_hash`.
+        # Ref leaf — always takes priority. A reference is saved automatically only where `name' is the
+        # target's whole declared identity: the saved record then holds nothing a bare name did not. Every
+        # other target is refused here, by name, before any of its values is read. Encode never reads
+        # `id_hash`. Decode checks the record's shape and kind and hands it on; the registry binding
+        # resolves it (`instance.nix`).
         if (type.refKind or null) != null then
+          let
+            door = "gen-schema: codec: ref field '${name}' on kind '${kind}'";
+          in
           {
             encode =
               v:
-              if builtins.isAttrs v && builtins.isString (v.name or null) then
-                v.name
-              else
+              if !(builtins.isAttrs v && builtins.isString (v.name or null)) then
                 # `article` is bound on the refusal path only: a file-level binding is a thunk on every load.
                 let
                   article = t: if builtins.match "[aeiou].*" t != null then "an ${t}" else "a ${t}";
                 in
-                throw "gen-schema: codec: ref field '${name}' on kind '${kind}': the referenced value carries no string 'name' (got ${
+                throw "${door}: the referenced value carries no string 'name' (got ${
                   if !(builtins.isAttrs v) then
                     article (builtins.typeOf v)
                   else if !(v ? name) then
                     "no 'name'"
                   else
                     article (builtins.typeOf v.name)
-                }); a reference encodes as its referent's string name";
-            decode = v: v;
+                }); a reference encodes as its referent's string name"
+              else if !(v ? _identity && v ? _identityKeys) then
+                throw "${door}: the referenced value '${v.name}' declares no identity, so nothing says that its name identifies it. Refer to a gen-schema instance, or give this field its own encode and decode."
+              else if (if v._identity.keys != [ ] then v._identity.keys else v._identityKeys) != [ "name" ] then
+                throw "${door}: the ${type.refKind} '${v.name}' is identified by ${
+                  builtins.concatStringsSep ", " (
+                    if v._identity.keys != [ ] then v._identity.keys else v._identityKeys
+                  )
+                }, and a reference is saved automatically only when `name' is its whole declared identity. Give this field its own encode and decode, naming each value that may be saved (README, \"Saved references\")."
+              else
+                {
+                  __reference = 1;
+                  kind = type.refKind;
+                  fields = { inherit (v) name; };
+                };
+            decode =
+              v:
+              if
+                builtins.isAttrs v
+                &&
+                  builtins.attrNames v == [
+                    "__reference"
+                    "fields"
+                    "kind"
+                  ]
+                && v.__reference == 1
+                && v.kind == type.refKind
+                && builtins.isAttrs v.fields
+              then
+                v
+              else
+                throw "${door}: ${
+                  if builtins.isString v then "the bare name \"${v}\" is" else "this value is"
+                } not a saved reference to ${type.refKind}. A saved reference is { \"__reference\": 1, \"kind\": \"${type.refKind}\", \"fields\": { … } }: save the file again from the original configuration, or, after checking which ${type.refKind} is meant, write that record.";
           }
         # Type-registered codec — direct match
         else if types ? ${typeName} then

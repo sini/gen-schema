@@ -224,7 +224,28 @@ in
               };
             };
           } frozenSchema.host;
-          serviceCodec = genSchema.mkCodec { } frozenSchema.service;
+          # A host is identified by more than its name, so what a file may hold is listed here. A load
+          # accepts the record only while these are exactly the host's identity.
+          savedHost = host: {
+            __reference = 1;
+            kind = "host";
+            fields = {
+              inherit (host)
+                addr
+                metricsPort
+                monitored
+                name
+                role
+                system
+                ;
+            };
+          };
+          serviceCodec = genSchema.mkCodec {
+            fields = {
+              host.encode = savedHost;
+              replicas.encode = map savedHost;
+            };
+          } frozenSchema.service;
 
           # Encode a single instance
           encodedIgloo = hostCodec.encode fleet.hosts.igloo;
@@ -266,7 +287,7 @@ in
           # Encode all
           allHostNames = builtins.attrNames allHosts;
 
-          # Ref fields encode to name strings
+          # A ref field encodes as a saved reference
           nginxHostRef = encodedNginx.host;
 
           # Type-registered codec

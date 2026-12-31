@@ -1,0 +1,814 @@
+# Saved references: a codec writes `{ __reference; kind; fields; }` where `name' is the target's whole
+# declared identity, and the registry binding resolves any complete tuple on load.
+{
+  lib,
+  genSchema,
+  genMerge,
+  ...
+}:
+let
+  inherit (genSchema)
+    evalSchema
+    mkInstanceRegistry
+    mkCodec
+    declarationOf
+    setOf
+    refined
+    ;
+  t = genMerge.types;
+  opt = type: genMerge.mkOption { inherit type; };
+  outside = type: default: genMerge.mkOption { inherit type default; } // { identity = false; };
+  ref = declarationOf "host";
+
+  # `host' and `vm' share one declaration; `use.host' is the referring field.
+  kinds =
+    host: type:
+    evalSchema { } [
+      {
+        config.schema.host = host;
+        config.schema.vm = host;
+        config.schema.use.options.host = opt type;
+      }
+    ];
+  regWith =
+    o: kind: hosts:
+    (genMerge.evalModuleTree { } [
+      {
+        options.hosts = mkInstanceRegistry o kind;
+        config.hosts = hosts;
+      }
+    ]).config.hosts;
+  reg = regWith { };
+  codec = k: mkCodec { } k.use;
+  text = k: v: (codec k).json.serialize { host = v; };
+  read = k: s: (codec k).json.deserialize s;
+  use =
+    opts: k: registry: u:
+    (genMerge.evalModuleTree { } [
+      {
+        options.uses = mkInstanceRegistry ({ refs.host = registry; } // opts) k.use;
+        config.uses.u = u;
+      }
+    ]).config.uses.u.host;
+  try =
+    e:
+    let
+      r = builtins.tryEval (builtins.deepSeq e e);
+    in
+    if r.success then r.value else "REFUSED";
+  saved = kind: fields: {
+    __reference = 1;
+    inherit kind fields;
+  };
+  toHost = fields: { host = saved "host" fields; };
+
+  tagged = {
+    options.tags = genMerge.mkOption {
+      type = t.listOf t.str;
+      default = [ ];
+    };
+  };
+  k = kinds tagged ref;
+  one = reg k.host { a = { }; };
+  savedA = text k one.a;
+  tagsOf = registry: try (use { } k registry (read k savedA)).tags;
+
+  # several identity keys
+  pinned = {
+    options = {
+      addr = opt t.str;
+      token = opt t.str;
+      tags = genMerge.mkOption {
+        type = t.listOf t.str;
+        default = [ ];
+      };
+    };
+    config._identity.keys = [
+      "name"
+      "addr"
+    ];
+  };
+  pk = kinds pinned ref;
+  A = {
+    addr = "A";
+    token = "T";
+    tags = [ "prod" ];
+  };
+  B = {
+    addr = "B";
+    token = "T";
+  };
+  pr = reg pk.host {
+    a = A;
+    b = B;
+  };
+  load = registry: fields: try (use { } pk registry (toHost fields)).tags;
+  tupleA = {
+    name = "a";
+    addr = "A";
+  };
+
+  withOptions = options: keys: {
+    inherit options;
+    config._identity.keys = keys;
+  };
+  savedOrRefused =
+    host:
+    let
+      kk = kinds host ref;
+    in
+    try (builtins.isString (text kk (reg kk.host { a = { }; }).a));
+  defaulted = type: default: genMerge.mkOption { inherit type default; };
+
+  pair = import ../test-fixtures/saved-reference-pair.nix;
+  pairFor =
+    domain:
+    pair {
+      kind = "host";
+      allow = [
+        "name"
+        "addr"
+      ];
+      inherit domain;
+    };
+  pairCodec = domain: kk: mkCodec { fields.host = pairFor domain; } kk.use;
+  pairText =
+    domain: kk: v:
+    (pairCodec domain kk).json.serialize { host = v; };
+  pairLoad =
+    domain: kk: registry: s:
+    use { } kk registry ((pairCodec domain kk).json.deserialize s);
+
+  # containers and refinements
+  notB = {
+    check = h: (if builtins.isString h then h else h.name or "") != "b";
+    message = "not b";
+  };
+  through =
+    type: value: project:
+    let
+      kk = kinds tagged type;
+      r = reg kk.host {
+        a = { };
+        b = { };
+      };
+    in
+    try (project (use { } kk r (read kk (text kk (value r)))));
+  names = map (x: x.name);
+
+  # a `coerce' hook answering a different member for a written key
+  hooked = registry: {
+    instances = registry;
+    coerce = _: v: registry.${if builtins.isString v then "b" else "no-such-member"};
+  };
+  two = reg k.host {
+    a = { };
+    b = { };
+  };
+  self =
+    let
+      sk =
+        (evalSchema { } [
+          {
+            config.schema.host = {
+              options.peer = genMerge.mkOption {
+                type = t.nullOr ref;
+                default = null;
+              };
+              validators = [
+                (genSchema.mkValidator {
+                  name = "peer";
+                  pred = h: h.peer == null || h.peer.name != "";
+                  message = "m";
+                })
+              ];
+            };
+          }
+        ]).host;
+      c = mkCodec { } sk;
+      mk =
+        f:
+        (genMerge.evalModuleTree { } [
+          (
+            { config, ... }:
+            {
+              options.hosts = mkInstanceRegistry {
+                refs.peer = {
+                  instances = config.hosts;
+                  deferred = true;
+                };
+              } sk;
+              config.hosts = f config.hosts;
+            }
+          )
+        ]).config.hosts;
+      written = c.json.serializeAll (
+        mk (_: {
+          a.peer = "b";
+          b = { };
+        })
+      );
+    in
+    {
+      inherit mk c written;
+      loaded = mk (_: c.json.deserializeAll written);
+    };
+in
+{
+  flake.tests.saved-references = {
+    # only `name' alone as the declared identity is saved automatically
+    test-saved-shape = {
+      expr = [
+        (builtins.fromJSON savedA).host
+        (read k savedA).host
+      ];
+      expected = lib.replicate 2 (saved "host" { name = "a"; });
+    };
+    test-which-identities-are-saved = {
+      expr = builtins.mapAttrs (_: savedOrRefused) {
+        bare = tagged;
+        str = withOptions { addr = defaulted t.str "A"; } [ ];
+        int = withOptions { port = defaulted t.int 1; } [ ];
+        bool = withOptions { on = defaulted t.bool true; } [ ];
+        internal = withOptions {
+          i = genMerge.mkOption {
+            type = t.str;
+            default = "x";
+            internal = true;
+          };
+        } [ ];
+        refinedInt = withOptions {
+          p = defaulted (refined t.int {
+            check = x: x > 0;
+            message = "m";
+          }) 1;
+        } [ ];
+        identityFalse = withOptions { addr = outside t.str "A"; } [ ];
+        nullOrStr = withOptions { d = defaulted (t.nullOr t.str) null; } [ ];
+        enum = withOptions {
+          r = defaulted (t.enum [
+            "w"
+            "d"
+          ]) "w";
+        } [ ];
+        pinnedName = withOptions { addr = defaulted t.str "A"; } [ "name" ];
+        pinnedAddr = withOptions { addr = defaulted t.str "A"; } [ "addr" ];
+      };
+      expected = {
+        bare = true;
+        str = "REFUSED";
+        int = "REFUSED";
+        bool = "REFUSED";
+        internal = "REFUSED";
+        refinedInt = "REFUSED";
+        identityFalse = true;
+        nullOrStr = true;
+        enum = true;
+        pinnedName = true;
+        pinnedAddr = "REFUSED";
+      };
+    };
+    # the refusal reads key names and never a value
+    test-refused-save-reads-no-value = {
+      expr =
+        let
+          kk = kinds { options.token = opt t.str; } ref;
+        in
+        try (text kk (reg kk.host { a.token = throw "READ"; }).a);
+      expected = "REFUSED";
+    };
+    test-value-without-identity-refused = {
+      expr = try (text k { name = "a"; });
+      expected = "REFUSED";
+    };
+    test-null-stays-null = {
+      expr =
+        let
+          kk = kinds tagged (t.nullOr ref);
+        in
+        [
+          (text kk null)
+          (read kk ''{"host":null}'').host
+        ];
+      expected = [
+        ''{"host":null}''
+        null
+      ];
+    };
+
+    # loading a name-only record resolves the member NAME, never a coincident key
+    test-rekeyed = {
+      expr = tagsOf (
+        reg k.host {
+          z = {
+            name = "a";
+            tags = [ "Z" ];
+          };
+          a = {
+            name = "q";
+            tags = [ "WRONG" ];
+          };
+        }
+      );
+      expected = [ "Z" ];
+    };
+    test-swapped-names = {
+      expr =
+        let
+          r = reg k.host {
+            a = {
+              name = "b";
+              tags = [ "A" ];
+            };
+            b = {
+              name = "c";
+              tags = [ "B" ];
+            };
+          };
+        in
+        (use { } k r (read k (text k r.a))).tags;
+      expected = [ "A" ];
+    };
+    test-missing-alias-and-other-kind = {
+      expr = [
+        (tagsOf (reg k.host { b = { }; }))
+        (tagsOf (
+          reg k.host {
+            a = { };
+            z.name = "a";
+          }
+        ))
+        (tagsOf (reg k.vm { a = { }; }))
+      ];
+      expected = [
+        "REFUSED"
+        "REFUSED"
+        "REFUSED"
+      ];
+    };
+    test-bare-string-in-a-file = {
+      expr = try (read k ''{"host":"a"}'').host;
+      expected = "REFUSED";
+    };
+    test-ordinary-references-unchanged = {
+      expr = [
+        (use { } k (reg k.host {
+          a = { };
+          z.name = "a";
+        }) { host = "z"; }).name
+        (use { } k one { host = one.a; }).name
+      ];
+      expected = [
+        "a"
+        "a"
+      ];
+    };
+    test-unrelated-field-is-not-read = {
+      expr = tagsOf (
+        reg k.host {
+          a.tags = [ "A" ];
+          b.tags = throw "T";
+        }
+      );
+      expected = [ "A" ];
+    };
+    test-nonidentity-option-added = {
+      expr =
+        let
+          k2 = kinds {
+            options = tagged.options // {
+              note = outside t.str "n";
+              more = defaulted (t.listOf t.str) [ ];
+            };
+          } ref;
+        in
+        (use { } k2 (reg k2.host { a = { }; }) (read k2 savedA)).name;
+      expected = "a";
+    };
+    test-identity-extension-refused = {
+      expr =
+        let
+          k2 = kinds {
+            options = tagged.options // {
+              addr = defaulted t.str "A";
+            };
+          } ref;
+        in
+        try (use { } k2 (reg k2.host { a = { }; }) (read k2 savedA)).name;
+      expected = "REFUSED";
+    };
+
+    # a complete explicit tuple of several keys
+    test-tuple-loads = {
+      expr = [
+        (load pr tupleA)
+        (load (reg pk.host {
+          z = A // {
+            name = "a";
+          };
+        }) tupleA)
+        (use { } pk pr (toHost {
+          name = "b";
+          addr = "B";
+        })).name
+      ];
+      expected = [
+        [ "prod" ]
+        [ "prod" ]
+        "b"
+      ];
+    };
+    test-same-name-replaced = {
+      expr = load (reg pk.host {
+        a = A // {
+          addr = "N";
+        };
+      }) tupleA;
+      expected = "REFUSED";
+    };
+    test-partial-wider-wrong-kind-ambiguous = {
+      expr = [
+        (load pr { name = "a"; })
+        (load pr (tupleA // { token = "T"; }))
+        (load pr {
+          name = "a";
+          addr = "B";
+        })
+        (try (use { } pk pr { host = saved "vm" tupleA; }).name)
+        (load (reg pk.vm { a = A; }) tupleA)
+        (load (reg pk.host {
+          a = A;
+          z = A // {
+            name = "a";
+          };
+        }) tupleA)
+      ];
+      expected = lib.replicate 6 "REFUSED";
+    };
+    test-malformed = {
+      expr = map (h: try (use { } pk pr { host = h; }).name) [
+        { __reference = 1; }
+        (saved "host" { })
+        (saved "host" "a")
+        (saved "host" (tupleA // { addr = [ "A" ]; }))
+        (saved "host" tupleA // { __reference = 2; })
+        (saved "host" tupleA // { extra = 1; })
+        (saved "host" tupleA // { domain = "prod"; })
+      ];
+      expected = lib.replicate 7 "REFUSED";
+    };
+    test-number-keys = {
+      expr =
+        let
+          nk = kinds (withOptions {
+            port = opt t.int;
+            ratio = opt t.float;
+          } [ ]) ref;
+          r = reg nk.host {
+            a = {
+              port = 2;
+              ratio = 1.5;
+            };
+          };
+          go =
+            port: ratio:
+            try
+              (use { } nk r (toHost {
+                name = "a";
+                inherit port ratio;
+              })).name;
+        in
+        [
+          (go 2 1.5)
+          (go 2.0 1.5)
+          (go 3 1.5)
+          (go "2" 1.5)
+        ];
+      expected = [
+        "a"
+        "a"
+        "REFUSED"
+        "REFUSED"
+      ];
+    };
+    # equal identity in two registries: the bound one answers
+    test-bound-registry-decides = {
+      expr =
+        let
+          dev = reg pk.host {
+            a = A // {
+              tags = [ "dev" ];
+            };
+          };
+        in
+        [
+          (dev.a.id_hash == pr.a.id_hash)
+          (load dev tupleA)
+          (load pr tupleA)
+        ];
+      expected = [
+        true
+        [ "dev" ]
+        [ "prod" ]
+      ];
+    };
+    # the kind moves, the tuple does not: it loads. A new identity key refuses it.
+    test-schema-drift = {
+      expr =
+        let
+          port = defaulted t.int 22;
+          k2 = kinds (
+            pinned
+            // {
+              options = pinned.options // {
+                inherit port;
+              };
+            }
+          ) ref;
+          k3 = kinds (withOptions (pinned.options // { inherit port; }) [
+            "name"
+            "addr"
+            "port"
+          ]) ref;
+          r2 = reg k2.host { a = A; };
+        in
+        [
+          (r2.a.id_hash != pr.a.id_hash)
+          (try (use { } k2 r2 (toHost tupleA)).name)
+          (try (use { } k3 (reg k3.host { a = A; }) (toHost tupleA)).name)
+        ];
+      expected = [
+        true
+        "a"
+        "REFUSED"
+      ];
+    };
+
+    # containers and refinements see the resolved member
+    test-containers = {
+      expr = [
+        (through (t.listOf ref) (r: [
+          r.a
+          r.b
+        ]) names)
+        (through (setOf ref) (r: [
+          r.a
+          r.b
+          r.a
+        ]) names)
+        (through (t.lazyAttrsOf ref) (r: { x = r.a; }) (x: x.x.name))
+        (through (t.attrsOf (t.listOf ref)) (r: { x = [ r.b ]; }) (x: names x.x))
+        (through (t.nullOr (t.listOf ref)) (r: null) (x: x))
+      ];
+      expected = [
+        [
+          "a"
+          "b"
+        ]
+        [
+          "a"
+          "b"
+        ]
+        "a"
+        [ "b" ]
+        null
+      ];
+    };
+    test-refinements-judge-the-member = {
+      expr =
+        let
+          one' = type: r: through type (_: r) (x: x.name or (names x));
+          hosts = reg k.host {
+            a = { };
+            b = { };
+          };
+          hasNoB = {
+            check = l: builtins.all (h: (if builtins.isString h then h else h.name or "") != "b") l;
+            message = "no b";
+          };
+          notEmptyName = {
+            check = h: h.name or "" != "";
+            message = "named";
+          };
+        in
+        [
+          (one' (refined ref notB) hosts.a)
+          (one' (refined ref notB) hosts.b)
+          (one' (refined (refined ref notB) notEmptyName) hosts.a)
+          (one' (refined (refined ref notB) notEmptyName) hosts.b)
+          (one' (refined (refined ref notEmptyName) notB) hosts.b)
+          (one' (t.listOf (refined ref notB)) [ hosts.a ])
+          (one' (t.listOf (refined ref notB)) [ hosts.b ])
+          (one' (refined (t.listOf ref) hasNoB) [ hosts.a ])
+          (one' (refined (t.listOf ref) hasNoB) [ hosts.b ])
+          (one' (t.listOf (refined (t.listOf ref) hasNoB)) [ [ hosts.b ] ])
+          (one' (refined (t.nullOr ref) {
+            check = h: h == null || h.name or "" == "a";
+            message = "only a";
+          }) hosts.a)
+        ];
+      expected = [
+        "a"
+        "REFUSED"
+        "a"
+        "REFUSED"
+        "REFUSED"
+        [ "a" ]
+        "REFUSED"
+        [ "a" ]
+        "REFUSED"
+        "REFUSED"
+        "a"
+      ];
+    };
+    # nested and mixed values: a saved record is found wherever it sits. Each shape is read twice,
+    # under a predicate that holds and one that fails.
+    test-refinements-over-nested-containers = {
+      expr =
+        let
+          stored = saved "host" { name = "a"; };
+          go =
+            holds: type: value: names:
+            let
+              kk = kinds tagged (
+                refined type {
+                  check = v: holds && builtins.typeOf v != "null";
+                  message = "m";
+                }
+              );
+              r = reg kk.host { a = { }; };
+            in
+            try (names (use { } kk r { host = value r; }));
+          both = type: value: names: [
+            (go true type value names)
+            (go false type value names)
+          ];
+          n = x: x.name;
+        in
+        [
+          (both (t.attrsOf ref) (_: { x = stored; }) (v: map n (builtins.attrValues v)))
+          (both (t.listOf (t.listOf ref)) (_: [ [ stored ] ]) (v: map (map n) v))
+          (both (t.listOf (t.attrsOf ref)) (_: [ { x = stored; } ]) (v: map (x: n x.x) v))
+          (both (t.listOf ref) (r: [
+            "a"
+            r.a
+            stored
+          ]) (map n))
+        ];
+      expected = [
+        [
+          [ "a" ]
+          "REFUSED"
+        ]
+        [
+          [ [ "a" ] ]
+          "REFUSED"
+        ]
+        [
+          [ "a" ]
+          "REFUSED"
+        ]
+        [
+          [
+            "a"
+            "a"
+            "a"
+          ]
+          "REFUSED"
+        ]
+      ];
+    };
+    # a hook is not offered the record, and `derive' answers the member
+    test-hook-never-sees-the-record = {
+      expr = [
+        (try (use { } k (hooked two) (read k (text k two.a))).name)
+        (try (use { } k (hooked two) { host = "a"; }).name)
+      ];
+      expected = [
+        "a"
+        "b"
+      ];
+    };
+    test-derive-answers-the-member = {
+      expr =
+        let
+          from =
+            opts: registry:
+            try
+              (use (
+                {
+                  derive = _: { u.host = (read k (text k two.a)).host; };
+                }
+                // opts
+              ) k registry { host = "b"; }).name;
+        in
+        [
+          (from { } two)
+          (from { } (hooked two))
+        ];
+      expected = [
+        "a"
+        "a"
+      ];
+    };
+    test-self-referential-registry = {
+      expr = [
+        (builtins.fromJSON self.written).a.peer
+        self.loaded.a.peer.name
+      ];
+      expected = [
+        (saved "host" { name = "b"; })
+        "b"
+      ];
+    };
+
+    # names that are not the registry's plain strings
+    test-caller-names = {
+      expr =
+        let
+          o = ty: {
+            nameOption = "caller";
+            extraModules = [
+              (
+                { name, ... }:
+                {
+                  options.name = genMerge.mkOption {
+                    type = ty;
+                    default = name;
+                  };
+                }
+              )
+            ];
+          };
+          r = regWith (o (t.either t.str t.int)) k.host {
+            a.tags = [ "A" ];
+            i.name = 3;
+          };
+          n = "${builtins.toFile "x" "y"}";
+          q = reg k.host { a.name = n; };
+        in
+        [
+          (tagsOf r)
+          (try (text k r.i))
+          ((use { } k q (read k (builtins.unsafeDiscardStringContext (text k q.a)))).name == n)
+        ];
+      expected = [
+        [ "A" ]
+        "REFUSED"
+        true
+      ];
+    };
+
+    # the README's explicit pair
+    test-readme-pair = {
+      expr =
+        let
+          readme = builtins.readFile ../../README.md;
+          fixture = builtins.readFile ../test-fixtures/saved-reference-pair.nix;
+          x = pairText "prod" pk pr.a;
+          dev = reg pk.host {
+            a = A // {
+              tags = [ "dev" ];
+            };
+          };
+          excluded = kinds (withOptions pinned.options [
+            "name"
+            "addr"
+            "token"
+          ]) ref;
+          reflected = kinds { inherit (pinned) options; } ref;
+          secret =
+            kk:
+            (reg kk.host {
+              a = A // {
+                token = throw "READ";
+              };
+            }).a;
+        in
+        [
+          (builtins.replaceStrings [ fixture ] [ "" ] readme != readme)
+          (builtins.fromJSON x).host
+          (pairLoad "prod" pk pr x).tags
+          (try (pairLoad "dev" pk dev x).tags)
+          # the file never holds the excluded value
+          (try (pairText "prod" excluded (secret excluded)))
+          (try (pairText "prod" reflected (secret reflected)))
+          (lib.hasInfix "token" (pairText "prod" pk (secret pk)))
+        ];
+      expected = [
+        true
+        (
+          saved "host" tupleA
+          // {
+            domain = "prod";
+          }
+        )
+        [ "prod" ]
+        "REFUSED"
+        "REFUSED"
+        "REFUSED"
+        false
+      ];
+    };
+  };
+}

@@ -1482,7 +1482,7 @@ codec = genSchema.mkCodec {
   # Optional: per-field overrides
   fields = {
     secret = { exclude = true; };
-    cluster = { encode = v: v.name; decode = v: v; };
+    endpoint = { encode = v: v.url; decode = url: { inherit url; }; };
     meta = {
       fields = {
         region = {};
@@ -1499,7 +1499,7 @@ The codec returns:
 
 ```nix
 {
-  encode        # instance → attrset (strips internals, encodes refs to names)
+  encode        # instance → attrset (strips internals, encodes refs as saved references)
   decode        # attrset → attrset (drops unknown fields, passes through known)
   encodeAll     # registry → attrsOf attrset (keeps a `name` that differs from its key)
   decodeAll     # attrsOf attrset → attrsOf attrset
@@ -1532,14 +1532,118 @@ codec.serialize toml config.hosts.igloo;
 - The registry functions (`encodeAll`, `decodeAll`, `serializeAll`, `deserializeAll`) keep a `name` that differs from its registry key, so the instance reloads under the same id. The value is written as it is, with no codec applied. `excludeFields = [ "name" ]` or `fields.name.exclude = true` drops it
 - A `name` in a loaded file **takes effect**: a hand-written one, which `decodeAll` used to ignore, now names the instance and so changes its id
 - A `name` your modules compute is stored like any other computed field. Exclude it when its option is `readOnly` with a default, or has an `apply` that is not idempotent: the stored value would be refused, or transformed again, on reload
-- Ref fields auto-encode to `v.name` (scalar), `map (v: v.name)` (listOf/setOf), with null-guard for nullOr
+- Ref fields auto-encode as saved references, one per target, through `nullOr`, `listOf`, `setOf`, `attrsOf` and `lazyAttrsOf` (see [Saved references](#saved-references))
 - `types` parameter registers codecs by NixOS type name — auto-wrapped through `nullOr`/`listOf`/`attrsOf`/`lazyAttrsOf`/`setOf`
 - `either`/`oneOf` fields dispatch to the matching branch's codec via `.check` (left-biased)
 - Custom `encode`/`decode` in `fields` overrides auto-detection
 - `fields.x = { fields = { ... }; }` recurses into submodule structure
 - `fields.x = { exclude = true; }` removes a field
 
-**Round-trip:** `decode` produces plain attrsets — ref fields return as strings. Resolution occurs when the decoded attrset enters an `mkInstanceRegistry` and passes through the existing ref coerce pipeline. A reference encodes as its referent's `name` and resolves by registry key, so a reference to an instance whose `name` differs from its key is refused on reload.
+**Round-trip:** `decode` produces plain attrsets; a ref field returns as its saved record, and the registry
+binding it enters resolves it.
+
+#### Saved references
+
+A codec saves a reference as data:
+
+```json
+{ "__reference": 1, "kind": "host", "fields": { "name": "igloo" } }
+```
+
+**What is saved by itself.** Only a target whose declared identity is `name` alone: the record holds nothing
+that the name did not already say. The declared identity is `_identity.keys` where it is set, and otherwise
+every kind-level `str`, `int`, `bool` and `float` option (with `name`), defaulted and `internal` ones
+included, unless marked `identity = false`. An `enum` or a `nullOr` option does not count as identity, so a
+host with `role = enum …` and `addr = nullOr str` is saved by its name, and a different host of the same name
+loads in its place. Any other target is refused at save, by field, before any of its values is read. So is a
+value with no identity description, such as a hand-built `{ name = "a"; }`.
+
+**What loads.** The registry binding compares the record with its members: the same kind, exactly the member's
+declared identity keys, and the same values. Any complete record works, whether a codec wrote it or you did;
+`name` is the instance's `name`, not the registry key, so a renamed key still loads. A missing, partial,
+malformed, wrong-kind or ambiguous record is refused by name, as is a bare string read through `decode`. An
+ordinary string or instance written in a configuration still selects as before. A refinement over the
+reference, and `derive`, see the member; a `coerce` hook is not called for a saved record.
+
+**Which registry answers.** The one you bind; a file never chooses or guesses a registry. Two registries can
+hold an equal identity with different content, and a file saved against one then loads the other's member.
+Where that must not happen, put a domain label in the file and check it on load, as below.
+
+**Several identifying fields.** Saving them is your decision, field by field. Give the referring field its own
+`encode` and `decode`; this is [`ci/test-fixtures/saved-reference-pair.nix`](ci/test-fixtures/saved-reference-pair.nix),
+which a test runs:
+
+```nix
+# A reference saved by several fields. `allow' names every value the file may hold, and it must be
+# exactly the target's identity; `domain' says which registry the file belongs to.
+{
+  kind,
+  allow,
+  domain,
+}:
+let
+  sorted = builtins.sort builtins.lessThan;
+in
+{
+  encode =
+    target:
+    let
+      keys = if target._identity.keys != [ ] then target._identity.keys else target._identityKeys;
+    in
+    if sorted keys != sorted allow then
+      throw "this ${kind} is identified by ${toString (sorted keys)}, and the file may hold ${toString (sorted allow)}"
+    else
+      {
+        __reference = 1;
+        inherit kind domain;
+        fields = builtins.listToAttrs (
+          map (f: {
+            name = f;
+            value = target.${f};
+          }) allow
+        );
+      };
+  decode =
+    saved:
+    if (saved.domain or null) != domain then
+      throw "saved in domain ${builtins.toJSON (saved.domain or null)}, read in domain ${domain}"
+    else
+      builtins.removeAttrs saved [ "domain" ];
+}
+```
+
+```nix
+codec = genSchema.mkCodec {
+  fields.host = import ./saved-reference-pair.nix {
+    kind = "host";
+    allow = [ "name" "addr" ];
+    domain = "prod";
+  };
+} config.schema.service;
+
+options.services = genSchema.mkInstanceRegistry { refs.host = config.hosts; } config.schema.service;
+```
+
+A host identified by anything outside `allow`, or by less than it, is refused before a value is read, so a
+`token` that identifies a host is never written unless you list it. No digest of an unlisted value is written
+either. A `nullOr` or list field maps `encode` and `decode` over its value. A separate `mkCodec` call's
+exclusions have no say here: the file holds what `allow` names.
+
+**What used to save and is now refused.** A target with any other identity option, even one with a single
+defaulted `addr`, saved as its bare name before and is refused now: write the pair above. Files holding bare
+names are refused on load: save them again from the original configuration, or, after checking which member is
+meant, write the record.
+
+**Two limits.** Loading reads the identity values of every member of the bound registry.
+
+- A member `name` (or another identity value) computed from a reference that this same registry resolves from
+  a saved record recurses uncatchably, with a deferred binding too. Compute that value from something else, or
+  write that reference as a registry key.
+- One member whose identity cannot be read (it throws, or declares a key it does not carry) refuses every
+  saved reference into that registry. Fix or remove that member.
+
+A registry whose refs point back at itself takes `deferred = true` (see
+[Deferred Coerce](#deferred-coerce-self-referential-registries)).
 
 ## API Reference
 
@@ -1765,7 +1869,7 @@ In caller mode:
   id. Name them, or pin `_identity.keys` without `name`. A pinned key set is the instance's own, and
   `identityHashForKind`, which recomputes over the kind's closed key set, does not see it: such an
   instance recomputes to a different id, or to `null` ("not this kind") when it carries no `name`.
-- **A reference serialises as its referent's string `name`.** `mkCodec` refuses any other referent by name
+- **A reference is saved with its referent's string `name`.** `mkCodec` refuses a referent with none by name
   at encode (`… the referenced value carries no string 'name' …`), and a declaration given by value must
   carry a string `name` to be located.
 

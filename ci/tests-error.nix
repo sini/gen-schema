@@ -7160,4 +7160,205 @@ in
         };
       };
     };
+
+  # SAVED REFERENCES: which refusal, and the two limits that are not refusals.
+  flake.testsError.saved-references =
+    let
+      t = genMerge.types;
+      opt = type: genMerge.mkOption { inherit type; };
+      ref = genSchema.declarationOf "host";
+      kinds =
+        host: type:
+        evalSchema { } [
+          {
+            config.schema.host = host;
+            config.schema.vm = host;
+            config.schema.use.options.host = opt type;
+          }
+        ];
+      reg =
+        kind: hosts:
+        (genMerge.evalModuleTree { } [
+          {
+            options.hosts = mkInstanceRegistry { } kind;
+            config.hosts = hosts;
+          }
+        ]).config.hosts;
+      codec = k: genSchema.mkCodec { } k.use;
+      enc = k: v: (codec k).json.serialize { host = v; };
+      use =
+        k: registry: host:
+        (genMerge.evalModuleTree { } [
+          {
+            options.uses = mkInstanceRegistry { refs.host = registry; } k.use;
+            config.uses.u.host = host;
+          }
+        ]).config.uses.u.host;
+      saved = kind: fields: {
+        __reference = 1;
+        inherit kind fields;
+      };
+      two = {
+        options.addr = opt t.str;
+      };
+      k = kinds { } ref;
+      k2 = kinds two ref;
+      r2 = reg k2.host { a.addr = "A"; };
+      tuple = {
+        name = "a";
+        addr = "A";
+      };
+      at = "gen-schema: ref field 'host' on kind 'use': ";
+      thrown = msg: {
+        type = "ThrownError";
+        msg = "^" + escapeRegex msg;
+      };
+      pair = import ./test-fixtures/saved-reference-pair.nix {
+        kind = "host";
+        allow = [
+          "name"
+          "addr"
+        ];
+        domain = "prod";
+      };
+      peers =
+        (evalSchema { } [
+          {
+            config.schema.host.options.peer = genMerge.mkOption {
+              type = t.nullOr ref;
+              default = null;
+            };
+          }
+        ]).host;
+      peered =
+        hosts:
+        let
+          e = genMerge.evalModuleTree { } [
+            (
+              { config, ... }:
+              {
+                options.hosts = mkInstanceRegistry {
+                  refs.peer = {
+                    instances = config.hosts;
+                    deferred = true;
+                  };
+                } peers;
+                config.hosts = hosts config.hosts;
+              }
+            )
+          ];
+        in
+        e.config.hosts;
+      loadPeer = {
+        a.peer = saved "host" { name = "b"; };
+        b = { };
+      };
+    in
+    {
+      test-save-names-the-identity-and-the-pair = {
+        expr = enc k2 (reg k2.host { a.addr = throw "READ"; }).a;
+        expectedError = thrown "gen-schema: codec: ref field 'host' on kind 'use': the host 'a' is identified by addr, name, and a reference is saved automatically only when `name' is its whole declared identity. Give this field its own encode and decode, naming each value that may be saved (README, \"Saved references\").";
+      };
+      test-save-of-a-value-without-identity = {
+        expr = enc k { name = "a"; };
+        expectedError = thrown "gen-schema: codec: ref field 'host' on kind 'use': the referenced value 'a' declares no identity";
+      };
+      test-bare-name-in-a-file = {
+        expr = ((codec k).json.deserialize ''{"host":"a"}'').host;
+        expectedError = thrown "gen-schema: codec: ref field 'host' on kind 'use': the bare name \"a\" is not a saved reference to host.";
+      };
+      test-missing = {
+        expr = (use k2 r2 (saved "host" (tuple // { addr = "Z"; }))).name;
+        expectedError = thrown "${at}the saved reference to host (fields addr, name) matches no entry of the bound registry";
+      };
+      test-ambiguous = {
+        expr =
+          (use k2 (reg k2.host {
+            a.addr = "A";
+            z = {
+              name = "a";
+              addr = "A";
+            };
+          }) (saved "host" tuple)).name;
+        expectedError = thrown "${at}the saved reference to host (fields addr, name) matches 2 entries (a, z).";
+      };
+      test-wrong-kind = {
+        expr = (use k2 r2 (saved "vm" tuple)).name;
+        expectedError = thrown "${at}the saved reference is to a vm, and this field refers to a host";
+      };
+      test-wrong-registry = {
+        expr = (use k2 (reg k2.vm { a.addr = "A"; }) (saved "host" tuple)).name;
+        expectedError = thrown "${at}the saved reference to host (fields addr, name) was looked up in a registry of another kind.";
+      };
+      test-malformed = {
+        expr = (use k2 r2 (saved "host" { })).name;
+        expectedError = thrown "${at}malformed saved reference.";
+      };
+      test-refinement-over-the-member = {
+        expr =
+          let
+            kk = kinds two (
+              genSchema.refined ref {
+                check = h: h.addr or "A" != "A";
+                message = "not A";
+              }
+            );
+          in
+          (use kk (reg kk.host { a.addr = "A"; }) (saved "host" tuple)).name;
+        expectedError = thrown "${at}not A";
+      };
+      test-pair-refuses-an-unlisted-identity-before-reading-it = {
+        expr =
+          let
+            kk = kinds {
+              options = {
+                addr = opt t.str;
+                token = opt t.str;
+              };
+            } ref;
+          in
+          pair.encode
+            (reg kk.host {
+              a = {
+                addr = throw "READ";
+                token = throw "READ";
+              };
+            }).a;
+        expectedError = thrown "this host is identified by addr name token, and the file may hold addr name";
+      };
+      test-pair-refuses-another-domain = {
+        expr = pair.decode (saved "host" tuple // { domain = "dev"; });
+        expectedError = thrown "saved in domain \"dev\", read in domain prod";
+      };
+      test-an-unreadable-member-refuses-every-load = {
+        expr =
+          (use k2 (reg k2.host {
+            a.addr = "A";
+            b.addr = throw "BROKEN";
+          }) (saved "host" tuple)).name;
+        expectedError = thrown "BROKEN";
+      };
+      # Limit (ADR-0025 item 1): a member name computed from a reference that the same registry
+      # resolves from a saved record. The control writes the reference as a key.
+      test-a-name-computed-from-a-loaded-reference-aborts = {
+        expr = (peered (r: loadPeer // { c.name = "${r.a.peer.name}-x"; })).a.peer.name;
+        expectedError = {
+          type = "EvalError";
+          msg = "infinite recursion encountered";
+        };
+      };
+      test-the-same-name-from-a-written-key-reads = {
+        expr =
+          (peered (
+            r:
+            loadPeer
+            // {
+              a.peer = "b";
+              c.name = "${r.a.peer.name}-x";
+            }
+          )).a.peer.name;
+        expected = "b";
+      };
+    };
+
 }

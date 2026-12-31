@@ -23,6 +23,7 @@
   isCanonicalOf,
   declarationForm,
   refinedLib,
+  getRefKind,
 }:
 let
   # WHO DECLARES AN INSTANCE'S `name` OPTION, an explicit ownership choice on both doors.
@@ -249,18 +250,125 @@ let
   mkCoerceChain =
     settled: field: kind: registry: customCoerce: type:
     let
-      resolve =
-        prelude.identifierOf
-          {
-            hint = "name";
-            form = declarationForm;
-          }
-          {
-            entries = registry;
-            isCanonical = isCanonicalOf registry;
-          }
-          "gen-schema: ref field '${field}' on kind '${kind}'";
+      # One thunk holds both resolvers: a binding that no value reaches builds neither.
+      resolvers =
+        let
+          door = "gen-schema: ref field '${field}' on kind '${kind}'";
+          byValue =
+            prelude.identifierOf
+              {
+                hint = "name";
+                form = declarationForm;
+              }
+              {
+                entries = registry;
+                isCanonical = isCanonicalOf registry;
+              }
+              door;
 
+          target = getRefKind type;
+          # A saved value is compared as data. A string's context does not take part, and an int is
+          # filed with the float it equals; `==` below decides.
+          primitive =
+            x:
+            let
+              t = builtins.typeOf x;
+            in
+            t == "string" || t == "int" || t == "float" || t == "bool" || t == "null";
+          fileAs =
+            tuple:
+            builtins.unsafeDiscardStringContext (
+              builtins.toJSON (builtins.mapAttrs (_: x: if builtins.isInt x then x + 0.0 else x) tuple)
+            );
+          # A member's identity as it declares it: the keys `id_hash` mints over, and their values. A key
+          # outside the closed set, or one with no value, is refused by `id_hash` in its own words.
+          tupleOf =
+            k:
+            let
+              c = registry.${k};
+              keys = if c._identity.keys != [ ] then c._identity.keys else c._identityKeys;
+            in
+            if builtins.all (f: builtins.elem f c._identityKeys && c ? ${f}) keys then
+              prelude.genAttrs keys (f: c.${f})
+            else
+              builtins.seq c.id_hash (
+                throw "${door}: registry member '${k}' declares an identity it does not carry"
+              );
+          # One index per binding, built at the first saved reference. It reads every member's identity
+          # values and nothing else of theirs.
+          index = builtins.groupBy (k: fileAs (tupleOf k)) (
+            builtins.filter (k: builtins.all primitive (builtins.attrValues (tupleOf k))) (
+              builtins.attrNames registry
+            )
+          );
+          stored =
+            v:
+            if
+              !(
+                builtins.attrNames v == [
+                  "__reference"
+                  "fields"
+                  "kind"
+                ]
+                && v.__reference == 1
+                && builtins.isString v.kind
+                && builtins.isAttrs v.fields
+                && v.fields != { }
+                && builtins.all primitive (builtins.attrValues v.fields)
+              )
+            then
+              throw "${door}: malformed saved reference. It is { __reference = 1; kind; fields; }, with `fields' a non-empty set of strings, numbers, booleans or nulls."
+            else if v.kind != target then
+              throw "${door}: the saved reference is to a ${v.kind}, and this field refers to a ${target}"
+            else
+              let
+                want = v.fields;
+                names = builtins.attrNames want;
+                keys = builtins.filter (k: tupleOf k == want) (index.${fileAs want} or [ ]);
+                hit = builtins.head keys;
+                what = "the saved reference to ${target} (fields ${builtins.concatStringsSep ", " names})";
+              in
+              if keys == [ ] then
+                throw "${door}: ${what} matches no entry of the bound registry with exactly these identity keys and values. Bind the registry the file was saved from, restore the entry, or save again."
+              else if builtins.length keys > 1 then
+                throw "${door}: ${what} matches ${toString (builtins.length keys)} entries (${builtins.concatStringsSep ", " keys}). Remove one, or make an identity value differ, and save again."
+              else if !(prelude.hasPrefix "${target}:" registry.${hit}.id_hash) then
+                throw "${door}: ${what} was looked up in a registry of another kind. Correct refs.${field}."
+              else
+                hit;
+        in
+        {
+          inherit byValue stored;
+        };
+
+      # A refinement over a reference judges the member a saved reference resolves to; the type passed
+      # the record by (`refined.nix`, `holdsStored`). Inner refinements first, stopping at the first
+      # that fails, as `verify` does.
+      judge =
+        t: out:
+        let
+          all = ty: if ty ? __schema then all ty.__schema.baseType ++ ty.__schema.refinements else [ ];
+          first =
+            rs:
+            if rs == [ ] then
+              out
+            else
+              let
+                r = builtins.head rs;
+              in
+              if
+                builtins.addErrorContext "gen-schema: refined: while checking the refinement \"${r.message}\"" (
+                  r.check out
+                )
+              then
+                first (builtins.tail rs)
+              else
+                throw "gen-schema: ref field '${field}' on kind '${kind}': ${r.message}";
+        in
+        first (all t);
+
+      # A saved reference is the record a codec writes: it carries `__reference' and no `id_hash'.
+      # Tested inline at each site, so an ordinary reference pays no call.
       defaultCoerce =
         v:
         if builtins.isString v then
@@ -268,14 +376,19 @@ let
             registry.${v}
           else
             throw "gen-schema: ref field '${field}' on kind '${kind}': reference '${v}' not found in instance registry (available: ${builtins.concatStringsSep ", " (builtins.attrNames registry)})"
+        else if v ? __reference && !(v ? id_hash) then
+          registry.${resolvers.stored v}
         else
-          registry.${resolve v};
+          registry.${resolvers.byValue v};
 
       # Scalar leaf: custom coerce receives the default result (lazy) and raw value.
       # Throws if custom coerce returns a list in scalar context.
       mkLeafCoerce =
-        v:
-        if customCoerce == null then
+        t: v:
+        # A hook never sees the saved record: it already names one member.
+        if v ? __reference && !(v ? id_hash) then
+          judge t (defaultCoerce v)
+        else if customCoerce == null then
           defaultCoerce v
         else if settled && builtins.isAttrs v then
           v
@@ -291,8 +404,10 @@ let
       # List-element leaf: custom coerce receives [ defaultResult ] and raw value.
       # Returns a list (1→many expansion supported).
       mkListCoerce =
-        v:
-        if customCoerce == null then
+        t: v:
+        if v ? __reference && !(v ? id_hash) then
+          [ (judge t (defaultCoerce v)) ]
+        else if customCoerce == null then
           [ (defaultCoerce v) ]
         else if settled && builtins.isAttrs v then
           [ v ]
@@ -312,13 +427,20 @@ let
       go =
         t:
         if isRefLeaf t then
-          mkLeafCoerce
+          mkLeafCoerce t
+        else if t ? __schema then
+          # A refinement over a container: the container is coerced as usual, then judged if the raw
+          # value held a saved record.
+          let
+            inside = go (builtins.removeAttrs t [ "__schema" ]);
+          in
+          v: if refinedLib.holdsStored v then judge t (inside v) else inside v
         else
           let
             et = elemTypeOf t;
           in
           if et == null then
-            mkLeafCoerce
+            mkLeafCoerce t
           else
             let
               inner = go et;
@@ -354,13 +476,18 @@ let
       goList =
         t:
         if isRefLeaf t then
-          mkListCoerce
+          mkListCoerce t
+        else if t ? __schema then
+          let
+            whole = go t;
+          in
+          v: [ (whole v) ]
         else
           let
             et = elemTypeOf t;
           in
           if et == null then
-            v: [ (mkLeafCoerce v) ]
+            v: [ (mkLeafCoerce t v) ]
           else
             let
               inner = go et;

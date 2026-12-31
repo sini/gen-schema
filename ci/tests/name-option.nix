@@ -124,8 +124,18 @@ let
       internal = opt.internal or false;
     };
   # A service reaching h1 by reference, through the bound route.
-  refEval =
-    route: o: hostDefs: target:
+  refEval = refEvalOf schema;
+  # `addr' outside the identity: `name' alone identifies a host, so a codec saves a reference itself.
+  schemaByName = evalSchema { } [
+    {
+      config.schema.host.options.addr = M.mkOption { type = M.types.str; } // {
+        identity = false;
+      };
+      config.schema.service.options.host = M.mkOption { type = declarationOf "host"; };
+    }
+  ];
+  refEvalOf =
+    schema: route: o: hostDefs: target:
     let
       ev = M.evalModuleTree { } [
         {
@@ -717,10 +727,13 @@ let
       };
     };
 
-    # E2 · a reference to a caller-mode instance with a string `name` encodes as that string, as E1's.
+    # E2 · a reference to a caller-mode instance with a string `name` is saved under that string.
     "test-e2-codec-caller-string-name-${route}" = {
-      expr = (codec.encode (refEval route (caller [ nm ]) two "h1").services.s1).host;
-      expected = "h1";
+      expr =
+        ((mkCodec { } schemaByName.service).encode
+          (refEvalOf schemaByName route (caller [ nm ]) two "h1").services.s1
+        ).host.fields;
+      expected.name = "h1";
     };
     # E3/E4 · a referent whose `name` is not a string, or absent, is refused at encode, catchably.
     "test-e3-codec-non-string-name-refused-${route}" = {

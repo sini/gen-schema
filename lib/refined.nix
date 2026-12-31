@@ -324,6 +324,9 @@ let
       # base are unchanged, and a gen base is copied as it is.
       copied = if baseType ? typeMergeRel then baseType else merge.mkOptionType baseType;
 
+      # whether this refinement is over a reference, at any depth: once per type, never per value
+      refersTo = holdsReference baseType;
+
       result =
         # forced with the type: the shape refusal is not left to the first reader of `normalized`
         assert builtins.isList normalized;
@@ -400,7 +403,13 @@ let
                   else
                     r.message;
               in
-              if baseReason != null then baseReason else firstFailing 0;
+              if baseReason != null then
+                baseReason
+              # a saved reference is judged once resolved (`instance.nix`), never as the record
+              else if (builtins.isAttrs v || builtins.isList v) && refersTo && holdsStored v then
+                null
+              else
+                firstFailing 0;
             # No `check` is stated: gen-merge derives the published `check` and its witness from `verify`
             # (`exportType`, "check <- verify"), so the domain is stated once.
             __schema = {
@@ -438,6 +447,31 @@ let
         );
     in
     result;
+
+  # Whether a type is a reference or carries one.
+  holdsReference =
+    t:
+    (t.refKind or null) != null
+    || (
+      let
+        e = merge.importedCarried "element" t;
+      in
+      e != null && holdsReference e
+    );
+
+  # Whether a value at a reference position holds a saved reference not yet resolved. References
+  # written as strings or instances are answered by primitives alone, at no call per element.
+  holdsStored =
+    v:
+    if builtins.isAttrs v then
+      !(v ? id_hash) && (v ? __reference || holdsAmong (builtins.attrValues v))
+    else
+      builtins.isList v && holdsAmong v;
+  isInstance = builtins.hasAttr "id_hash";
+  holdsAmong =
+    es:
+    !(builtins.all isInstance (builtins.filter builtins.isAttrs es) && !builtins.any builtins.isList es)
+    && builtins.any holdsStored es;
 
   getRefinements = type: if type ? __schema then type.__schema.refinements else [ ];
 
@@ -555,6 +589,7 @@ in
     isRefined
     checkRefinements
     carriesModuleSet
+    holdsStored
     ;
   types.refined = mkRefinedType;
 }
