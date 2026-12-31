@@ -452,8 +452,8 @@ let
           # value as written, or on the coerced value where it holds a saved record. A container with
           # a `lazyAttrsOf` in it is not scanned: the refinement reads a view that turns a saved record
           # into its member where, and only where, it reads that entry. What `derive` returns
-          # (`settled`) is judged only for a saved record in a list, and never scanned for one where
-          # an attribute set would have to be read.
+          # (`settled`) is judged only where it holds a saved record: in a list by scanning it, under
+          # an attribute set when the record is read.
           let
             inside = go (builtins.removeAttrs t [ "__schema" ]);
             has =
@@ -483,7 +483,27 @@ let
             seen = view t;
           in
           if settled && has isAttrsOf t then
-            inside
+            # Each saved record is judged when it is read, on the view, so nothing is read for it.
+            v:
+            let
+              holds = judge t (seen v);
+              marked =
+                ty:
+                if isRefLeaf ty then
+                  x: if builtins.isAttrs x && x ? __reference && !(x ? id_hash) then builtins.seq holds x else x
+                else
+                  let
+                    e = marked (elemTypeOf ty);
+                  in
+                  x:
+                  if builtins.isList x then
+                    map e x
+                  else if builtins.isAttrs x then
+                    builtins.mapAttrs (_: e) x
+                  else
+                    x;
+            in
+            inside (marked t v)
           else if has (ty: (ty.name or "") == "lazyAttrsOf") t then
             v:
             if builtins.isAttrs v && v != { } || builtins.isList v && v != [ ] then

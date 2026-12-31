@@ -527,6 +527,190 @@ in
         "REFUSED"
       ];
     };
+    # a member already ruled out is read no further: another first value, or another key set
+    test-ruled-out-members-are-not-read = {
+      expr =
+        let
+          three = kinds (withOptions {
+            addr = opt t.str;
+            token = opt t.str;
+          } [ ]) ref;
+          nameless = kinds (withOptions
+            {
+              addr = opt t.str;
+              token = opt t.str;
+            }
+            [
+              "addr"
+              "token"
+            ]
+          ) ref;
+          go =
+            kk: members: fields:
+            (use { } kk (reg kk.host members) (toHost fields)).addr;
+          want = {
+            addr = "A";
+            token = "T";
+          };
+        in
+        [
+          (go three {
+            a = want;
+            b = {
+              name = "a";
+              addr = "other";
+              token = throw "READ";
+            };
+          } (want // { name = "a"; }))
+          (go nameless {
+            a = want;
+            b = {
+              addr = "B";
+              token = throw "READ";
+            };
+          } want)
+          (go three {
+            a = want;
+            b = {
+              addr = throw "READ";
+              _identity.keys = [ "addr" ];
+            };
+          } (want // { name = "a"; }))
+        ];
+      expected = lib.replicate 3 "A";
+    };
+    # outside a registry binding the type's own merge judges a container of references
+    test-unbound-containers-are-judged = {
+      expr =
+        let
+          never =
+            type: check:
+            refined type {
+              inherit check;
+              message = "m";
+            };
+          instance =
+            type: value:
+            (genMerge.evalModuleTree { } [
+              {
+                options.u = opt (t.attrsOf (genSchema.mkInstanceType { } (kinds tagged type).use));
+                config.u.a.host = value;
+              }
+            ]).config.u.a.host;
+          lazy = never (t.lazyAttrsOf ref) (v: v ? a);
+        in
+        [
+          (try (
+            builtins.attrNames
+              (genMerge.evalModuleTree { } [
+                {
+                  options.x = opt lazy;
+                  config.x.z = "z";
+                }
+              ]).config.x
+          ))
+          (try (builtins.attrNames (instance lazy { z = "z"; })))
+          (try (
+            builtins.length (
+              instance (never (t.listOf ref) (v: builtins.length v < 2)) [
+                "a"
+                "b"
+              ]
+            )
+          ))
+          (try (instance (never (t.listOf (t.listOf ref)) (v: v == [ ])) [ [ ] ]))
+        ];
+      expected = lib.replicate 4 "REFUSED";
+    };
+    # a saved record that `derive' returns under an attribute set is judged when it is read
+    test-derived-records-are-judged = {
+      expr =
+        let
+          rec' = name: saved "host" { inherit name; };
+          go =
+            opts: type: check: patch:
+            let
+              kk = kinds tagged (
+                refined type {
+                  inherit check;
+                  message = "m";
+                }
+              );
+              r = reg kk.host {
+                a = { };
+                b = { };
+              };
+            in
+            use ({ derive = _: { u.host = patch r; }; } // opts r) kk r { host = { }; };
+          plain = _: { };
+          hooked' = r: {
+            refs.host = {
+              instances = r;
+              coerce = _: _: r.b;
+            };
+          };
+          notBx = v: !(v ? x) || v.x.name != "b";
+          aa = t.attrsOf ref;
+          ll = t.lazyAttrsOf ref;
+          x = type: patch: try (go plain type notBx patch).x.name;
+          unread = first: _: {
+            x = first;
+            z = throw "UNREAD";
+          };
+        in
+        [
+          (x aa (_: {
+            x = rec' "b";
+          }))
+          (x ll (_: {
+            x = rec' "b";
+          }))
+          (try
+            (go hooked' aa notBx (_: {
+              x = rec' "b";
+            })).x.name
+          )
+          (x aa (unread (rec' "b")))
+          (x ll (unread (rec' "b")))
+          (x aa (unread (rec' "a")))
+          (x ll (unread (rec' "a")))
+          (x aa (r: unread r.a r))
+          (x aa (r: {
+            x = r.b;
+          }))
+          (try (builtins.attrNames (go plain aa notBx (unread (rec' "b")))))
+          (try
+            (go plain aa notBx (r: {
+              x = rec' "b";
+              y = r.a;
+            })).y.name
+          )
+          (try
+            (builtins.head
+              (go plain (t.attrsOf (t.listOf ref)) (v: builtins.all (h: h.name != "b") (v.x or [ ])) (_: {
+                x = [ (rec' "b") ];
+              })).x
+            ).name
+          )
+        ];
+      expected = [
+        "REFUSED"
+        "REFUSED"
+        "REFUSED"
+        "REFUSED"
+        "REFUSED"
+        "a"
+        "a"
+        "a"
+        "b"
+        [
+          "x"
+          "z"
+        ]
+        "a"
+        "REFUSED"
+      ];
+    };
     # equal identity in two registries: the bound one answers
     test-bound-registry-decides = {
       expr =

@@ -341,6 +341,20 @@ let
         in
         go baseType;
 
+      # whether that reference is bound by a registry
+      boundRef =
+        let
+          go =
+            t:
+            t.isBoundRef or (
+              let
+                e = merge.importedCarried "element" t;
+              in
+              e != null && go e
+            );
+        in
+        go baseType;
+
       result =
         # forced with the type: the shape refusal is not left to the first reader of `normalized`
         assert builtins.isList normalized;
@@ -430,6 +444,18 @@ let
                 null
               else
                 firstFailing 0;
+            # A non-empty container of references is left to the registry binding above. Outside one no
+            # coerce judges it, so its own merge does; a bound field merges by the bound type.
+            ${if (baseType.refKind or null) == null && refersTo && !boundRef then "merge" else null} =
+              loc: defs:
+              let
+                out = copied.merge loc defs;
+                bad = builtins.filter (r: !(r.check out)) normalized;
+              in
+              if (builtins.isAttrs out && out != { } || builtins.isList out && out != [ ]) && bad != [ ] then
+                throw "gen-schema: ${merge.showOption loc}: ${(builtins.head bad).message}"
+              else
+                out;
             # No `check` is stated: gen-merge derives the published `check` and its witness from `verify`
             # (`exportType`, "check <- verify"), so the domain is stated once.
             __schema = {
