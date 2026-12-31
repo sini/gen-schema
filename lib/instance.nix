@@ -898,9 +898,10 @@ let
                       else
                         binding.coerce
                     ) key type;
-                    judged = saved.derived at kind (v: members.${key v}) type (
-                      if extraModules == [ ] then saved.alone (bindRefType at kind type) type else null
-                    ) instanceOptions.${field};
+                    # A container that the binding does not walk is refused where its entry is read, not here.
+                    bound = builtins.tryEval (saved.alone (bindRefType at kind type) type);
+                    alone = if extraModules == [ ] && bound.success then bound.value else null;
+                    judged = saved.derived at kind (v: members.${key v}) type alone instanceOptions.${field};
                   in
                   if binding.coerce or null != null then coerce else v: coerce (judged v)
                 ) refs;

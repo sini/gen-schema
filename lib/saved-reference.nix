@@ -206,10 +206,10 @@ in
   isMarked = v: v ? id_hash && mark != null && builtins.unsafeGetAttrPos "id_hash" v == mark;
   unmarked = member: member // { inherit (member) id_hash; };
 
-  # The kind's type, bound, as the ONE judge of its field, or `null'. The binding declares the field a second time, and
-  # gen-merge asks each declaration's type of every definition on its own. Where the kind's type is its constructors'
-  # and refinements' alone (`asks'), the binding's type is that same type. With no other declaration it judges as a type declared once does:
-  # the settled value, whole, however many modules define it (ADR-0039).
+  # The kind's type, bound, as the ONE judge of its field, or `null'. The binding declares the field a second time,
+  # and gen-merge asks each declaration's type of every definition on its own. Where the kind's type is only its
+  # constructors and refinements (`asks'), the binding's type is that same type. With no other declaration it judges
+  # as a type declared once does: the settled value, whole, however many modules define it (ADR-0039).
   alone =
     bound: type:
     let
@@ -225,9 +225,9 @@ in
 
   # THE SETTLED VALUE OF A BOUND FIELD: `option' is the evaluated option, whose type is every declaration's, joined.
   # That type folds and judges the option's own definitions, each saved reference in them already its member. `raw'
-  # is the engine's fold of the same definitions as written. It answers where a definition still carries a property, which
-  # the type refuses, and where the one type there is asks nothing that tells a record from its member: the coercion
-  # then resolves the record. Elsewhere it is not read.
+  # is the engine's fold of the same definitions as written. It answers where a definition still carries a property,
+  # which the type refuses, and where the one type there is asks nothing that tells a record from its member: the
+  # coercion then resolves the record. Elsewhere it is not read.
   settled =
     member: alone: option: raw:
     let

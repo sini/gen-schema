@@ -145,6 +145,11 @@ let
         "listOf"
         "uniq"
       ]
+      # and here where the entry is read
+      [
+        "attrsOf"
+        "uniq"
+      ]
     ];
   shapes = map (c: [ c ]) (builtins.attrNames constructors) ++ pairs;
 

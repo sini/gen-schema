@@ -29,6 +29,10 @@
     refused = 208;
     served = 432;
   };
+  test-attrsOf-of-uniq = {
+    refused = 568;
+    served = 72;
+  };
   test-coercedTo = {
     refused = 105;
     served = 0;
