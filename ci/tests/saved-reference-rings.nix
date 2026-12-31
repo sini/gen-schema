@@ -889,13 +889,17 @@ let
           b = edited;
         };
       };
-      # THE LIMIT that the README names: entries exchanged between two registries, each as its registry made it, under
-      # the same keys. Nothing tells them apart but opening one, so the entry at the saved name is served.
-      exchanged = {
-        exchanged-by-union = A // removeAttrs O [ "a" ];
-        exchanged-by-intersection = A // builtins.intersectAttrs { b = null; } O;
-        removed-and-put-back-from-another = removeAttrs A [ "b" ] // removeAttrs O [ "a" ];
-      };
+      # KNOWN GAP den-hoag-cross-maker-same-key-ambiguity-qb4xg, a fault and no contract: entries exchanged between two
+      # registries, each as its registry made it, under the same keys. Nothing yet tells them apart without opening
+      # one, so the second member is missed. These cells hold today's answer. When the gap closes, a saved reference is
+      # refused here, and they belong with `changed'.
+      exchanged =
+        lib.mapAttrs' (name: lib.nameValuePair "known-gap-cross-maker-same-key-ambiguity-qb4xg-${name}")
+          {
+            by-union = A // removeAttrs O [ "a" ];
+            by-intersection = A // builtins.intersectAttrs { b = null; } O;
+            removed-and-put-back = removeAttrs A [ "b" ] // removeAttrs O [ "a" ];
+          };
       cellsOf =
         saved:
         lib.mapAttrs' (

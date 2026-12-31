@@ -1080,6 +1080,8 @@ let
       # ★ THE OBLIGATION ON EVERY FUTURE STAGE: preserve the name set. A stage that DROPS a name
       # turns that element's read into an `attribute '…' missing` that `tryEval` does not catch;
       # a stage that ADDS one is dropped here silently.
+      # Every registry puts its entries at one source position (`saved.made'), one with no strict check too: whether it
+      # has one is read off the kind, and the name set is answered without the kind.
       apply =
         instances:
         let

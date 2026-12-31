@@ -1716,14 +1716,23 @@ No entry stands at `n`, so every host is read, `a` included, whose check is runn
 (`peer = config.hosts.k`) recurses there too; the key (`peer = "k"`) serves. Give the member a key equal to its name,
 or put `lazy = true` on the refinement of the referring field.
 
+**Known fault: one ambiguity is not seen yet.** Two members with one identity must refuse the load. Where an entry of
+one registry stands in for the entry of another under the same key, both registries have a strict refinement, and both
+entries are as their registries made them, the second member is missed and the load answers in silence:
+
+```nix
+# `hosts` and `others` both hold `a` and `b`, and `others.b` is named `a`
+refs.peer = hosts // removeAttrs others [ "a" ];  # a saved `a` loads `hosts.a`; it should be refused
+refs.peer = hosts;                                # bind the made registry itself: judged whole
+```
+
+This is a fault and not a rule to rely on. A union that adds a key, and an entry that you write or change yourself, are
+judged whole, and a second member in them is refused.
+
 **Limits.**
 
 - A member whose required identity field is computed from the result of resolving this very reference in the
   same registry recurses uncatchably, with a deferred binding too. Declare that field independently.
-- Entries exchanged between two registries under the same keys are not seen. After
-  `refs.x = hosts // removeAttrs others [ "a" ]`, where both registries hold `a` and `b`, have a strict refinement,
-  and `others.b` is named `a`, a saved `a` loads `hosts.a` and the second one is not reported. An entry that you write
-  or change yourself, and a join that adds a key, are seen.
 - Where another declaration of a **deferred** field states an `apply`, in the kind or in `extraModules`, a saved
   reference is refused by name: the `apply` would be given the record. Move it to an option that reads the field, or
   write the member's key.
