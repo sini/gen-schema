@@ -165,9 +165,9 @@ let
     in
     go;
 
-  # What a type asks of its value beyond its containers and references: `null' where a part of it is not its
-  # constructor's own, so that nothing here can say; else whether it carries a refinement. `bound' is the type the
-  # binding rebuilt from the same constructors and refinements. A part that a wrapper replaced (`addCheck', a `//'
+  # What a type asks of its value beyond its containers and references: `null' where its `check' or `verify' is not
+  # its constructor's own, so that nothing here can say; else whether it carries a refinement. `bound' is the type
+  # the binding rebuilt from the same constructors and refinements. One that a wrapper replaced (`addCheck', a `//'
   # copy, a meet of several declarations) stands at another place in the source than the constructor's. A foreign
   # container is compared with what its own functor builds, since the binding builds a gen one in its place.
   asks =
@@ -182,7 +182,7 @@ let
           t.functor.type t.functor.payload;
       same = part: builtins.unsafeGetAttrPos part t == builtins.unsafeGetAttrPos part twin;
     in
-    if !(same "check" && same "verify" && same "merge" && same "mergeDefs") then
+    if !(same "check" && same "verify") then
       null
     else if t ? __schema then
       if asks t.__schema.baseType bound.__schema.baseType == null then null else true
@@ -207,8 +207,8 @@ in
   unmarked = member: member // { inherit (member) id_hash; };
 
   # The kind's type, bound, as the ONE judge of its field, or `null'. The binding declares the field a second time, and
-  # gen-merge asks each declaration's type of every definition on its own. Where the parts of the kind's type are its
-  # constructors' own, the binding's type is that same type. With no other declaration it judges as a type declared once does:
+  # gen-merge asks each declaration's type of every definition on its own. Where the kind's type is its constructors'
+  # and refinements' alone (`asks'), the binding's type is that same type. With no other declaration it judges as a type declared once does:
   # the settled value, whole, however many modules define it (ADR-0039).
   alone =
     bound: type:
@@ -225,9 +225,9 @@ in
 
   # THE SETTLED VALUE OF A BOUND FIELD: `option' is the evaluated option, whose type is every declaration's, joined.
   # That type folds and judges the option's own definitions, each saved reference in them already its member. `raw'
-  # is the engine's fold of the same definitions as written. It answers where nothing is defined, where a definition
-  # still carries a property, which the type refuses, and where the one type there is asks nothing that tells a
-  # record from its member: the coercion then resolves the record. Elsewhere it is not read.
+  # is the engine's fold of the same definitions as written. It answers where a definition still carries a property, which
+  # the type refuses, and where the one type there is asks nothing that tells a record from its member: the coercion
+  # then resolves the record. Elsewhere it is not read.
   settled =
     member: alone: option: raw:
     let
@@ -237,16 +237,16 @@ in
       type = if sole then alone.type else option.type;
       place = withMembers member type;
     in
-    if sole && !alone.asked || defs == [ ] || builtins.any (d: d.value ? _type) defs then
+    if sole && !alone.asked || builtins.any (d: d.value ? _type) defs then
       raw
     else
       merge.mergeDefs option.loc type (map (d: d // { value = place d.value; }) defs);
 
   # What `derive' returns is no definition, and a member it returns by value nobody judges. A saved reference in it is
-  # judged when it is read: at each step down to it, the kind's `type', the type of every declaration in `option' and
-  # their join are asked of the value with its members in place. One of them alone would not do: the join of a
-  # nixpkgs container answers yes for a declaration that says no, beside an entry that throws. Where one
-  # type is `alone' and asks nothing, the value is left as it is.
+  # judged when it is read: at each step down to it, the type of every declaration in `option' is asked of the value
+  # with its members in place. `type' is the kind's own, which the coercion walks too. Their join would not do: that
+  # of a nixpkgs container answers yes for a declaration that says no, beside an entry that throws. Where one type
+  # is `alone' and asks nothing, the value is left as it is.
   derived =
     field: kind: member: type: alone: option:
     let
@@ -280,10 +280,7 @@ in
     in
     if alone == null || alone.asked then
       go type (
-        [
-          type
-          option.type
-        ]
+        [ type ]
         ++ builtins.concatMap (o: if o.declaration ? type then [ o.declaration.type ] else [ ]) (
           option.overridden or [ ]
         )

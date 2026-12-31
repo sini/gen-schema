@@ -253,6 +253,10 @@ let
                 a
               ];
               ordered = lib.mkBefore a;
+              defined = lib.mkDefinition {
+                file = "f";
+                value = a;
+              };
             }
           ))
           (try (bound type { x = lib.mkForce b; }))
@@ -286,6 +290,7 @@ let
           forced = "a";
           merged = "a";
           ordered = "a";
+          defined = "a";
         }
         "REFUSED"
         [
@@ -305,51 +310,75 @@ let
     deferred = {
       expr =
         let
-          type = only (v: builtins.all (h: h != null && (h.name or h) != "b") v) (t.listOf ref);
-          r =
-            x:
+          type = only (v: builtins.all (h: (h.name or h) != "b") v) (t.listOf ref);
+          with' =
+            options: x:
             (genMerge.evalModuleTree { } [
               (
                 { config, ... }:
                 {
                   options.r =
                     mkInstanceRegistry
-                      {
-                        refs.x = {
-                          instances = config.r;
-                          deferred = true;
-                        };
-                      }
+                      (
+                        {
+                          refs.x = {
+                            instances = config.r;
+                            deferred = true;
+                          };
+                        }
+                        // options
+                      )
                       (evalSchema { } [
                         {
-                          config.schema.host.options.x = genMerge.mkOption {
-                            inherit type;
-                            default = [ ];
+                          config.schema.host = {
+                            options.x = genMerge.mkOption {
+                              inherit type;
+                              default = [ ];
+                            };
+                            options.token = genMerge.mkOption {
+                              type = t.str;
+                              default = "none";
+                            };
+                            config._identity.keys = [ "name" ];
                           };
                         }
                       ]).host;
                   config.r = {
                     a = { inherit x; };
                     b = { };
-                    c.x = [ a ];
+                    c = {
+                      x = [ a ];
+                      token = secret;
+                    };
                   };
                 }
               )
             ]).config.r;
+          r = with' { };
+          c = saved { name = "c"; };
           names = map (h: h.name);
+          own = builtins.attrNames hosts.a ++ [
+            "token"
+            "x"
+          ];
         in
         [
-          (names (r [ (saved { name = "c"; }) ]).a.x)
+          # also where the member has a field that its identity leaves out and that cannot be read
+          (names (r [ c ]).a.x)
           # the member's own field, read through the reference
-          (names (first (r [ (saved { name = "c"; }) ]).a.x).x)
+          (names (first (r [ c ]).a.x).x)
           (try (r [ b ]).a.x)
-          # nothing of the loading stays on the instance
-          (builtins.attrNames (r [ "c" ]).a == builtins.attrNames hosts.a ++ [ "x" ])
+          # nothing of the loading stays on an instance
+          (builtins.attrNames (r [ "c" ]).a == own)
+          (builtins.attrNames (first (r [ c ]).a.x) == own)
+          (builtins.attrNames (first (with' { derive = _: { a.x = [ "c" ]; }; } [ ]).a.x) == own)
         ];
       expected = [
         [ "c" ]
         [ "a" ]
         "REFUSED"
+        true
+        true
         true
       ];
     };
@@ -372,12 +401,41 @@ let
           (map (h: h.name) (bound type loadedOnce))
           (map (h: h.name) (fieldOf { } { b = hosts.a; } type [ loadedOnce ]))
           (first loadedOnce == hosts.a)
+          (try (fieldOf { } { b = hosts.b; } type [ loadedOnce ]))
         ];
       expected = [
         [ "a" ]
         [ "a" ]
         true
+        "REFUSED"
       ];
+    };
+    # an instance whose own field is called `__reference' is an instance
+    an-instance-is-no-record = {
+      expr =
+        let
+          members = registry { } (kindsOf { options.__reference = opt t.int; } ref).host {
+            a.__reference = 1;
+          };
+        in
+        map (type: (first (fieldOf { } members type [ [ members.a ] ])).name) [
+          (t.listOf ref)
+          (only (_: true) (t.listOf ref))
+        ];
+      expected = [
+        "a"
+        "a"
+      ];
+    };
+    # a value of another shape is the type's to refuse
+    another-shape = {
+      expr = map try [
+        (bound (only (_: true) (t.listOf ref)) 5)
+        (bound (only (_: true) (t.attrsOf ref)) 5)
+        (bound (only (_: true) (t.attrsOf (t.listOf ref))) { x = 5; })
+        (bound (only (_: true) (t.listOf (t.attrsOf ref))) [ 5 ])
+      ];
+      expected = builtins.genList (_: "REFUSED") 4;
     };
 
     # a union read from a file forces no neighbour, and takes text as text
@@ -425,16 +483,22 @@ let
       expr =
         (
           (mkCodec {
-            types.int = {
-              encode = toString;
-              decode = lib.toInt;
+            types.${t.str.name} = {
+              encode = v: v;
+              decode = v: "<${v}>";
             };
-          } (kindsOf { } (t.either (t.listOf ref) (t.listOf (t.either t.int t.str)))).use).decode
+          } (kindsOf { } (t.either (t.listOf ref) (t.listOf t.str))).use).decode
             {
-              x = [ "a" ];
+              x = [
+                "a"
+                "b"
+              ];
             }
         ).x;
-      expected = [ "a" ];
+      expected = [
+        "<a>"
+        "<b>"
+      ];
     };
 
     a-condition-under-a-null = {
@@ -604,6 +668,14 @@ let
               "b"
             ]
           ]
+          # an entry that is switched off is no part of the value
+          [
+            [
+              (lib.mkIf false "a")
+              "a"
+              "b"
+            ]
+          ]
         ];
         setParts = [
           [
@@ -632,6 +704,13 @@ let
             {
               x = "a";
               y = "b";
+            }
+          ]
+          [
+            {
+              x = "a";
+              y = "b";
+              z = lib.mkIf false "a";
             }
           ]
         ];
@@ -664,7 +743,8 @@ let
             type = t.attrsOf ref;
           };
           bound-lazy-attrs = {
-            parts = setParts;
+            # a lazy set names an entry without asking whether it is switched on
+            parts = lib.init setParts;
             of = field;
             type = t.lazyAttrsOf ref;
           };
