@@ -250,7 +250,6 @@ let
       unwalkedContainer
       isCanonicalOf
       declarationForm
-      getRefKind
       ;
     inherit refinedLib;
   };

@@ -23,7 +23,6 @@
   isCanonicalOf,
   declarationForm,
   refinedLib,
-  getRefKind,
 }:
 let
   # WHO DECLARES AN INSTANCE'S `name` OPTION, an explicit ownership choice on both doors.
@@ -266,7 +265,12 @@ let
               }
               door;
 
-          target = getRefKind type;
+          # the referenced kind, under whatever containers and refinements the field declares
+          target =
+            let
+              under = t: t.refKind or (under (merge.importedCarried "element" t));
+            in
+            under type;
           # A saved value is compared as data. A string's context does not take part, and an int is
           # filed with the float it equals; `==` below decides.
           primitive =

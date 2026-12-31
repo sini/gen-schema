@@ -325,7 +325,19 @@ let
       copied = if baseType ? typeMergeRel then baseType else merge.mkOptionType baseType;
 
       # whether this refinement is over a reference, at any depth: once per type, never per value
-      refersTo = holdsReference baseType;
+      refersTo =
+        let
+          go =
+            t:
+            (t.refKind or null) != null
+            || (
+              let
+                e = merge.importedCarried "element" t;
+              in
+              e != null && go e
+            );
+        in
+        go baseType;
 
       result =
         # forced with the type: the shape refusal is not left to the first reader of `normalized`
@@ -448,30 +460,19 @@ let
     in
     result;
 
-  # Whether a type is a reference or carries one.
-  holdsReference =
-    t:
-    (t.refKind or null) != null
-    || (
-      let
-        e = merge.importedCarried "element" t;
-      in
-      e != null && holdsReference e
-    );
-
   # Whether a value at a reference position holds a saved reference not yet resolved. References
   # written as strings or instances are answered by primitives alone, at no call per element.
   holdsStored =
     v:
     if builtins.isAttrs v then
-      !(v ? id_hash) && (v ? __reference || holdsAmong (builtins.attrValues v))
+      !(v ? id_hash) && (v ? __reference || holdsStored (builtins.attrValues v))
     else
-      builtins.isList v && holdsAmong v;
-  isInstance = builtins.hasAttr "id_hash";
-  holdsAmong =
-    es:
-    !(builtins.all isInstance (builtins.filter builtins.isAttrs es) && !builtins.any builtins.isList es)
-    && builtins.any holdsStored es;
+      builtins.isList v
+      && !(
+        builtins.all (builtins.hasAttr "id_hash") (builtins.filter builtins.isAttrs v)
+        && !builtins.any builtins.isList v
+      )
+      && builtins.any holdsStored v;
 
   getRefinements = type: if type ? __schema then type.__schema.refinements else [ ];
 
