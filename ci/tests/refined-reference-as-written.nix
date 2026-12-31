@@ -215,11 +215,50 @@ let
   pinned = lib.importJSON ../test-fixtures/refined-reference-as-written-answers.json;
 in
 {
-  flake.tests.refined-reference-as-written = lib.mapAttrs' (shape: s: {
-    name = "test-${shape}";
-    value = {
-      expr = answers s;
-      expected = pinned.${shape};
+  flake.tests.refined-reference-as-written =
+    lib.mapAttrs' (shape: s: {
+      name = "test-${shape}";
+      value = {
+        expr = answers s;
+        expected = pinned.${shape};
+      };
+    }) shapes
+    // {
+      # Two declarations as written are met as before: only a join that a registry binds has one judge.
+      test-two-declarations-meet =
+        let
+          pair = v: builtins.length v == 2;
+          size =
+            types:
+            answer (
+              builtins.length
+                (genMerge.evalModuleTree { } (
+                  map (type: { options.x = opt type; }) types
+                  ++ [
+                    { config.x = [ "a" ]; }
+                    { config.x = [ "b" ]; }
+                  ]
+                )).config.x
+            );
+          two = only pair (t.listOf ref);
+        in
+        {
+          expr = [
+            (size [ two ])
+            (size [
+              two
+              (only pair (t.listOf ref))
+            ])
+            (size [
+              two
+              (t.listOf ref)
+            ])
+          ];
+          expected = [
+            2
+            "THROWS"
+            "THROWS"
+          ];
+        };
     };
-  }) shapes;
 }
