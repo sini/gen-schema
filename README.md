@@ -1701,7 +1701,8 @@ member with exactly its kind, identity keys and values, and a second member with
   is read first and passes the question on, and the answer compares the saved values with every member in full.
   Registries that refer to themselves or to each other therefore load, with checks on the referring fields.
 - That answer counts for the registry that made the members, bound as it was made. One that you changed, joined with
-  another or rebuilt (`//`, `mapAttrs`, an option of type `attrsOf`) is read member by member, as above.
+  another or rebuilt (`//`, `mapAttrs`, an option of type `attrsOf`) is read member by member, as above. One case is
+  not seen: see [Putting two registries together](#putting-two-registries-together).
 
 **Known gap: a renamed member in a ring.** Under a strict refinement on the referring field, a saved reference from a
 registry into itself, or around a ring of registries, to a member whose key is not its name **ends in infinite
@@ -1714,25 +1715,11 @@ hosts.k.name = "n";                                                    # the key
 
 No entry stands at `n`, so every host is read, `a` included, whose check is running. The member given by value
 (`peer = config.hosts.k`) recurses there too; the key (`peer = "k"`) serves. Give the member a key equal to its name,
-or put `lazy = true` on the refinement of the referring field. In such a ring a saved name that no member has ends in the
-same recursion, where elsewhere it is refused by name.
-
-**Known fault: one ambiguity is not seen yet.** Two members with one identity must refuse the load. Where an entry of
-one made registry stands in for the entry of another under the same key, and the registry of the entry that the saved
-name finds has a strict refinement, the second member is missed and the load answers in silence. The other registry
-needs no refinement for that:
-
-```nix
-# `hosts` has a strict refinement; `hosts` and `others` both hold `a` and `b`, and `others.b` is named `a`
-refs.peer = hosts // removeAttrs others [ "a" ];  # a saved `a` loads `hosts.a`; it should be refused
-
-refs.peer = hosts;                                # bind the made registry itself, or
-refs.peer = builtins.mapAttrs (_: h: h) (hosts // removeAttrs others [ "a" ]);  # rebuild the union: judged whole
-```
-
-Such an exchange can also refuse a load that should serve: `hosts` counts a second member of the saved name that the
-exchange took out. What is served always holds the saved identity. This is a fault and not a rule to rely on. A union that adds a key, and an entry that you write or change yourself, are
-judged whole, and a second member in them is refused.
+or put `lazy = true` on the refinement of the referring field. In a registry that refers to itself, `deferred = true`
+on the binding serves the saved reference too. A deferred binding looks a reference up in the registry's own members,
+so it is no way out for a ring of several registries. In such a ring a saved name that no member has ends in the same
+recursion, where elsewhere it is refused by name; a registry that refers to itself with `deferred = true` refuses it by
+name too.
 
 **Limits.**
 
@@ -1753,6 +1740,127 @@ registry with a deferred binding finds an internal entry there too, printed the 
 
 A registry whose refs point back at itself takes `deferred = true` (see
 [Deferred Coerce](#deferred-coerce-self-referential-registries)).
+
+#### Putting two registries together
+
+Two members with one identity must refuse the load. A registry that made all of its members does refuse it. A set that
+you mix by hand from two finished registries can hold two such members and not be seen.
+
+**What goes wrong.** An entry of one registry takes the place of an entry of the other under the same key, and two
+entries of the result now have one identity. A saved reference then gets one of them. There is no error and no
+warning.
+
+```nix
+# `hosts' and `others' are finished registries. Both hold `a' and `b', and `others.b' is named `a'.
+refs.host = hosts // removeAttrs others [ "a" ];  # a saved `a' loads `hosts.a', and `b' is named `a' as well
+```
+
+**How to see that you are in this case.** All of these hold:
+
+- you bind a set that you built with `//`, `removeAttrs` or `intersectAttrs` from two finished registries;
+- an entry of one stands in for the entry of the other under the same key;
+- the registry of the entry that the saved name finds has a strict refinement (one without `lazy = true`). The other
+  registry needs none.
+
+The same exchange can also refuse a load that should serve: `hosts` counts a second member of the saved name that the
+exchange took out. What is served always holds the saved identity. A union that only adds keys, and an entry that you
+write or change yourself, are judged whole, and a second member in them is refused.
+
+**What to write instead.** Declare the entries of both in one registry. That registry makes every member, so it
+refuses a second member of one identity, also where registries refer to each other. This is a whole program:
+
+```nix
+# `genSchema' and `genMerge' are the `lib' of the two flakes.
+{ genSchema, genMerge }:
+let
+  kinds = genSchema.evalSchema { } [
+    {
+      config.schema = {
+        host.options.tag = genMerge.mkOption {
+          type = genMerge.types.str;
+          identity = false;
+        };
+        service.options.host = genMerge.mkOption { type = genSchema.declarationOf "host"; };
+      };
+    }
+  ];
+  strict.refinements.tag = [
+    {
+      check = tag: tag != "";
+      message = "a host needs a tag";
+    }
+  ];
+
+  # two sets of DECLARATIONS, each a plain set
+  ours = {
+    a.tag = "ours a";
+    b.tag = "ours b";
+  };
+  theirs = {
+    a = {
+      name = "q";
+      tag = "theirs a";
+    };
+    b = {
+      name = "a";
+      tag = "theirs b";
+    };
+  };
+
+  fleet = genMerge.evalModuleTree { } [
+    (
+      { config, ... }:
+      {
+        options.hosts = genSchema.mkInstanceRegistry strict kinds.host;
+        options.services = genSchema.mkInstanceRegistry { refs.host = config.hosts; } kinds.service;
+
+        # ours, with `b' taken from theirs
+        config.hosts = ours // removeAttrs theirs [ "a" ];
+
+        config.services.web.host = {
+          __reference = 1;
+          kind = "host";
+          fields.name = "a";
+        };
+      }
+    )
+  ];
+in
+# Refused: `a' and `b' are both named `a'. Give `theirs.b' another name, and this is "ours a".
+fleet.config.services.web.host.tag
+```
+
+Three points about declarations:
+
+- `removeAttrs` needs a plain set. On a `mkMerge` or a `mkIf` it removes nothing, and says nothing.
+- Do not write `mkMerge [ ours (removeAttrs theirs [ "a" ]) ]`. It merges the two declarations of `b`: where they set
+  one field to two values it is refused, and where they set different fields you get one member made of both, without
+  a word. Two modules that declare the same entry merge it in the same way.
+- Two modules can add different entries to one registry, and `mkForce` on an entry replaces the other declaration of
+  it. Both are exact.
+
+The members of the new registry are new. One set of checks holds for all of them. `id_hash` is as it was: compare
+that, not `==` with a member of the source registry. A reference inside a taken entry is looked up in the new
+registry, so take the entry that it refers to as well.
+
+**Without the source.** If you have the evaluated options of both, take the definitions from them. This is exact too.
+Here `left` and `right` are the two evaluations:
+
+```nix
+config.hosts = genMerge.mkMerge (
+  map (d: removeAttrs d [ "b" ]) left.options.hosts.definitions
+  ++ map (d: removeAttrs d [ "a" ]) right.options.hosts.definitions
+);
+```
+
+**If you own the checks,** put `lazy = true` on the refinements of both registries. The set mixed by hand is then
+exact, also where registries refer to each other.
+
+**If you have only the two finished registries,** `builtins.mapAttrs (_: h: h) mixed` is judged whole. It recurses,
+and `tryEval` does not catch it, where a check of one of its entries needs the reference, as happens where registries
+refer to each other. So with nothing but finished registries under strict checks, no way is exact for registries that
+refer to each other. gen-schema cannot warn you: until an entry is opened, a set mixed with `//` under the same keys
+looks exactly like a registry as it was made.
 
 ## API Reference
 

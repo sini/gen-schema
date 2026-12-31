@@ -7800,4 +7800,87 @@ in
       };
     };
 
+  # Two registries put together refuse a second member by name; a set mixed by hand cannot be mapped where a check of one
+  # of its entries needs the reference.
+  flake.testsError.registry-composition-refusals =
+    let
+      p = import ./test-fixtures/registries-composed.nix { inherit lib genSchema genMerge; };
+      second = {
+        type = "ThrownError";
+        msg = "^${escapeRegex "gen-schema: ref field 'host' on kind 'service': the saved reference to host (fields name) matches 2 entries (a, b)."}";
+      };
+    in
+    lib.concatMapAttrs (
+      engine: _:
+      lib.concatMapAttrs (way: members: {
+        "test-${engine}-${way}-names-both" = {
+          expr = p.load engine members;
+          expectedError = second;
+        };
+      }) (p.ways engine "a")
+      // {
+        "test-${engine}-mapped-by-hand-names-both" = {
+          expr = p.load engine (builtins.mapAttrs (_: h: h) (p.mixed engine p.strict "a"));
+          expectedError = second;
+        };
+        "test-${engine}-foreign-declarations-names-both" = {
+          expr = (p.foreign "declarations" engine "a").both.b.tag;
+          expectedError = second;
+        };
+        "test-${engine}-foreign-mapped-by-hand-recurses" = {
+          expr = (p.foreign "mapped" engine "b2").theirs.b.tag;
+          expectedError = {
+            type = "EvalError";
+            msg = "infinite recursion encountered";
+          };
+        };
+        "test-${engine}-foreign-mapped-by-hand-with-a-second-recurses" = {
+          expr = (p.foreign "mapped" engine "a").theirs.b.tag;
+          expectedError = {
+            type = "EvalError";
+            msg = "infinite recursion encountered";
+          };
+        };
+        "test-${engine}-deferred-missing-name-in-a-ring-is-refused" = {
+          expr =
+            let
+              kinds = evalSchema { } [
+                {
+                  config.schema.host.options.peer = genMerge.mkOption {
+                    type = genMerge.types.nullOr (genSchema.declarationOf "host");
+                    default = null;
+                  };
+                }
+              ];
+            in
+            (p.engines.${engine} [
+              (
+                { config, ... }:
+                {
+                  options.hosts = mkInstanceRegistry {
+                    refinements.peer = [
+                      {
+                        check = _: true;
+                        message = "yes";
+                      }
+                    ];
+                    refs.peer = {
+                      instances = config.hosts;
+                      deferred = true;
+                    };
+                  } kinds.host;
+                  config.hosts = {
+                    a.peer = p.saved "host" "b";
+                    b.name = "c";
+                  };
+                }
+              )
+            ]).config.hosts.a.peer.name;
+          expectedError = {
+            type = "ThrownError";
+            msg = "^${escapeRegex "gen-schema: ref field 'peer' on kind 'host': the saved reference to host (fields name) matches no entry of the bound registry"}";
+          };
+        };
+      }
+    ) p.engines;
 }
