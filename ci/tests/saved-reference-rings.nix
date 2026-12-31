@@ -748,16 +748,6 @@ let
           c.x = refer form "host" null "b" "a";
         })).c.x
     ) { saved = "a"; };
-    missing = cell (
-      form:
-      attempt (
-        show
-          (own (at "type") form (_: {
-            a.x = refer form "host" null "b" "b";
-            b.name = "c";
-          })).a.x
-      )
-    ) { saved = "REFUSED"; };
   };
   # the way out of the ring for a key that is not the name: the check is `lazy'
   wayOut = {
@@ -943,7 +933,77 @@ let
           )
         );
     in
-    cellsOf "A" same // cellsOf "REFUSED" changed // cellsOf "A" exchanged
+    cellsOf "A" same
+    // cellsOf "REFUSED" changed
+    // cellsOf "A" exchanged
+    # The answer names a key of the registry that gave it, and an entry of another may stand there in the bound one: what
+    # is served holds the saved identity, or nothing is. `mine' answers `b' for a saved `a'.
+    // (
+      let
+        mine = {
+          a = {
+            name = "z";
+            tag = "Aa";
+          };
+          b = {
+            name = "a";
+            tag = "Ab";
+          };
+        };
+        others = {
+          a = { };
+          b = {
+            name = "q";
+            tag = "Ob";
+          };
+        };
+        found = members: loaded engine "saved" members "a" "a";
+        row =
+          strict: extra: extraOther:
+          found (
+            made (mine // extra) // removeAttrs (hosts engine strict { } (others // extraOther)) [ "a" ]
+          );
+        is = expected: expr: { inherit expr expected; };
+      in
+      {
+        "${engine}-another-member-at-the-key" = is "REFUSED" (row false { } { });
+        "${engine}-another-member-at-the-key-of-a-strict-one" = is "REFUSED" (row true { } { });
+        "${engine}-another-member-at-the-key-and-the-right-one-elsewhere" = is "Oc" (
+          row false { c.tag = "Ac"; } {
+            c = {
+              name = "a";
+              tag = "Oc";
+            };
+          }
+        );
+        # the registry that is asked knows nobody of that name, and the entry exchanged into it is the member
+        "${engine}-the-member-came-with-the-exchange" = is "Ob" (
+          found (
+            made {
+              inherit (mine) a;
+              b.tag = "Ab";
+            }
+            // removeAttrs (hosts engine false { } {
+              a = { };
+              b = {
+                name = "a";
+                tag = "Ob";
+              };
+            }) [ "a" ]
+          )
+        );
+        # KNOWN GAP qb4xg, loud: it counts a second member that the exchange took out
+        "${engine}-known-gap-cross-maker-same-key-ambiguity-qb4xg-a-second-that-is-gone" = is "REFUSED" (
+          found (
+            made {
+              a.tag = "A";
+              b.name = "a";
+            }
+            // removeAttrs (hosts engine false { } others) [ "a" ]
+          )
+        );
+      }
+    )
   ) engines;
 
   # A LOADED MEMBER IS NOT LOOKED UP AGAIN, in a set that one or several definitions fill, under a property or not. These

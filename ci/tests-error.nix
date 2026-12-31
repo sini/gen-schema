@@ -7670,6 +7670,18 @@ in
           msg = "infinite recursion encountered";
         };
       };
+      # the same where an entry stands at the name and nobody has it: every member is read, to say so truly
+      test-a-missing-member-under-a-strict-check-recurses = {
+        expr =
+          (ringed { } (_: {
+            a.x = saved "host" { name = "b"; };
+            b.name = "c";
+          })).a.x.name;
+        expectedError = {
+          type = "EvalError";
+          msg = "infinite recursion encountered";
+        };
+      };
       test-a-renamed-member-given-by-value-recurses = {
         expr =
           (ringed { } (r: {

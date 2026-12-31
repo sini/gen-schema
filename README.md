@@ -1714,7 +1714,8 @@ hosts.k.name = "n";                                                    # the key
 
 No entry stands at `n`, so every host is read, `a` included, whose check is running. The member given by value
 (`peer = config.hosts.k`) recurses there too; the key (`peer = "k"`) serves. Give the member a key equal to its name,
-or put `lazy = true` on the refinement of the referring field.
+or put `lazy = true` on the refinement of the referring field. In such a ring a saved name that no member has ends in the
+same recursion, where elsewhere it is refused by name.
 
 **Known fault: one ambiguity is not seen yet.** Two members with one identity must refuse the load. Where an entry of
 one made registry stands in for the entry of another under the same key, and the registry of the entry that the saved
@@ -1729,7 +1730,8 @@ refs.peer = hosts;                                # bind the made registry itsel
 refs.peer = builtins.mapAttrs (_: h: h) (hosts // removeAttrs others [ "a" ]);  # rebuild the union: judged whole
 ```
 
-This is a fault and not a rule to rely on. A union that adds a key, and an entry that you write or change yourself, are
+Such an exchange can also refuse a load that should serve: `hosts` counts a second member of the saved name that the
+exchange took out. What is served always holds the saved identity. This is a fault and not a rule to rely on. A union that adds a key, and an entry that you write or change yourself, are
 judged whole, and a second member in them is refused.
 
 **Limits.**
@@ -1745,7 +1747,8 @@ member of a registry with a strict refinement carries one internal entry more in
 above, which `builtins.toJSON` prints as an empty text. Printing, forcing or comparing a member reads nothing through
 it. Within one registry a member equals itself in every form: finished, through a reference, or as `derive` is given
 it. **Between two registries with a strict refinement `==` says no, also where the members are alike,** and also between
-two evaluations of one registry: compare `id_hash`. A kind's own module that lists its whole `config._identity` in a
+two evaluations of one registry: compare `id_hash`. Two programs meet it: one that compares a configuration with its
+variant (`extendModules`), and one that compares it with a JSON snapshot, `builtins.fromJSON (builtins.toJSON host) == host`. `lib.collect builtins.isFunction` over a member finds the functions of that entry. A kind's own module that lists its whole `config._identity` in a
 registry with a deferred binding finds an internal entry there too, printed the same way.
 
 A registry whose refs point back at itself takes `deferred = true` (see

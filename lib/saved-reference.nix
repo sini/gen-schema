@@ -164,7 +164,9 @@ let
       # entry whose key is the wanted name is read first, for what its registry says (`__among'), and no other is opened to
       # rule it out. The key is no more than where to ask: the answer is over every member, compared in full. It counts
       # only for the registry that gave it: the bound one has the same keys, and each entry stands where a registry puts
-      # it (`made'). Anywhere else every member is read, and so where a name cannot be, for the refusal that says which.
+      # it (`made'). An entry of another registry can still stand there, so the one that the answer names is compared
+      # again as it is bound. Anywhere else every member is read, and so where the answer is nobody or a name cannot be
+      # read, for the member or the refusal that is true of this registry.
       asMade =
         madePos != null
         && builtins.all (k: builtins.unsafeGetAttrPos k registry == madePos) (builtins.attrNames registry);
@@ -179,7 +181,15 @@ let
             if
               builtins.isString (want.name or null) && c ? _identity.__among && among.names == names && asMade
             then
-              among.matching want
+              let
+                keys = among.matching want;
+              in
+              if
+                keys != [ ] && (builtins.length keys > 1 || identityOf registry.${builtins.head keys} == want)
+              then
+                keys
+              else
+                null
             else
               null
           );
