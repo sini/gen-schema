@@ -352,8 +352,7 @@ let
           ]
           # A reference inside what the type carries: `isBoundRef' says that there is one and whether a registry
           # binds it, as it does on the reference itself. Where none does, the type judges its own settled
-          # value, by its merge, or by the value an option nobody defines holds. Spelled here, so that a base
-          # carrying no element pays no thunk.
+          # value, by its merge. Spelled here, so that a base carrying no element pays no thunk.
           // (
             identityFields
             // (
@@ -399,9 +398,6 @@ let
                         }
                       else
                         loc: defs: settled (merge.showOption loc) (copied.merge loc defs);
-                    ${if copied ? emptyValue.value then "emptyValue" else null} = {
-                      value = settled "a value nobody defined" copied.emptyValue.value;
-                    };
                   }
               else
                 { }
@@ -473,8 +469,11 @@ let
               # saved reference as its member (`instance.nix`), or by `merge` below where nothing binds it. This
               # reader cannot do it: it is also asked of one definition at a time, and of a bound field by the
               # kind's own, unbound declaration. A single saved reference is the binding's too.
+              # An empty value or null holds no reference and is judged here.
               else if
-                copied ? carries.element && result ? isBoundRef
+                copied ? carries.element
+                && result ? isBoundRef
+                && (builtins.isAttrs v && v != { } || builtins.isList v && v != [ ])
                 || (baseType.refKind or null) != null && v ? __reference && !(v ? id_hash)
               then
                 null

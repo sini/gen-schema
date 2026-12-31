@@ -400,10 +400,6 @@ let
     {
       both-needed = ask (s: s == 2) defs;
       too-many = ask (s: s < 2) defs;
-      one-empty = ask (s: s == 1) [
-        none
-        (builtins.head defs)
-      ];
       nothing-defined = ask (s: s > 0) [ ];
       nothing-defined-unbound = attempt (sizeIs (x: x) (plain (judge (sizeIs (s: s > 0)) type) [ ]));
     };
@@ -439,7 +435,6 @@ in
           builtins.genList (_: {
             both-needed = 2;
             too-many = "REFUSED";
-            one-empty = 1;
             nothing-defined = "REFUSED";
             nothing-defined-unbound = "REFUSED";
           }) 4

@@ -2144,8 +2144,8 @@ Returns a codec record with `encode`/`decode` (attrset ↔ attrset), format-para
 
 Refinement contracts co-located with type declarations (§ Findler 2002, § Rondon 2008). The refinements are part of the type's membership wherever it is used — `{v:B | e}` has no member failing `e` — so a refined option in a plain `mkOption`, under `listOf` or any other container, or inside a kind refuses a violating value by name, with gen-types' `refined` wording: `` gen-merge: a definition for option `o' is not of the expected type: must be positive ``. The base is checked first, then the refinements in order, and the first that fails is the reason, so an earlier refinement guards a later one. Inside a kind, the instance registry also checks refinements supplied apart from a type (its `refinements` argument), which never replace the ones a type carries.
 
-A refinement over a list or set of references is asked once, of the value all definitions settle on. Two modules
-may each give a part that fails alone, as long as the whole passes.
+A refinement over a list or set of references is asked of the value all definitions settle on. Two modules may
+each give some of the entries, and what one gives need not pass alone.
 
 ```nix
 # Single refinement
