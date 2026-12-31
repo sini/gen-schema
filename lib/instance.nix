@@ -431,9 +431,10 @@ let
       missingBindings = prelude.filterAttrs (field: _: !(refs ? ${field})) refFields;
       extraBindings = prelude.filterAttrs (field: _: !(refFields ? ${field})) refs;
 
-      # each field's bound type, and that type as the field's one judge (`saved.settled')
+      # each field's bound type, and whether the kind's asks nothing (`saved.settled')
       boundTypes = builtins.mapAttrs (field: _: bindRefType field kind refFields.${field}.type) refs;
-      aloneOf = field: saved.alone boundTypes.${field} refFields.${field}.type;
+      bareTypes = builtins.mapAttrs (_: saved.bare) boundTypes;
+      plainOf = field: saved.asksNothing refFields.${field}.type boundTypes.${field};
 
       _ =
         if missingBindings != { } then
@@ -489,7 +490,8 @@ let
               inherit isDeferred;
               rawCustomCoerce = norm.customCoerce;
               type = fieldInfo.type;
-              alone = aloneOf field;
+              plain = plainOf field;
+              bare = bareTypes.${field};
             }
           else
             let
@@ -500,7 +502,7 @@ let
               coerceChain = mkCoerceChain false field kind norm.registry norm.customCoerce key fieldInfo.type;
               settle =
                 if norm.customCoerce == null then
-                  saved.settled (v: saved.marked norm.registry.${key v}) (aloneOf field)
+                  saved.settled (v: saved.marked norm.registry.${key v}) bareTypes.${field} (plainOf field)
                 else
                   _: raw: raw;
             }
@@ -746,9 +748,9 @@ let
               coerce = mkCoerceChain false field kind entries (
                 if binding.rawCustomCoerce != null then binding.rawCustomCoerce entries else null
               ) key binding.type;
-              settle = saved.settled (v: saved.marked (member v)) binding.alone;
+              settle = saved.settled (v: saved.marked (member v)) binding.bare binding.plain;
               # the field as the registry's own members hold it, before the coercion
-              held = saved.settled member binding.alone;
+              held = saved.settled member binding.bare binding.plain;
             }
           ) refResult.deferredCoerce;
           # The raw registry that a deferred binding resolves in: a saved reference in it is its member too.
@@ -899,9 +901,9 @@ let
                         binding.coerce
                     ) key type;
                     # A container that the binding does not walk is refused where its entry is read, not here.
-                    bound = builtins.tryEval (saved.alone (bindRefType at kind type) type);
-                    alone = if extraModules == [ ] && bound.success then bound.value else null;
-                    judged = saved.derived at kind (v: members.${key v}) type alone instanceOptions.${field};
+                    asked = builtins.tryEval (saved.asksNothing type (bindRefType at kind type));
+                    plain = extraModules == [ ] && asked.success && asked.value;
+                    judged = saved.derived at kind (v: members.${key v}) type plain instanceOptions.${field};
                   in
                   if binding.coerce or null != null then coerce else v: coerce (judged v)
                 ) refs;

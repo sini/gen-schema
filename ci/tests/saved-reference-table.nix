@@ -379,8 +379,9 @@ let
 
   counts = import ../test-fixtures/saved-reference-table-counts.nix;
 
-  # Two modules, each giving a part. A refinement is asked of the settled value, never of one definition
-  # (ADR-0039), so a part that fails alone does not refuse the whole.
+  # Two modules, each giving a part. The binding declares the field a second time, and gen-merge asks each
+  # declaration's type of every definition, so a part that fails alone refuses the whole. A saved reference changes
+  # nothing in that.
   sizeIs = p: c: p (builtins.length (if builtins.isList c then c else builtins.attrNames c));
   parts = v: {
     attrs = [
@@ -436,7 +437,7 @@ in
         expected = lib.genAttrs (builtins.attrNames forms) (
           _:
           builtins.genList (_: {
-            both-needed = 2;
+            both-needed = "REFUSED";
             too-many = "REFUSED";
             nothing-defined = "REFUSED";
             nothing-defined-unbound = "REFUSED";

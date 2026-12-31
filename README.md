@@ -1576,11 +1576,6 @@ field that reaches its reference through any other type cannot be bound, and is 
 member too. A saved reference that `derive` returns is judged when it is read; a member it returns by value is not
 judged.
 
-**A field defined in parts.** Where the kind declares the field once and no `extraModules` declares it again, a
-refinement on a list or a set judges the merged value, once: `[ ]` in one module and `[ "a" "b" ]` in another
-answer as `[ "a" "b" ]` does, and an entry behind `mkIf false` does not count. An `addCheck` is asked of each definition, as nixpkgs asks it, and so is every
-condition of a field with several declarations.
-
 **Which registry answers.** The one you bind; a file never chooses or guesses a registry. Two registries can
 hold an equal identity with different content, and a file saved against one then loads the other's member.
 Where that must not happen, put a domain label in the file and check it on load, as below.

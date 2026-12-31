@@ -7517,7 +7517,7 @@ in
             "a"
             "a"
           ]);
-        expectedError = thrown "gen-merge: a definition for option `uses.u.host' is not of the expected type: at most one";
+        expectedError = thrown "gen-merge: a definition for option `uses.u.host' is not of type `list of (reference to a host instance)'";
       };
       test-pair-refuses-an-unlisted-identity-before-reading-it = {
         expr =

@@ -165,12 +165,12 @@ let
     in
     go;
 
-  # What a type asks of its value beyond its containers and references: `null' where its `check' or `verify' is not
-  # its constructor's own, so that nothing here can say; else whether it carries a refinement. `bound' is the type
-  # the binding rebuilt from the same constructors and refinements. One that a wrapper replaced (`addCheck', a `//'
-  # copy, a meet of several declarations) stands at another place in the source than the constructor's. A foreign
-  # container is compared with what its own functor builds, since the binding builds a gen one in its place.
-  asks =
+  # Whether a type is its containers and references and nothing more. Then it asks nothing that tells a saved
+  # reference from its member: both are attribute sets. `bound' is the type the binding rebuilt from the same
+  # constructors. A `check' or `verify' that a wrapper replaced (`addCheck', a `//' copy, a meet of several
+  # declarations) stands at another place in the source than the constructor's. A foreign container is compared with
+  # what its own functor builds, since the binding builds a gen one in its place. Any doubt answers no.
+  asksNothing =
     t: bound:
     let
       twin =
@@ -182,73 +182,100 @@ let
           t.functor.type t.functor.payload;
       same = part: builtins.unsafeGetAttrPos part t == builtins.unsafeGetAttrPos part twin;
     in
-    if !(same "check" && same "verify") then
-      null
-    else if t ? __schema then
-      if asks t.__schema.baseType bound.__schema.baseType == null then null else true
-    else if isRefLeaf t || elemTypeOf t == null then
-      false
-    else
-      asks (elemTypeOf t) (elemTypeOf bound);
+    !(t ? __schema)
+    && same "check"
+    && same "verify"
+    && (isRefLeaf t || elemTypeOf t == null || asksNothing (elemTypeOf t) (elemTypeOf bound));
 
   # A member that a saved reference named is already resolved, and the coercion leaves it as it is: resolving it
-  # again would read identity fields nobody needs. It is told from a member given by value by the source position
-  # of one attribute, which no refinement sees. The coercion takes the mark off, so it never leaves the field. Where
-  # several declarations meet, gen-merge may rebuild the member and drop the position; it is then resolved again,
-  # as the member given by value is.
+  # again would read identity values of members that the reference ruled out. It is told from a member given by value
+  # by the source position of one attribute, which no refinement sees. The coercion takes the mark off, so it never
+  # leaves the field.
   marked = member: member // { inherit (member) id_hash; };
   mark = builtins.unsafeGetAttrPos "id_hash" (marked {
     id_hash = null;
   });
+  isMarked = v: v ? id_hash && mark != null && builtins.unsafeGetAttrPos "id_hash" v == mark;
+
+  # The field's type with nothing but its containers and references.
+  bare =
+    t:
+    let
+      et = elemTypeOf t;
+    in
+    if t ? __schema then
+      bare t.__schema.baseType
+    else if isRefLeaf t || et == null then
+      t
+    else if isNullOr t then
+      merge.types.nullOr (bare et)
+    else if (t.name or "") == "lazyAttrsOf" then
+      merge.types.lazyAttrsOf (bare et)
+    else if isAttrsOf t then
+      merge.types.attrsOf (bare et)
+    else
+      merge.types.listOf (bare et);
+  # The engine may hand back a judged value whose attribute sets it rebuilt, and then the mark is gone. `kept' is the
+  # same definitions folded by the bare type, which rebuilds none: where `judged' holds an instance, and only there,
+  # the instance at the same place in `kept' says whether it was loaded.
+  withMarks =
+    let
+      go =
+        t:
+        let
+          et = elemTypeOf t;
+          inner = go et;
+        in
+        if isRefLeaf t || et == null then
+          judged: kept: if judged ? id_hash && isMarked kept then kept else judged
+        else if isNullOr t then
+          judged: kept: if judged == null then null else inner judged kept
+        else if isAttrsOf t then
+          judged: kept: builtins.mapAttrs (name: v: inner v kept.${name}) judged
+        else
+          judged: kept:
+          builtins.genList (i: inner (builtins.elemAt judged i) (builtins.elemAt kept i)) (
+            builtins.length judged
+          );
+    in
+    go;
 in
 {
-  inherit keyIn withMembers marked;
-  isMarked = v: v ? id_hash && mark != null && builtins.unsafeGetAttrPos "id_hash" v == mark;
+  inherit
+    isMarked
+    bare
+    keyIn
+    marked
+    asksNothing
+    ;
   unmarked = member: member // { inherit (member) id_hash; };
-
-  # The kind's type, bound, as the ONE judge of its field, or `null'. The binding declares the field a second time,
-  # and gen-merge asks each declaration's type of every definition on its own. Where the kind's type is only its
-  # constructors and refinements (`asks'), the binding's type is that same type. With no other declaration it judges
-  # as a type declared once does: the settled value, whole, however many modules define it (ADR-0039).
-  alone =
-    bound: type:
-    let
-      asked = asks type bound;
-    in
-    if asked != null then
-      {
-        inherit asked;
-        type = bound;
-      }
-    else
-      null;
 
   # THE SETTLED VALUE OF A BOUND FIELD: `option' is the evaluated option, whose type is every declaration's, joined.
   # That type folds and judges the option's own definitions, each saved reference in them already its member. `raw'
-  # is the engine's fold of the same definitions as written. It answers where a definition still carries a property,
-  # which the type refuses, and where the one type there is asks nothing that tells a record from its member: the
-  # coercion then resolves the record. Elsewhere it is not read.
+  # is the engine's fold of the same definitions as written, by the same type. It answers where a definition still
+  # carries a property, which the type refuses, and where the kind's one declaration and the binding's are all there
+  # are and ask nothing (`plain'): the coercion then resolves the record. Elsewhere it is not read. `bound' is the kind's bare type, bound.
   settled =
-    member: alone: option: raw:
+    member: bound: plain: option: raw:
     let
       defs = option.definitionsWithLocations;
-      # the kind's one declaration and the binding's
-      sole = builtins.length option.declarations == 2 && alone != null;
-      type = if sole then alone.type else option.type;
-      place = withMembers member type;
+      place = withMembers member bound;
+      members = map (d: d // { value = place d.value; }) defs;
     in
-    if sole && !alone.asked || builtins.any (d: d.value ? _type) defs then
+    if plain && builtins.length option.declarations == 2 || builtins.any (d: d.value ? _type) defs then
       raw
     else
-      merge.mergeDefs option.loc type (map (d: d // { value = place d.value; }) defs);
+      withMarks bound (merge.mergeDefs option.loc option.type members) (
+        merge.mergeDefs option.loc bound members
+      );
 
   # What `derive' returns is no definition, and a member it returns by value nobody judges. A saved reference in it is
   # judged when it is read: at each step down to it, the type of every declaration in `option' is asked of the value
   # with its members in place. `type' is the kind's own, which the coercion walks too. Their join would not do: that
-  # of a nixpkgs container answers yes for a declaration that says no, beside an entry that throws. Where one type
-  # is `alone' and asks nothing, the value is left as it is.
+  # of a nixpkgs container answers yes for a declaration that says no, beside an entry that throws. Where
+  # the one type there is asks nothing (`plain'), the value is left as it is.
   derived =
-    field: kind: member: type: alone: option:
+    field: kind: member: type: plain: option:
     let
       asked =
         t: seen:
@@ -278,13 +305,13 @@ in
         else
           v;
     in
-    if alone == null || alone.asked then
+    if plain then
+      v: v
+    else
       go type (
         [ type ]
         ++ builtins.concatMap (o: if o.declaration ? type then [ o.declaration.type ] else [ ]) (
           option.overridden or [ ]
         )
-      ) true
-    else
-      v: v;
+      ) true;
 }

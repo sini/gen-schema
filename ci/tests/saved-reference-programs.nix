@@ -238,8 +238,9 @@ let
     properties = {
       expr =
         let
-          type = only (v: builtins.all (h: h.name != "b") (builtins.attrValues v)) (t.attrsOf ref);
-          lists = only (v: (first v).name == "a") (t.listOf ref);
+          type = only (v: builtins.all (h: (h.name or "") != "b") (builtins.attrValues v)) (t.attrsOf ref);
+          # a condition reads the definition as it is written, properties included
+          lists = only (v: builtins.all (h: (h.name or "a") == "a") v) (t.listOf ref);
         in
         [
           (builtins.mapAttrs (_: h: h.name) (
@@ -262,7 +263,7 @@ let
           (try (bound type { x = lib.mkForce b; }))
           (map (h: h.name) (
             field lists [
-              (lib.mkAfter [ b ])
+              (lib.mkAfter [ a ])
               (lib.mkBefore [ a ])
             ]
           ))
@@ -295,7 +296,7 @@ let
         "REFUSED"
         [
           "a"
-          "b"
+          "a"
         ]
         [ "a" ]
         [ "a" ]
@@ -386,9 +387,41 @@ let
     # a loaded member is not resolved again, which would read what its identity leaves out
     a-loaded-member-is-not-resolved-again = {
       expr =
-        (fieldOf { } (tokenHosts [ "name" ] { a.token = secret; }) (only (v: v.name == "a") ref) [ a ])
-        .name;
-      expected = "a";
+        let
+          # `a' is the name of the second member and the key of the first, whose own identity cannot be read
+          members = tokenHosts [ "name" "addr" ] {
+            a = {
+              name = "other";
+              addr = unread;
+            };
+            z = {
+              name = "a";
+              addr = "west";
+              token = secret;
+            };
+          };
+          west = saved {
+            name = "a";
+            addr = "west";
+          };
+          named = v: v.name == "a";
+        in
+        [
+          (fieldOf { } members ref [ west ]).name
+          (fieldOf { } members (only named ref) [ west ]).name
+          (fieldOf { } members (n.addCheck ref named) [ west ]).name
+          (first (fieldOf { } members (only (v: named (first v)) (t.listOf ref)) [ [ west ] ])).name
+          (fieldOf { } members (only (v: named v.x) (t.lazyAttrsOf (t.nullOr ref))) [ { x = west; } ]).x.name
+          (first (fieldOf { } members (n.addCheck (n.listOf ref) (v: named (first v))) [ [ west ] ])).name
+          (first (
+            first (
+              fieldOf {
+                extraModules = [ { options.x = opt (n.addCheck (t.listOf (t.listOf ref)) (_: true)); } ];
+              } members (n.addCheck (t.listOf (t.listOf ref)) (v: named (first (first v)))) [ [ [ west ] ] ]
+            )
+          )).name
+        ];
+      expected = builtins.genList (_: "a") 7;
     };
     # and passed on by value it is a value like any other, resolved where it arrives
     a-loaded-member-passed-on = {
@@ -636,175 +669,103 @@ let
       ];
     };
 
-    # A refinement judges the settled value, whole (ADR-0039): one answer, however the value is split.
-    a-refinement-judges-the-whole =
-      let
-        listParts = [
-          [
-            [ ]
-            [
-              "a"
-              "b"
-            ]
-          ]
-          [
-            [
-              "a"
-              "b"
-            ]
-            [ ]
-          ]
-          [
-            [ "a" ]
-            [ "b" ]
-          ]
-          [
-            [ a ]
-            [ b ]
-          ]
-          [
-            [
-              "a"
-              "b"
-            ]
-          ]
-          # an entry that is switched off is no part of the value
-          [
-            [
-              (lib.mkIf false "a")
-              "a"
-              "b"
-            ]
-          ]
-        ];
-        setParts = [
-          [
-            { }
-            {
-              x = "a";
-              y = "b";
-            }
-          ]
-          [
-            {
-              x = "a";
-              y = "b";
-            }
-            { }
-          ]
-          [
-            { x = "a"; }
-            { y = "b"; }
-          ]
-          [
-            { x = a; }
-            { y = b; }
-          ]
-          [
-            {
-              x = "a";
-              y = "b";
-            }
-          ]
-          [
-            {
-              x = "a";
-              y = "b";
-              z = lib.mkIf false "a";
-            }
-          ]
-        ];
-        names =
-          v:
-          builtins.sort builtins.lessThan (
-            map (h: h.name) (if builtins.isList v then v else builtins.attrValues v)
-          );
-        size = v: builtins.length (if builtins.isList v then v else builtins.attrNames v);
-        # outside a registry the reference names its registry itself; it takes no saved reference
-        plain =
-          type: definitions:
-          (genMerge.evalModuleTree { } (
-            [ { options.x = opt type; } ] ++ map (x: { config = { inherit x; }; }) definitions
-          )).config.x;
-        ways = {
-          bound-list = {
-            parts = listParts;
-            of = field;
-            type = t.listOf ref;
-          };
-          bound-nixpkgs-list = {
-            parts = listParts;
-            of = field;
-            type = n.listOf ref;
-          };
-          bound-attrs = {
-            parts = setParts;
-            of = field;
-            type = t.attrsOf ref;
-          };
-          bound-lazy-attrs = {
-            # a lazy set names an entry without asking whether it is switched on
-            parts = lib.init setParts;
-            of = field;
-            type = t.lazyAttrsOf ref;
-          };
-          unbound-list = {
-            parts = lib.filter (p: p != builtins.elemAt listParts 3) listParts;
-            of = plain;
-            type = t.listOf (declarationOf hosts);
-          };
-          unbound-attrs = {
-            parts = lib.filter (p: p != builtins.elemAt setParts 3) setParts;
-            of = plain;
-            type = t.attrsOf (declarationOf hosts);
-          };
-        };
-      in
-      {
-        expr = builtins.mapAttrs (_: way: {
-          needs-two = lib.unique (map (p: try (names (way.of (only (v: size v == 2) way.type) p))) way.parts);
-          needs-one = lib.unique (map (p: try (names (way.of (only (v: size v == 1) way.type) p))) way.parts);
-        }) ways;
-        expected = builtins.mapAttrs (_: _: {
-          needs-two = [
-            [
-              "a"
-              "b"
-            ]
-          ];
-          needs-one = [ "REFUSED" ];
-        }) ways;
-      };
-    # one an entry down, and one that a wrapper's `check' joins: that one is nixpkgs', asked of each definition
-    a-refinement-of-an-entry-and-an-added-check = {
+    # A field that several modules define, or that holds a switched-off entry: gen-merge asks each declaration's type
+    # of every definition as it is written, and a saved reference changes nothing in that.
+    a-field-defined-in-parts = {
       expr =
         let
-          pair = v: builtins.length v == 2;
-          parts = [
-            [ "a" ]
-            [ "b" ]
+          size = v: builtins.length (if builtins.isList v then v else builtins.attrNames v);
+          names = v: map (h: h.name) (if builtins.isList v then v else builtins.attrValues v);
+          lists = x: y: [
+            [
+              [ ]
+              [
+                x
+                y
+              ]
+            ]
+            [
+              [ x ]
+              [ y ]
+            ]
+            [
+              [
+                x
+                y
+              ]
+            ]
+            [
+              [
+                (lib.mkIf false x)
+                x
+                y
+              ]
+            ]
+          ];
+          sets = x: y: [
+            [
+              { }
+              { inherit x y; }
+            ]
+            [
+              { inherit x; }
+              { inherit y; }
+            ]
+            [ { inherit x y; } ]
+            [
+              {
+                inherit x y;
+                z = lib.mkIf false x;
+              }
+            ]
+          ];
+          ask =
+            type:
+            map (
+              definitions:
+              map (wanted: try (names (field (only (v: size v == wanted) type) definitions))) [
+                1
+                2
+              ]
+            );
+          answers = x: y: [
+            (ask (t.listOf ref) (lists x y))
+            (ask (t.attrsOf ref) (sets x y))
+          ];
+          byKey = answers "a" "b";
+        in
+        [
+          byKey
+          (answers hosts.a hosts.b == byKey)
+          (answers a b == byKey)
+        ];
+      expected =
+        let
+          refused = [
+            "REFUSED"
+            "REFUSED"
+          ];
+          row = [
+            refused
+            refused
+            [
+              "REFUSED"
+              [
+                "a"
+                "b"
+              ]
+            ]
+            refused
           ];
         in
         [
-          (builtins.length
-            (field (t.attrsOf (only pair (t.listOf ref))) [
-              { x = [ ]; }
-              {
-                x = [
-                  "a"
-                  "b"
-                ];
-              }
-            ]).x
-          )
-          (try (field (n.addCheck (t.listOf ref) pair) parts))
-          (try (field (only (_: true) (n.addCheck (t.listOf ref) pair)) parts))
+          [
+            row
+            row
+          ]
+          true
+          true
         ];
-      expected = [
-        2
-        "REFUSED"
-        "REFUSED"
-      ];
     };
   };
 in
