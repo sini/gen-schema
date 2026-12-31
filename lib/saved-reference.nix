@@ -165,39 +165,37 @@ let
     in
     go;
 
-  # Whether a type is as its constructor made it. A gen type carries its completion stamp, which a `//' copy fails,
-  # and a meet of several declarations, stamped itself, publishes a `check' that is not its witness.
-  # A foreign one carries none: its `check' and `merge' are its own where the constructor states them at the same
-  # places in the source.
-  asMade =
-    t:
-    if t ? __typeSelf then
-      merge.types.stampOk t && !(t ? _checkWitness && t.check != t._checkWitness)
+  # What a type asks of its value beyond its containers and references: `null' where a part of it is not its
+  # constructor's own, so that nothing here can say; else whether it carries a refinement. `bound' is the type the
+  # binding rebuilt from the same constructors and refinements. A part that a wrapper replaced (`addCheck', a `//'
+  # copy, a meet of several declarations) stands at another place in the source than the constructor's. A foreign
+  # container is compared with what its own functor builds, since the binding builds a gen one in its place.
+  asks =
+    t: bound:
+    let
+      twin =
+        if t ? typeMergeRel then
+          bound
+        else if (t.functor.payload or null) == null then
+          { }
+        else
+          t.functor.type t.functor.payload;
+      same = part: builtins.unsafeGetAttrPos part t == builtins.unsafeGetAttrPos part twin;
+    in
+    if !(same "check" && same "verify" && same "merge" && same "mergeDefs") then
+      null
+    else if t ? __schema then
+      if asks t.__schema.baseType bound.__schema.baseType == null then null else true
+    else if isRefLeaf t || elemTypeOf t == null then
+      false
     else
-      (t.functor.payload or null) != null
-      && (
-        let
-          again = t.functor.type t.functor.payload;
-          same = part: builtins.unsafeGetAttrPos part t == builtins.unsafeGetAttrPos part again;
-        in
-        same "check" && same "merge"
-      );
-  # A type that is its constructors and refinements and no more, so that rebuilding it from them loses nothing.
-  plainlyBuilt =
-    t:
-    asMade t
-    && (
-      if t ? __schema then
-        plainlyBuilt t.__schema.baseType
-      else
-        elemTypeOf t == null || plainlyBuilt (elemTypeOf t)
-    );
-  # Whether a type asks anything of its value that its containers and references do not.
-  asks = t: t ? __schema || !(asMade t) || elemTypeOf t != null && asks (elemTypeOf t);
+      asks (elemTypeOf t) (elemTypeOf bound);
 
   # A member that a saved reference named is already resolved, and the coercion leaves it as it is: resolving it
   # again would read identity fields nobody needs. It is told from a member given by value by the source position
-  # of one attribute, which no refinement sees. The coercion takes the mark off, so it never leaves the field.
+  # of one attribute, which no refinement sees. The coercion takes the mark off, so it never leaves the field. Where
+  # several declarations meet, gen-merge may rebuild the member and drop the position; it is then resolved again,
+  # as the member given by value is.
   marked = member: member // { inherit (member) id_hash; };
   mark = builtins.unsafeGetAttrPos "id_hash" (marked {
     id_hash = null;
@@ -209,25 +207,37 @@ in
   unmarked = member: member // { inherit (member) id_hash; };
 
   # The kind's type, bound, as the ONE judge of its field, or `null'. The binding declares the field a second time, and
-  # gen-merge asks each declaration's type of every definition on its own. Where the kind declares the field once and
-  # with a type that is plainly built, the binding's type is that same type. Without a third declaration it judges as
-  # a type declared once does: the settled value, whole, however many modules define it (ADR-0039).
+  # gen-merge asks each declaration's type of every definition on its own. Where the parts of the kind's type are its
+  # constructors' own, the binding's type is that same type. With no other declaration it judges as a type declared once does:
+  # the settled value, whole, however many modules define it (ADR-0039).
   alone =
-    bound: option:
-    if builtins.length option.declarations == 1 && plainlyBuilt option.type then bound else null;
+    bound: type:
+    let
+      asked = asks type bound;
+    in
+    if asked != null then
+      {
+        inherit asked;
+        type = bound;
+      }
+    else
+      null;
 
   # THE SETTLED VALUE OF A BOUND FIELD: `option' is the evaluated option, whose type is every declaration's, joined.
   # That type folds and judges the option's own definitions, each saved reference in them already its member. `raw'
-  # is the engine's fold of the same definitions as written. It is not read here; it answers where nothing is
-  # defined, and where a definition still carries a property, which the type refuses.
+  # is the engine's fold of the same definitions as written. It answers where nothing is defined, where a definition
+  # still carries a property, which the type refuses, and where the one type there is asks nothing that tells a
+  # record from its member: the coercion then resolves the record. Elsewhere it is not read.
   settled =
     member: alone: option: raw:
     let
       defs = option.definitionsWithLocations;
-      type = if alone != null && builtins.length option.declarations == 2 then alone else option.type;
+      # the kind's one declaration and the binding's
+      sole = builtins.length option.declarations == 2 && alone != null;
+      type = if sole then alone.type else option.type;
       place = withMembers member type;
     in
-    if defs == [ ] || builtins.any (d: d.value ? _type) defs then
+    if sole && !alone.asked || defs == [ ] || builtins.any (d: d.value ? _type) defs then
       raw
     else
       merge.mergeDefs option.loc type (map (d: d // { value = place d.value; }) defs);
@@ -235,10 +245,10 @@ in
   # What `derive' returns is no definition, and a member it returns by value nobody judges. A saved reference in it is
   # judged when it is read: at each step down to it, the kind's `type', the type of every declaration in `option' and
   # their join are asked of the value with its members in place. One of them alone would not do: the join of a
-  # nixpkgs container answers yes for a declaration that says no, beside an entry that throws. Where the
-  # kind's type asks nothing and `redeclared' says that nobody else can, the value is left as it is.
+  # nixpkgs container answers yes for a declaration that says no, beside an entry that throws. Where one
+  # type is `alone' and asks nothing, the value is left as it is.
   derived =
-    field: kind: member: type: redeclared: option:
+    field: kind: member: type: alone: option:
     let
       asked =
         t: seen:
@@ -268,7 +278,7 @@ in
         else
           v;
     in
-    if redeclared || asks type then
+    if alone == null || alone.asked then
       go type (
         [
           type

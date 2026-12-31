@@ -433,7 +433,7 @@ let
 
       # each field's bound type, and that type as the field's one judge (`saved.settled')
       boundTypes = builtins.mapAttrs (field: _: bindRefType field kind refFields.${field}.type) refs;
-      aloneOf = field: saved.alone boundTypes.${field} kindOptions.${field};
+      aloneOf = field: saved.alone boundTypes.${field} refFields.${field}.type;
 
       _ =
         if missingBindings != { } then
@@ -899,7 +899,7 @@ let
                         binding.coerce
                     ) key type;
                     judged = saved.derived at kind (v: members.${key v}) type (
-                      extraModules != [ ]
+                      if extraModules == [ ] then saved.alone (bindRefType at kind type) type else null
                     ) instanceOptions.${field};
                   in
                   if binding.coerce or null != null then coerce else v: coerce (judged v)
