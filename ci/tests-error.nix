@@ -7168,6 +7168,13 @@ in
         {
           refs ? r: r,
           extraModules ? [ ],
+          field ? {
+            type = genSchema.refined (t.nullOr (genSchema.declarationOf "host")) {
+              check = _: true;
+              message = "yes";
+            };
+            default = null;
+          },
         }:
         members:
         (genMerge.evalModuleTree { } [
@@ -7182,13 +7189,7 @@ in
                   }
                   (evalSchema { } [
                     {
-                      config.schema.host.options.x = genMerge.mkOption {
-                        type = genSchema.refined (t.nullOr (genSchema.declarationOf "host")) {
-                          check = _: true;
-                          message = "yes";
-                        };
-                        default = null;
-                      };
+                      config.schema.host.options.x = genMerge.mkOption field;
                     }
                   ]).host;
               config.r = members config.r;
@@ -7706,6 +7707,28 @@ in
             })
           ).a.x.name;
         expectedError = thrown "gen-schema: ref field 'x' on kind 'host': a saved reference, and another declaration of this deferred field states an `apply', which would be given the record. Move that `apply' to an option that reads this one, or write the member's key.";
+      };
+      # a deferred field that nobody defined keeps the engine's own words
+      test-an-unset-deferred-reference = {
+        expr =
+          (ringed
+            {
+              field = {
+                type = genSchema.declarationOf "host";
+              };
+              refs = r: {
+                instances = r;
+                deferred = true;
+              };
+            }
+            (_: {
+              a = { };
+            })
+          ).a.x;
+        expectedError = {
+          type = "ThrownError";
+          msg = "the option `r.a.x' is used but";
+        };
       };
       # LISTED: printing a member of a registry with a strict check reads its siblings' names, before their checks.
       test-a-print-beside-a-name-that-aborts = {

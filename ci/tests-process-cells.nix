@@ -233,6 +233,56 @@ let
       { options.o = merge.mkOption { type = ty; }; }
       { config.o = v; }
     ]).config.o;
+  deferredJudged =
+    readsInside:
+    let
+      host =
+        (S.evalSchema { } [
+          {
+            config.schema.host.options.x = merge.mkOption {
+              type = S.refined (merge.types.nullOr (S.declarationOf "host")) {
+                check = _: builtins.trace label true;
+                message = "judged";
+              };
+              default = null;
+            };
+          }
+        ]).host;
+      inherit
+        ((merge.evalModuleTree { } [
+          (
+            { config, ... }:
+            {
+              options.r = S.mkInstanceRegistry {
+                refs.x = {
+                  instances = config.r;
+                  deferred = true;
+                };
+                extraModules = [
+                  (
+                    { config, ... }:
+                    {
+                      options.inside = merge.mkOption {
+                        type = merge.types.str;
+                        identity = false;
+                        default = if builtins.isString config.x then "key" else "none";
+                      };
+                    }
+                  )
+                ];
+              } host;
+              config.r = {
+                a.x = "b";
+                b = { };
+              };
+            }
+          )
+        ]).config.r
+        )
+        a
+        ;
+    in
+    a.x.name + (if readsInside then a.inside else "");
 in
 {
   # ONE kind, one instance and eight: the kind marks minted must not move with the instance count.
@@ -465,6 +515,10 @@ in
   merge-collections-64 = mergeCollections 64;
   depth-host-32 = depthHost 32;
   depth-host-64 = depthHost 64;
+  # One refined reference of a deferred self-registry, by key. Read through the registry its refinement is judged as
+  # often as before references could be saved, and a module inside the instance that reads it too adds nothing.
+  deferred-reference-judged = deferredJudged false;
+  deferred-reference-judged-inside = deferredJudged true;
   # A predicate ill-typed over its base aborts uncatchably; the abort names the refinement.
   refined-attribution = outsideRead (S.refined T.str {
     check = v: v > 0;

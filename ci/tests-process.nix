@@ -117,6 +117,14 @@
           [ "$val" = "''${rest%:*}" ] || die "$cell" "expected value ''${rest%:*}, got '$val'"
           [ "$n" = "''${rest##*:}" ] || die "$cell" "expected ''${rest##*:} predicate applications, counted $n"
         done
+        # A deferred reference is judged once for the registry and for a module inside the instance.
+        evalArm deferred-reference-judged
+        [ "$val" = '"b"' ] || die deferred-reference-judged "expected \"b\", got '$val'"
+        outside=$n
+        [ "$outside" = "7" ] || die deferred-reference-judged "expected 7 predicate applications, counted $outside"
+        evalArm deferred-reference-judged-inside
+        [ "$val" = '"bkey"' ] || die deferred-reference-judged-inside "expected \"bkey\", got '$val'"
+        [ "$n" = "$outside" ] || die deferred-reference-judged-inside "a reader inside the instance judged again: $outside without it, $n with it"
         # An ill-typed predicate aborts uncatchably, and the abort names the refinement. --show-trace is
         # passed here rather than read from nix.conf: without it Lix truncates the frame that names it.
         rc=0
@@ -231,8 +239,8 @@
           die merge-collections-64 "a kind key's cost is superlinear in the schema's collections: $r1 thunks per collection from 4 to 16, $r2 from 16 to 64, a ratio over 1.30"
 
         # 0/0 is a false pass: the runner must have executed every cell above.
-        [ "$ran" = "23" ] || die runner "expected 23 evaluations, ran $ran"
-        echo "tests-process: 23 cells, every exit read unpiped; kind mints $one for 1 instance and $eight for 8; spy control $control; component mints $c1 for 1 kind and $c4 for 4; mkType two-construction mints 2; refined predicate applications 1/1/1/3; attribution $attributed; identity guard $guarded / $guardedLast; projection $projected / $projectedInst; depth thunks $d16 / $d32 / $d64, slopes $s1 / $s2 thunks per level; merge-collection key thunks $m1 / $m4 / $m16 / $m64, slopes $r1 / $r2 thunks per collection"
+        [ "$ran" = "25" ] || die runner "expected 25 evaluations, ran $ran"
+        echo "tests-process: 25 cells, every exit read unpiped; kind mints $one for 1 instance and $eight for 8; spy control $control; component mints $c1 for 1 kind and $c4 for 4; mkType two-construction mints 2; refined predicate applications 1/1/1/3; attribution $attributed; identity guard $guarded / $guardedLast; projection $projected / $projectedInst; depth thunks $d16 / $d32 / $d64, slopes $s1 / $s2 thunks per level; merge-collection key thunks $m1 / $m4 / $m16 / $m64, slopes $r1 / $r2 thunks per collection"
       '';
     };
 }
