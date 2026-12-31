@@ -1166,6 +1166,39 @@ in
           out-of-a-refused-set = "b";
         };
       };
+    # a refinement on the reference itself is asked of what is written, a record included, where the hook reads it
+    test-a-refinement-on-a-hooked-reference =
+      let
+        noRecord = {
+          check = v: !(builtins.isAttrs v) || v ? id_hash;
+          message = "m";
+        };
+        ask =
+          type: coerce: host:
+          (use { } (hookedKinds tagged type) {
+            instances = two;
+            inherit coerce;
+          } { inherit host; });
+        record = saved "host" { name = "a"; };
+      in
+      {
+        expr = [
+          (try (builtins.isAttrs (ask (refined ref noRecord) (_: v: v) record)))
+          (try (
+            builtins.length (ask (t.listOf (refined ref noRecord)) (_: v: builtins.seq v [ v ]) [ record ])
+          ))
+          (ask (refined ref noRecord) (_: _: two.b) record).name
+          (ask (refined ref noRecord) (d: _: d) "a").name
+          (builtins.isAttrs (ask ref (_: v: v) record))
+        ];
+        expected = [
+          "REFUSED"
+          "REFUSED"
+          "b"
+          "a"
+          true
+        ];
+      };
     # README, "Fields with a hook": saved by the caller's own pair, with a hook or without one
     test-a-hooked-field-has-its-own-pair =
       let

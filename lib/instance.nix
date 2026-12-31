@@ -563,8 +563,8 @@ let
       # THE ONE WALK over the field's type: what it does not know is refused by name, whoever walks. `w' says
       # who: `{ }' coerces, `{ holds; }' coerces what `derive' returned under a refinement, which a saved
       # reference forces when it is read, and `null' is the refinement's own reading: the value as written,
-      # with each saved reference as its member. No step reads an entry. The
-      # refinements and added checks of a hooked field read what is written, saved references included.
+      # with each saved reference as its member. No step reads an entry. The refinements and added checks of a
+      # hooked field read what is written, saved references included.
       go =
         w: t:
         if isRefLeaf t then
