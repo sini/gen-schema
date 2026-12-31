@@ -19,6 +19,7 @@
   validate,
   dedupByHash,
   bindRefType,
+  bindRefTypeRefusing,
   unwalkedContainer,
   isCanonicalOf,
   declarationForm,
@@ -73,6 +74,9 @@ let
       specialArgs ? { },
       # "schema" | "caller": who declares `options.name` (see the doors above). Checked at the doors.
       nameOption ? "schema",
+      # The fields a registry settles after the instances are built (`mkRefBindingModules'). Not on a door: the
+      # registry alone states it, and it is read off the modules in `extraModules', which the mint seals.
+      settledLater ? { },
     }:
     let
       _ =
@@ -98,7 +102,11 @@ let
       # could read every declared option and still not be stampable.
       identityKeys = identityKeysForKind { inherit specialArgs; } kindValue;
       # Once per TYPE, not once per instance: the operand check and the module value are shared.
-      identityModule = mkIdentityModule kindValue identityKeys;
+      identityModule =
+        if settledLater == { } then
+          mkIdentityModule kindValue identityKeys
+        else
+          carrying settledLater (mkIdentityModule kindValue identityKeys);
       # THE COMPLETION STAMP, read where the kind's module is imported: the import
       # is the kind's `__functor`, the original module, so a `//` copy of the kind would otherwise
       # build instances of the original and drop the caller's change. Lazy and once per TYPE, forced
@@ -229,6 +237,26 @@ let
         }
       )).withArgs
         specialArgs;
+
+  # The identity module, whose `_identity' also answers the evaluated options of the fields in `later'. The
+  # registry's own step folds their definitions, saved references included, over its raw members, and takes the
+  # answer off again.
+  carrying =
+    later: identityModule:
+    { config, options, ... }@args:
+    let
+      m = identityModule args;
+      inherit (m.options) _identity;
+    in
+    m
+    // {
+      options = m.options // {
+        _identity = _identity // {
+          apply =
+            v: _identity.apply v // { settled = _: builtins.mapAttrs (field: _: options.${field}) later; };
+        };
+      };
+    };
 
   # Type-tree predicates for coercion chain dispatch.
   isRefLeaf = t: (t.refKind or null) != null;
@@ -423,7 +451,7 @@ let
   # run their coerce in applyPipeline instead. This avoids infinite recursion when
   # a registry's ref field points back to itself with a custom coerce hook.
   mkRefBindingModules =
-    kind: refs: refFields: kindOptions:
+    kind: refs: refFields: kindOptions: declared:
     let
       # Validate: every deferred ref field must have a binding.
       # N.B. Missing-binding check is duplicated in applyPipeline.refValidation
@@ -434,6 +462,9 @@ let
       # each field's bound type, and whether the kind's asks nothing (`saved.settled')
       boundTypes = builtins.mapAttrs (field: _: bindRefType field kind refFields.${field}.type) refs;
       bareTypes = builtins.mapAttrs (_: saved.bare) boundTypes;
+      # Whether another declaration of a deferred field states an `apply'. Two are refused, so the binding then states
+      # none: the field is served as if nothing could be saved, and a saved reference in it is refused.
+      appliedElsewhere = builtins.mapAttrs (field: _: declared.${field} or { } ? apply) refs;
       plainOf = field: saved.asksNothing refFields.${field}.type boundTypes.${field};
 
       _ =
@@ -471,7 +502,7 @@ let
                 }
               else
                 {
-                  registry = binding;
+                  registry = if isDeferred then binding.instances else binding;
                   customCoerce = null;
                 };
             fieldInfo = refFields.${field};
@@ -492,6 +523,15 @@ let
               type = fieldInfo.type;
               plain = plainOf field;
               bare = bareTypes.${field};
+              applied = appliedElsewhere.${field};
+              inside =
+                if norm.customCoerce != null || appliedElsewhere.${field} then
+                  null
+                else
+                  let
+                    key = saved.keyIn field kind norm.registry fieldInfo.type;
+                  in
+                  saved.held (v: norm.registry.${key v}) bareTypes.${field} (plainOf field);
             }
           else
             let
@@ -525,37 +565,32 @@ let
           };
         }
       ) immediateBindings;
-      # A deferred binding coerces in applyPipeline, so its module only binds the type.
-      deferredModules =
-        prelude.mapAttrsToList (
-          field: _:
-          { ... }:
-          {
-            options.${field} = merge.mkOption {
-              type = boundTypes.${field};
-            };
-          }
-        ) deferredBindings
-        ++ (
-          if settledLater == { } then
-            [ ]
-          else
-            [
-              ({ options, ... }: {
-                options._settled = merge.mkOption {
-                  type = merge.types.raw;
-                  internal = true;
-                  readOnly = true;
-                  default = builtins.mapAttrs (field: _: options.${field}) settledLater;
-                };
-              })
-            ]
-        );
-      settledLater = prelude.filterAttrs (_: b: b.rawCustomCoerce == null) deferredBindings;
+      # A deferred binding coerces in applyPipeline, over the raw members. Its module binds the type, and gives the
+      # instance's own modules the member of the bound registry in the place of a saved reference.
+      deferredModules = prelude.mapAttrsToList (
+        field: b:
+        { options, ... }:
+        {
+          options.${field} = merge.mkOption {
+            type =
+              if b.applied && b.rawCustomCoerce == null then
+                bindRefTypeRefusing
+                  "gen-schema: ref field '${field}' on kind '${kind}': a saved reference, and another declaration of this deferred field states an `apply', which would be given the record. Move that `apply' to an option that reads this one, or write the member's key."
+                  field
+                  kind
+                  refFields.${field}.type
+              else
+                boundTypes.${field};
+            ${if b.inside == null then null else "apply"} = b.inside options.${field};
+          };
+        }
+      ) deferredBindings;
+      settledLater = prelude.filterAttrs (_: b: b.rawCustomCoerce == null && !b.applied) deferredBindings;
     in
     {
       modules = immediateModules ++ deferredModules;
       deferredCoerce = deferredBindings;
+      inherit settledLater;
     };
 
   # OPTIONS FIRST, then the kind: `mkInstanceRegistry { … } kind`,
@@ -644,9 +679,23 @@ let
           {
             modules = [ ];
             deferredCoerce = { };
+            settledLater = { };
           }
         else
-          mkRefBindingModules kind refs refFields kindValue.options;
+          mkRefBindingModules kind refs refFields kindValue.options (
+            if extraModules == [ ] then
+              kindValue.options
+            else
+              (mkInstanceTypeCore kindValue {
+                inherit
+                  extraModules
+                  strict
+                  specialArgs
+                  nameOption
+                  ;
+              }).getSubOptions
+                [ ]
+          );
       allExtraModules = extraModules ++ refResult.modules;
 
       # every declaration of the instance type's options, for what `derive' returns: it is no definition
@@ -654,6 +703,7 @@ let
         (mkInstanceTypeCore kindValue {
           extraModules = allExtraModules;
           inherit strict specialArgs nameOption;
+          inherit (refResult) settledLater;
         }).getSubOptions
           [ ];
 
@@ -717,7 +767,7 @@ let
               prelude.mapAttrs (
                 name: instance:
                 let
-                  options = instances.${name}._settled or { };
+                  options = (instances.${name}._identity.settled or (_: { })) null;
                 in
                 builtins.foldl' (
                   inst: field:
@@ -725,7 +775,9 @@ let
                   // {
                     ${field} = chains.${field}.coerce (
                       if options ? ${field} then
-                        chains.${field}.settle options.${field} instances.${name}.${field}
+                        chains.${field}.settle options.${field} (
+                          saved.fold chains.${field}.bare options.${field} instances.${name}.${field}
+                        )
                       else
                         inst.${field} or null
                     );
@@ -745,23 +797,29 @@ let
               member = v: entries.${key v};
             in
             {
+              inherit (binding) bare;
               coerce = mkCoerceChain false field kind entries (
                 if binding.rawCustomCoerce != null then binding.rawCustomCoerce entries else null
               ) key binding.type;
               settle = saved.settled (v: saved.marked (member v)) binding.bare binding.plain;
               # the field as the registry's own members hold it, before the coercion
-              held = saved.settled member binding.bare binding.plain;
+              held = saved.held member binding.bare binding.plain;
             }
           ) refResult.deferredCoerce;
           # The raw registry that a deferred binding resolves in: a saved reference in it is its member too.
           entries =
-            if builtins.all (b: b.rawCustomCoerce != null) (builtins.attrValues refResult.deferredCoerce) then
+            if refResult.settledLater == { } then
               instances
             else
               builtins.mapAttrs (
                 _: i:
-                builtins.removeAttrs i [ "_settled" ]
-                // builtins.mapAttrs (field: option: chains.${field}.held option i.${field}) i._settled
+                i
+                // builtins.mapAttrs (
+                  field: option: chains.${field}.held option (saved.fold chains.${field}.bare option i.${field})
+                ) (i._identity.settled null)
+                // {
+                  _identity = builtins.removeAttrs i._identity [ "settled" ];
+                }
               ) instances;
 
           # Refinement pass. A refined TYPE enforces its own refinements whenever its value is demanded
@@ -926,10 +984,54 @@ let
                   else
                     _: null;
               };
+          # WHO ELSE HOLDS THIS MEMBER'S IDENTITY is answered here, from the members before their checks, for a saved
+          # reference that is looked up while those run (`saved-reference.nix', `find'). `same' is null where some name
+          # cannot be read, and `names' says of which entries it speaks. It is data, so an instance still compares and
+          # prints. A strict refinement is the one check that a member runs for itself, so without one there is no
+          # answer and a loader reads the members. What recovery and `derive' lay over a member is over it here too; a
+          # second recovery, after `derive', is not, and such a registry answers nothing.
+          among =
+            let
+              over =
+                n:
+                (if vResult == null then { } else recovery.${n} or { })
+                // (if deriveFn == null then { } else derived.${n} or { });
+              members =
+                if vResult == null && deriveFn == null then
+                  instances
+                else
+                  builtins.mapAttrs (n: i: i // over n) instances;
+              names = saved.namesOf instances;
+              matching = saved.matching "gen-schema: registry of kind '${kind}'" members;
+            in
+            n: {
+              inherit names;
+              same =
+                let
+                  asked = builtins.tryEval (matching (saved.identityOf members.${n}));
+                in
+                if asked.success then asked.value else null;
+            };
+          finished =
+            if
+              builtins.all (f: accessCheckedFields.${f}) refinedFields
+              || (deriveEither != null && deriveEither ? onError) && kindValue.validators or [ ] != [ ]
+            then
+              result
+            else
+              builtins.mapAttrs (
+                n: i:
+                i
+                // {
+                  _identity = i._identity // {
+                    among = among n;
+                  };
+                }
+              ) result;
         in
         # Force refValidation explicitly — ensures missing-binding errors throw
         # even when no validators or deferred coerce are present.
-        builtins.seq refValidation result;
+        builtins.seq refValidation finished;
     in
     assert
       refinements == { }
@@ -965,6 +1067,7 @@ let
         mkInstanceTypeCore kindValue {
           extraModules = allExtraModules;
           inherit strict specialArgs nameOption;
+          inherit (refResult) settledLater;
         }
       );
       # ★ THE NAME SET IS THE DEFINITIONS', as the `mkInstanceType` sibling's is.

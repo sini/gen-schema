@@ -14,25 +14,28 @@
   isAttrsOf,
 }:
 let
-  # The key of the one member of `registry' that a saved reference names.
-  keyIn =
-    field: kind: registry: type:
+  # A saved value is compared as data. A string's context does not take part, and an int is
+  # filed with the float it equals, -0.0 with 0.0; `==` below decides.
+  primitive =
+    x:
     let
-      door = "gen-schema: ref field '${field}' on kind '${kind}'";
-      # the referenced kind, under whatever containers and refinements the field declares
-      target =
-        let
-          under = t: t.refKind or (under (merge.importedCarried "element" t));
-        in
-        under type;
-      # A saved value is compared as data. A string's context does not take part, and an int is
-      # filed with the float it equals, -0.0 with 0.0; `==` below decides.
-      primitive =
-        x:
-        let
-          t = builtins.typeOf x;
-        in
-        t == "string" || t == "int" || t == "float" || t == "bool" || t == "null";
+      t = builtins.typeOf x;
+    in
+    t == "string" || t == "int" || t == "float" || t == "bool" || t == "null";
+  # The identity a member declares, as keys and values.
+  keysOf = c: if c._identity.keys != [ ] then c._identity.keys else c._identityKeys;
+  identityOf =
+    c:
+    builtins.listToAttrs (
+      map (name: {
+        inherit name;
+        value = c.${name};
+      }) (keysOf c)
+    );
+  # The keys of the members of `registry' that hold exactly the identity `want', a set of identity keys and values.
+  matching =
+    door: registry:
+    let
       fileAs =
         x:
         builtins.unsafeDiscardStringContext (
@@ -42,14 +45,6 @@ let
       # key set, then by one identity value at a time, each step a lazy index inside the one before:
       # a member is read no further than the first step at which it differs, and a reference costs no
       # scan. Indexes are built at the first saved reference.
-      keysOf =
-        k:
-        let
-          c = registry.${k};
-        in
-        builtins.sort builtins.lessThan (
-          if c._identity.keys != [ ] then c._identity.keys else c._identityKeys
-        );
       # A field the member declares identity over and does not carry is refused by `id_hash`.
       read =
         k: f:
@@ -68,7 +63,7 @@ let
       byShape =
         ks:
         builtins.mapAttrs (shape: narrow (builtins.filter (f: f != "name") (builtins.fromJSON shape))) (
-          builtins.groupBy (k: builtins.toJSON (keysOf k)) ks
+          builtins.groupBy (k: builtins.toJSON (builtins.sort builtins.lessThan (keysOf registry.${k}))) ks
         );
       byName = builtins.mapAttrs (_: byShape) (
         fileBy (k: registry.${k}.name) (
@@ -91,6 +86,52 @@ let
         builtins.foldl' (
           at: f: if at == [ ] then [ ] else at.${fileAs want.${f}} or [ ]
         ) (shapes.${builtins.toJSON names} or [ ]) (builtins.filter (f: f != "name") names);
+    in
+    # `==' decides: an int is filed with the float it equals, and unequal numbers can share it
+    want:
+    builtins.filter (k: builtins.all (f: read k f == want.${f}) (builtins.attrNames want)) (
+      candidates want
+    );
+  namesOf = registry: builtins.hashString "sha256" (builtins.toJSON (builtins.attrNames registry));
+
+  # The key of the one member of `registry' that a saved reference names.
+  keyIn =
+    field: kind: registry: type:
+    let
+      door = "gen-schema: ref field '${field}' on kind '${kind}'";
+      # the referenced kind, under whatever containers and refinements the field declares
+      target =
+        let
+          under = t: t.refKind or (under (merge.importedCarried "element" t));
+        in
+        under type;
+      names = namesOf registry;
+      scan = matching door registry;
+      # A finished member of a registry with strict checks runs them first, and one of them may be what asks here. So the
+      # entry whose key is the wanted name is read first. Where it is the member, it also says which entries of its
+      # registry hold its identity (`among'), and no other is opened to rule it out. That counts only if the registry
+      # bound here has the entries of the one that made it. Anywhere else every member is read.
+      find =
+        want:
+        let
+          asked = builtins.tryEval (
+            let
+              c = registry.${want.name} or { };
+              among = c._identity.among or null;
+            in
+            if
+              builtins.isString (want.name or null)
+              && among != null
+              && among.names == names
+              && identityOf c == want
+              && among.same != null
+            then
+              among.same
+            else
+              [ ]
+          );
+        in
+        if asked.success && asked.value != [ ] then asked.value else scan want;
       stored =
         v:
         if
@@ -113,11 +154,9 @@ let
         else
           let
             want = v.fields;
-            names = builtins.attrNames want;
-            # `==' decides: an int is filed with the float it equals, and unequal numbers can share it
-            keys = builtins.filter (k: builtins.all (f: read k f == want.${f}) names) (candidates want);
+            keys = find want;
             hit = builtins.head keys;
-            what = "the saved reference to ${target} (fields ${builtins.concatStringsSep ", " names})";
+            what = "the saved reference to ${target} (fields ${builtins.concatStringsSep ", " (builtins.attrNames want)})";
           in
           if keys == [ ] then
             throw "${door}: ${what} matches no entry of the bound registry with exactly these identity keys and values. Bind the registry the file was saved from, restore the entry, or save again."
@@ -197,6 +236,16 @@ let
   });
   isMarked = v: v ? id_hash && mark != null && builtins.unsafeGetAttrPos "id_hash" v == mark;
 
+  # Whether a field holds one reference at most, so that its definitions show a saved one without an entry being read.
+  scalar = t: isRefLeaf t || isNullOr t && scalar (elemTypeOf t);
+  # Whether the engine's own fold of such a field is the settled value: no definition of it is a saved reference.
+  asWritten =
+    one: option:
+    one
+    && !(builtins.any (
+      d: d.value ? __reference && !(d.value ? id_hash)
+    ) option.definitionsWithLocations);
+
   # The field's type with nothing but its containers and references.
   bare =
     t:
@@ -240,10 +289,13 @@ let
     in
     go;
 in
-{
+rec {
   inherit
     isMarked
     bare
+    identityOf
+    matching
+    namesOf
     keyIn
     marked
     asksNothing
@@ -262,12 +314,30 @@ in
       place = withMembers member bound;
       members = map (d: d // { value = place d.value; }) defs;
     in
-    if plain && builtins.length option.declarations == 2 || builtins.any (d: d.value ? _type) defs then
+    if
+      plain && builtins.length option.declarations == 2
+      || builtins.any (d: d.value ? _type) defs
+      || asWritten (scalar bound) option
+    then
       raw
     else
       withMarks bound (merge.mergeDefs option.loc option.type members) (
         merge.mergeDefs option.loc bound members
       );
+
+  # The engine's fold of an evaluated option's definitions as written. `value' is what the instance holds: the same,
+  # where no saved reference is in it, or where nobody defined the field and the engine refuses it.
+  fold =
+    bound: option: value:
+    if option.definitionsWithLocations == [ ] || asWritten (scalar bound) option then
+      value
+    else
+      merge.mergeDefs option.loc option.type option.definitionsWithLocations;
+
+  # The settled value as a reader meets it that no coercion follows: every saved reference is its member.
+  held =
+    member: bound: plain: option: raw:
+    withMembers member bound (settled member bound plain option raw);
 
   # What `derive' returns is no definition, and a member it returns by value nobody judges. A saved reference in it is
   # judged when it is read: at each step down to it, the type of every declaration in `option' is asked of the value

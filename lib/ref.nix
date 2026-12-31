@@ -112,13 +112,23 @@ let
   #
   # The construction is the kind name alone, so two `declarationOf "host"`s are one type and merge,
   # and a `declarationOf "host"` against a `declarationOf "user"` is refused (`constructionRelation`).
-  mkRef =
-    bound: kindName:
+  mkRef = mkRefRefusing null;
+  # `refusal': null, or why a saved reference is refused where the engine judges the value (a binding's own leaf).
+  mkRefRefusing =
+    refusal: bound: kindName:
     let
       self = merge.mkOptionType {
         name = "declarationOf(${kindName})";
         description = "reference to a ${kindName} instance";
-        check = v: builtins.isString v || builtins.isAttrs v;
+        check =
+          if refusal == null then
+            v: builtins.isString v || builtins.isAttrs v
+          else
+            v:
+            if v ? __reference && !(v ? id_hash) then
+              throw refusal
+            else
+              builtins.isString v || builtins.isAttrs v;
         merge =
           if bound then
             loc: defs: merge.mergeOneOption loc defs
@@ -129,9 +139,15 @@ let
         isBoundRef = bound;
         functor = constructionRelationCore "declarationOf(${kindName})" {
           minted.kind = kindName;
-          parameters = { inherit bound; };
-          join = a: b: { bound = (a.bound or false) || (b.bound or false); };
-          rebuild = p: mkRef (p.bound or false) kindName;
+          parameters = {
+            inherit bound;
+            ${if refusal == null then null else "refusal"} = refusal;
+          };
+          join = a: b: {
+            bound = (a.bound or false) || (b.bound or false);
+            ${if a ? refusal || b ? refusal then "refusal" else null} = a.refusal or b.refusal;
+          };
+          rebuild = p: mkRefRefusing (p.refusal or null) (p.bound or false) kindName;
         } self;
       };
     in
@@ -148,27 +164,28 @@ let
   # A refined node is matched FIRST: mkRefinedType inherits its base's refKind, isSetOf and name, so a
   # later arm would rebuild the bare base and drop the refinement. It is rebuilt over a bound base with
   # the same refinements, which refined's relation accepts against the kind's own declaration.
-  bindRefType =
-    field: kind: t:
+  bindRefType = bindRefTypeRefusing null;
+  bindRefTypeRefusing =
+    refusal: field: kind: t:
     let
       et = (t.nestedTypes or { }).elemType or null;
     in
     if t ? __schema then
-      mkRefinedType (bindRefType field kind t.__schema.baseType) t.__schema.refinements
+      mkRefinedType (bindRefTypeRefusing refusal field kind t.__schema.baseType) t.__schema.refinements
     else if (t.refKind or null) != null then
-      mkRef true t.refKind
+      mkRefRefusing refusal true t.refKind
     else if et == null then
       t
     else if (t.name or "") == "nullOr" then
-      merge.types.nullOr (bindRefType field kind et)
+      merge.types.nullOr (bindRefTypeRefusing refusal field kind et)
     else if t.isSetOf or false then
-      setOf (bindRefType field kind et)
+      setOf (bindRefTypeRefusing refusal field kind et)
     else if (t.name or "") == "listOf" then
-      merge.types.listOf (bindRefType field kind et)
+      merge.types.listOf (bindRefTypeRefusing refusal field kind et)
     else if (t.name or "") == "attrsOf" then
-      merge.types.attrsOf (bindRefType field kind et)
+      merge.types.attrsOf (bindRefTypeRefusing refusal field kind et)
     else if (t.name or "") == "lazyAttrsOf" then
-      merge.types.lazyAttrsOf (bindRefType field kind et)
+      merge.types.lazyAttrsOf (bindRefTypeRefusing refusal field kind et)
     else
       unwalkedContainer field kind t;
 
@@ -292,6 +309,7 @@ in
   inherit
     getRefKind
     bindRefType
+    bindRefTypeRefusing
     unwalkedContainer
     dedupByHash
     setOf

@@ -247,6 +247,7 @@ let
     inherit (refLib)
       dedupByHash
       bindRefType
+      bindRefTypeRefusing
       unwalkedContainer
       isCanonicalOf
       declarationForm
