@@ -301,10 +301,59 @@ in
 
   # Scan evaluated options for deferred ref types, preserving the option type
   # for coercion chain construction. Returns { fieldName = { refKind; type; }; }.
+  #
+  # The one judge of the mark `coerce = true', beside `identity = false' on the option record: a boolean, on
+  # a reference field of the kind, and the same in every declaration that states it. The engine keeps the
+  # last statement and publishes the earlier ones under `overridden', so none is lost here in silence. A
+  # declaration that says nothing agrees with either, and `coerce = false' is the unmarked field, said aloud.
   refsFromOptionsWithTypes =
     opts:
     let
-      refFields = prelude.filterAttrs (_: opt: (opt ? type) && (getRefKind opt.type) != null) opts;
+      refFields = prelude.filterAttrs (
+        name: opt:
+        if opt ? coerce && (opt._type or null) == "option" then
+          let
+            stated =
+              builtins.concatMap (
+                earlier: if earlier.declaration ? coerce then [ earlier.declaration.coerce ] else [ ]
+              ) (opt.overridden or [ ])
+              ++ [ opt.coerce ];
+            wrong = builtins.filter (mark: !(builtins.isBool mark)) stated;
+            at = "gen-schema: option '${name}' (declared in ${
+              builtins.concatStringsSep ", " (prelude.unique (opt.declarations or [ ]))
+            })";
+          in
+          if !(opt ? type) || getRefKind opt.type == null then
+            throw "${at}: `coerce' says that a registry's hook resolves a reference, and this option is not a reference field. Remove it."
+          else if wrong != [ ] then
+            throw "${at}: `coerce' must be true or false, got a ${builtins.typeOf (builtins.head wrong)}"
+          else if builtins.elem true stated && builtins.elem false stated then
+            throw "${at}: one declaration states `coerce = true' and another `coerce = false'. Declarations of one option, inherited ones included, must agree; leave it out where it does not matter."
+          else
+            true
+        else if builtins.isAttrs opt && !(opt ? _type) then
+          let
+            unmarked =
+              at: group:
+              builtins.all (
+                n:
+                let
+                  o = group.${n};
+                in
+                !(builtins.isAttrs o)
+                || (
+                  if (o._type or null) == "option" then
+                    !(o ? coerce)
+                    || throw "gen-schema: option '${at}.${n}': `coerce' belongs on a reference field of the kind itself, and no registry binds a field inside a group. Remove it."
+                  else
+                    unmarked "${at}.${n}" o
+                )
+              ) (builtins.attrNames group);
+          in
+          unmarked name opt && opt ? type && getRefKind opt.type != null
+        else
+          (opt ? type) && (getRefKind opt.type) != null
+      ) opts;
     in
     prelude.mapAttrs (_: opt: {
       refKind = getRefKind opt.type;

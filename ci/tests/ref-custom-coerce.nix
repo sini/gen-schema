@@ -12,7 +12,9 @@ let
       config.schema.host.options.addr = genMerge.mkOption { type = genMerge.types.str; };
       config.schema.service = {
         options.port = genMerge.mkOption { type = genMerge.types.int; };
-        options.host = genMerge.mkOption { type = declarationOf "host"; };
+        options.host = genMerge.mkOption { type = declarationOf "host"; } // {
+          coerce = true;
+        };
       };
     }
   ];
@@ -23,10 +25,14 @@ let
         options.addr = genMerge.mkOption { type = genMerge.types.str; };
       };
       config.schema.group = {
-        options.members = genMerge.mkOption {
-          type = genMerge.types.listOf (declarationOf "host");
-          default = [ ];
-        };
+        options.members =
+          genMerge.mkOption {
+            type = genMerge.types.listOf (declarationOf "host");
+            default = [ ];
+          }
+          // {
+            coerce = true;
+          };
       };
     }
   ];
@@ -166,7 +172,9 @@ in
           thingSchema = evalSchema { } [
             {
               config.schema.host.options.addr = genMerge.mkOption { type = genMerge.types.str; };
-              config.schema.thing.options.host = genMerge.mkOption { type = declarationOf "host"; };
+              config.schema.thing.options.host = genMerge.mkOption { type = declarationOf "host"; } // {
+                coerce = true;
+              };
             }
           ];
           evalBad = genMerge.evalModuleTree { } [

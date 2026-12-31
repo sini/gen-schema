@@ -39,7 +39,9 @@ let
       schema = evalSchema { } [
         {
           config.schema.host = { };
-          config.schema.svc.options.f = genMerge.mkOption { inherit type; };
+          config.schema.svc.options.f = genMerge.mkOption { inherit type; } // {
+            coerce = (bind { }) ? coerce;
+          };
         }
       ];
     in

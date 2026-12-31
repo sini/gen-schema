@@ -18,10 +18,14 @@ let
         options.addr = genMerge.mkOption { type = genMerge.types.str; };
       };
       config.schema.group = {
-        options.members = genMerge.mkOption {
-          type = setOf (declarationOf "host");
-          default = [ ];
-        };
+        options.members =
+          genMerge.mkOption {
+            type = setOf (declarationOf "host");
+            default = [ ];
+          }
+          // {
+            coerce = true;
+          };
       };
     }
   ];

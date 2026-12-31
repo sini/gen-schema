@@ -33,7 +33,14 @@ let
   read =
     ty: binding: v:
     let
-      k = (s.evalSchema { } [ { config.schema.spool.options.peers = m.mkOption { type = ty; }; } ]).spool;
+      k =
+        (s.evalSchema { } [
+          {
+            config.schema.spool.options.peers = m.mkOption { type = ty; } // {
+              coerce = binding == "custom";
+            };
+          }
+        ]).spool;
     in
     (m.evalModuleTree { } [
       ({ config, ... }: {

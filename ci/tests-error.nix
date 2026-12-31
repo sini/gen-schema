@@ -4896,7 +4896,9 @@ in
           schema = evalSchema { } [
             {
               config.schema.host = { };
-              config.schema.svc.options.f = genMerge.mkOption { inherit type; };
+              config.schema.svc.options.f = genMerge.mkOption { inherit type; } // {
+                coerce = (bind { }) ? coerce;
+              };
             }
           ];
         in
@@ -7053,7 +7055,7 @@ in
             msg = widerRefusal;
           };
         };
-        # E4 · a referent with no `name` (B6's instance) and a coerce hook returning a non-instance.
+        # E4 · a referent with no `name` (B6's instance), and a value that is no instance.
         "test-e4-codec-absent-name-${route}" = {
           expr = codec.encode (services route (caller [ ]) two plainBinding "h1").services.s1;
           expectedError = {
@@ -7061,13 +7063,8 @@ in
             msg = widerRefusal;
           };
         };
-        "test-e4-codec-coerce-non-instance-${route}" = {
-          expr =
-            codec.encode
-              (services route { } two (hs: {
-                instances = hs;
-                coerce = _default: _raw: "not-an-instance";
-              }) "h1").services.s1;
+        "test-e4-codec-non-instance-${route}" = {
+          expr = codec.encode { host = "not-an-instance"; };
           expectedError = {
             type = "ThrownError";
             msg = codecRefusal "a string";
@@ -7251,6 +7248,43 @@ in
           ];
         in
         e.config.hosts;
+      withUse =
+        use:
+        evalSchema { } [
+          {
+            config.schema.host = { };
+            config.schema.use = use;
+          }
+        ];
+      markedKinds = mark: withUse { options.host = opt ref // mark; };
+      hooked = markedKinds { coerce = true; };
+      hookedOf =
+        type:
+        withUse {
+          options.host = opt type // {
+            coerce = true;
+          };
+        };
+      hookedLazy = hookedOf (t.lazyAttrsOf ref);
+      hookedRefined = hookedOf (
+        genSchema.refined (t.lazyAttrsOf ref) {
+          check = v: v ? x;
+          message = "m";
+        }
+      );
+      # answers b and reads neither of its arguments
+      constant =
+        kind:
+        let
+          instances = reg kind.host {
+            a = { };
+            b = { };
+          };
+        in
+        {
+          inherit instances;
+          coerce = _: _: instances.b;
+        };
       loadPeer = {
         a.peer = saved "host" { name = "b"; };
         b = { };
@@ -7260,6 +7294,129 @@ in
       test-save-names-the-identity-and-the-pair = {
         expr = enc k2 (reg k2.host { a.addr = throw "READ"; }).a;
         expectedError = thrown "gen-schema: codec: ref field 'host' on kind 'use': the host it refers to is identified by addr, name, and a reference is saved automatically only when `name' is its whole declared identity. Give this field its own encode and decode, naming each value that may be saved (README, \"Saved references\").";
+      };
+      # THE MARK `coerce = true': where it may stand, what it may hold, and that it is never settled in silence
+      test-a-hook-needs-the-mark = {
+        expr = (use k (constant k) (abort "VALUE")).name;
+        expectedError = thrown "gen-schema: mkInstanceRegistry: refs.host has a `coerce' hook, and kind 'use' does not declare it. Write `// { coerce = true; }' on the option 'host' of the kind";
+      };
+      test-a-hook-on-a-field-marked-false = {
+        expr = (use (markedKinds { coerce = false; }) (constant k) "a").name;
+        expectedError = thrown "gen-schema: mkInstanceRegistry: refs.host has a `coerce' hook, and kind 'use' does not declare it.";
+      };
+      test-a-marked-field-has-no-automatic-codec = {
+        expr = codec hooked;
+        expectedError = thrown "gen-schema: codec: ref field 'host' on kind 'use' is declared `coerce = true', so it holds what a registry's hook answers, and its references are not saved by themselves. Give this field its own encode and decode, or exclude it";
+      };
+      test-a-marked-field-refuses-an-old-file = {
+        expr = ((codec hooked).json.deserialize "not even read").host;
+        expectedError = thrown "gen-schema: codec: ref field 'host' on kind 'use' is declared `coerce = true'";
+      };
+      test-the-mark-is-a-boolean = {
+        expr = (markedKinds { coerce = "yes"; }).use.refs;
+        expectedError.msg = "gen-schema: option 'host' \\(declared in .*\\): `coerce' must be true or false, got a string";
+      };
+      test-the-mark-sits-on-a-reference = {
+        expr =
+          (withUse {
+            options.addr = opt t.str // {
+              coerce = true;
+            };
+          }).use.refs;
+        expectedError.msg = "gen-schema: option 'addr' \\(declared in .*\\): `coerce' says that a registry's hook resolves a reference, and this option is not a reference field";
+      };
+      test-the-mark-inside-a-group = {
+        expr =
+          (withUse {
+            options.net.host = opt ref // {
+              coerce = true;
+            };
+          }).use.refs;
+        expectedError = thrown "gen-schema: option 'net.host': `coerce' belongs on a reference field of the kind itself";
+      };
+      # an option that is called `coerce' is no mark
+      test-an-option-called-coerce = {
+        expr =
+          builtins.attrNames
+            (withUse {
+              options.net.coerce = opt t.bool;
+              options.coerce = opt ref;
+            }).use.refs;
+        expected = [ "coerce" ];
+      };
+      test-marks-that-disagree = {
+        expr =
+          (evalSchema { } [
+            {
+              config.schema.host = { };
+              config.schema.base.options.host = opt ref // {
+                coerce = true;
+              };
+              config.schema.use = {
+                inherits = [ "base" ];
+                options.host = opt ref // {
+                  coerce = false;
+                };
+              };
+            }
+          ]).use.refs;
+        expectedError.msg = "gen-schema: option 'host' \\(declared in .*\\): one declaration states `coerce = true' and another `coerce = false'";
+      };
+      test-derive-returns-a-record-for-a-hooked-field = {
+        expr =
+          (genMerge.evalModuleTree { } [
+            {
+              options.uses = mkInstanceRegistry {
+                refs.host = constant k;
+                derive = _: { u.host = saved "host" { name = "a"; }; };
+              } hooked.use;
+              config.uses.u.host = "a";
+            }
+          ]).config.uses.u.host.name;
+        expectedError = thrown "gen-schema: ref field 'derive.host' on kind 'use': a saved reference, and the kind declares this field `coerce = true', so it holds what its hook answers. Return the member itself.";
+      };
+      # A hook that ignores its value: nothing looks at the value either, so what no `tryEval' could catch serves.
+      test-a-hook-gets-its-value-unread = {
+        expr = map (v: v.name) [
+          (use hooked (constant k) { }.missing)
+          (use hooked (constant k) (abort "VALUE"))
+          (use hooked (constant k) (1 + "x"))
+          (use hookedLazy (constant k) { x = { }.missing; }).x
+          (use hookedRefined (constant k) { x = abort "VALUE"; }).x
+        ];
+        expected = [
+          "b"
+          "b"
+          "b"
+          "b"
+          "b"
+        ];
+      };
+      test-a-hook-gets-a-value-computed-from-its-own-field = {
+        expr =
+          let
+            own =
+              kind: host:
+              (genMerge.evalModuleTree { } [
+                (
+                  { config, ... }:
+                  {
+                    options.uses = mkInstanceRegistry { refs.host = constant k; } kind.use;
+                    config.uses.u.host = host config.uses.u.host;
+                  }
+                )
+              ]).config.uses.u.host;
+          in
+          [
+            (own hooked (self: self.name)).name
+            (own hookedLazy (self: {
+              x = self.x.name;
+            })).x.name
+          ];
+        expected = [
+          "b"
+          "b"
+        ];
       };
       test-save-of-a-value-without-identity = {
         expr = enc k { name = "a"; };

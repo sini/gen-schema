@@ -23,8 +23,9 @@ let
   ref = declarationOf "host";
   poison = throw "UNREAD";
 
-  kindsOf =
-    type:
+  kindsOf = kindsWith { };
+  kindsWith =
+    mark: type:
     evalSchema { } [
       {
         config.schema.host.options.tags = genMerge.mkOption {
@@ -32,7 +33,7 @@ let
           default = [ ];
         };
         config.schema.use.options = {
-          x = opt type;
+          x = opt type // mark;
           seed = genMerge.mkOption {
             type = t.int;
             default = 1;
@@ -213,7 +214,9 @@ let
     (genMerge.evalModuleTree { } (
       [
         {
-          options.u = mkInstanceRegistry opts (kindsOf type).use;
+          options.u =
+            mkInstanceRegistry opts
+              (kindsWith (if (opts.refs.x or { }) ? coerce then { coerce = true; } else { }) type).use;
           config.u.v.seed = 2;
         }
       ]
@@ -311,6 +314,8 @@ let
       ) values
     ) (placesOf shape);
 
+  # A hooked field promises no member for a saved reference, so there the table compares nothing; its answers
+  # by value are counted with the rest, and so held to what they were.
   # What `derive' returns by value nobody judges. A saved reference in it is judged when it is read: its
   # entry then answers as the written one does. A set reads its members to compare them. A `check' that
   # `addCheck' put on the type is asked of a saved reference at the same moment, so a reader of the size
@@ -369,7 +374,9 @@ let
       refused = builtins.length (builtins.filter (a: a == "REFUSED") (builtins.attrValues byValue));
     in
     {
-      wrong = builtins.filter (key: saved.${key} != want.${key}) (builtins.attrNames want);
+      wrong = builtins.filter (key: !(lib.hasInfix " hooked" key) && saved.${key} != want.${key}) (
+        builtins.attrNames want
+      );
       inherit refused;
       served = builtins.length (builtins.attrNames byValue) - refused;
     };

@@ -457,38 +457,31 @@ let
 
       # Scalar leaf: custom coerce receives the default result (lazy) and raw value.
       # Throws if custom coerce returns a list in scalar context.
-      # A hook never sees a saved reference: it already names one member. A hook need not read its value
-      # either, so where its container could not tell (`known'), the test leaves a value that throws to it.
+      # A hook gets its value unread and untested. The kind declares the field `coerce = true', so the field
+      # promises what the hook answers, and a codec saves no reference of it by itself (`codec.nix').
       mkLeafCoerce =
         w: t:
         if w == null then
-          v: if v ? __reference && !(v ? id_hash) then load { } t v else v
+          if customCoerce != null then
+            v: v
+          else
+            v: if v ? __reference && !(v ? id_hash) then load { } t v else v
         else if customCoerce == null then
           v: if v ? __reference && !(v ? id_hash) then load w t v else defaultCoerce v
         else
-          let
-            run =
-              v:
+          asked t (
+            v:
+            if settled && builtins.isAttrs v then
+              if v ? __reference && !(v ? id_hash) then bareRecord else v
+            else
               let
                 result = customCoerce (defaultCoerce v) v;
               in
               if builtins.isList result then
                 throw "gen-schema: ref field '${field}' on kind '${kind}': custom coerce returned a list in scalar context (use listOf declarationOf for 1-to-many expansion)"
               else
-                result;
-          in
-          if w ? known then
-            run
-          else if settled then
-            v:
-            if v ? __reference && !(v ? id_hash) then
-              load w t v
-            else if builtins.isAttrs v then
-              v
-            else
-              run v
-          else
-            v: if (builtins.tryEval (v ? __reference && !(v ? id_hash))).value then load w t v else run v;
+                result
+          );
 
       # List-element leaf: custom coerce receives [ defaultResult ] and raw value.
       # Returns a list (1→many expansion supported).
@@ -497,29 +490,32 @@ let
         if customCoerce == null then
           v: [ (if v ? __reference && !(v ? id_hash) then load w t v else defaultCoerce v) ]
         else
-          let
-            run =
-              v:
+          asked t (
+            v:
+            if settled && builtins.isAttrs v then
+              if v ? __reference && !(v ? id_hash) then [ bareRecord ] else [ v ]
+            else
               let
                 result = customCoerce [ (defaultCoerce v) ] v;
               in
               if builtins.isList result then
                 result
               else
-                throw "gen-schema: ref field '${field}' on kind '${kind}': custom coerce must return a list in listOf/setOf context";
-          in
-          if w ? known then
-            run
-          else if settled then
-            v:
-            if v ? __reference && !(v ? id_hash) then
-              [ (load w t v) ]
-            else if builtins.isAttrs v then
-              [ v ]
-            else
-              run v
-          else
-            v: if (builtins.tryEval (v ? __reference && !(v ? id_hash))).value then [ (load w t v) ] else run v;
+                throw "gen-schema: ref field '${field}' on kind '${kind}': custom coerce must return a list in listOf/setOf context"
+          );
+
+      # What `derive' returned is read here as it is, and a hook is not asked about it: a saved reference would
+      # stay a bare record.
+      bareRecord = throw "gen-schema: ref field '${field}' on kind '${kind}': a saved reference, and the kind declares this field `coerce = true', so it holds what its hook answers. Return the member itself.";
+
+      # The type passed a saved reference by, for the binding to judge (`refined.nix', `verify'). A hook takes
+      # it as it is written, so a refinement on the reference itself is asked of that.
+      asked =
+        t: hook:
+        if t ? __schema then
+          v: hook (if v ? __reference && !(v ? id_hash) && holds t v then v else v)
+        else
+          hook;
 
       badShape =
         want: v:
@@ -560,16 +556,20 @@ let
         else
           _: false;
 
+      # Whether a container below this step has a refinement of its own; one on the reference is the type's.
+      refinesInside =
+        t: !(isRefLeaf t) && (t ? __schema || (elemTypeOf t != null && refinesInside (elemTypeOf t)));
+
       # THE ONE WALK over the field's type: what it does not know is refused by name, whoever walks. `w' says
-      # who: `{ }' coerces, `{ known; }' coerces entries known to hold no saved reference, `{ holds; }'
-      # coerces what `derive' returned under a refinement, which a saved reference forces when it is read,
-      # and `null' is the refinement's own reading: the value as written, with each saved reference as its
-      # member. No step reads an entry.
+      # who: `{ }' coerces, `{ holds; }' coerces what `derive' returned under a refinement, which a saved
+      # reference forces when it is read, and `null' is the refinement's own reading: the value as written,
+      # with each saved reference as its member. No step reads an entry. The
+      # refinements and added checks of a hooked field read what is written, saved references included.
       go =
         w: t:
         if isRefLeaf t then
           mkLeafCoerce w t
-        else if w != null && checks t != [ ] then
+        else if customCoerce == null && w != null && checks t != [ ] then
           let
             seen = go null t;
             own = unchecked t;
@@ -586,7 +586,18 @@ let
             inside = go w base;
             known = unsaved base;
           in
-          if w == null then
+          if customCoerce != null then
+            let
+              # an inner container's refinement is asked where the outer condition reads that entry
+              reads = if refinesInside base then seen else v: v;
+            in
+            if w == null then
+              v: if holds t (reads v) then reads v else null
+            else if settled then
+              inside
+            else
+              v: if holds t (reads v) then inside v else null
+          else if w == null then
             v: if holds t (seen v) then seen v else null
           else if settled then
             # What `derive' returns is judged where it holds a saved reference, when that reference is read.
@@ -606,29 +617,6 @@ let
             in
             if isNullOr t then
               v: if v == null then null else inner v
-            else if customCoerce != null && w != null && !settled then
-              # Asked once for the container, so that a hooked reference pays no test of its own.
-              let
-                over =
-                  w:
-                  if isSetOf t then
-                    v: dedupByHash (builtins.concatMap (goList w et) v)
-                  else if isAttrsOf t then
-                    builtins.mapAttrs (
-                      let
-                        entry = go w et;
-                      in
-                      _: entry
-                    )
-                  else if isListOf t then
-                    builtins.concatMap (goList w et)
-                  else
-                    unwalkedContainer field kind t;
-                tested = over w;
-                untested = over { known = null; };
-                known = unsaved t;
-              in
-              builtins.seq tested (v: if known v then untested v else tested v)
             else if isSetOf t then
               let
                 listInner = goList w et;
@@ -662,13 +650,13 @@ let
             else
               unwalkedContainer field kind t;
 
-      # List-context walker: produces a list per element for concatMap. A container with neither a hook
-      # nor a check of its own is spelled out, so that an inner container pays no second call.
+      # List-context walker: produces a list per element for concatMap. A container without a check of
+      # its own is spelled out, so that an inner container pays no second call.
       goList =
         w: t:
         if isRefLeaf t then
           mkListCoerce w t
-        else if t ? __schema || customCoerce != null || checks t != [ ] then
+        else if t ? __schema || customCoerce == null && checks t != [ ] then
           let
             whole = go w t;
           in
@@ -745,7 +733,13 @@ let
           in
           throw "gen-schema: mkInstanceRegistry: refs.${extra} does not match any ref field on kind '${kind}'"
         else
-          null;
+          # A hook answers only for a field whose kind says so: the kind's codec knows no registry.
+          builtins.all (
+            field:
+            !(builtins.isAttrs refs.${field} && refs.${field} ? coerce)
+            || kindOptions.${field}.coerce or false
+            || throw "gen-schema: mkInstanceRegistry: refs.${field} has a `coerce' hook, and kind '${kind}' does not declare it. Write `// { coerce = true; }' on the option '${field}' of the kind: its references are then what the hook answers, and a codec does not save them by itself."
+          ) (builtins.attrNames refs);
 
       bindings = builtins.seq _ (
         prelude.mapAttrs (

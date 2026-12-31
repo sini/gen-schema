@@ -19,10 +19,14 @@ let
           type = genMerge.types.int;
           default = 100;
         };
-        options.needs = genMerge.mkOption {
-          type = genMerge.types.listOf (declarationOf "trait");
-          default = [ ];
-        };
+        options.needs =
+          genMerge.mkOption {
+            type = genMerge.types.listOf (declarationOf "trait");
+            default = [ ];
+          }
+          // {
+            coerce = true;
+          };
       };
     }
   ];
@@ -91,10 +95,14 @@ let
   depsSchema = evalSchema { } [
     {
       config.schema.trait = {
-        options.deps = genMerge.mkOption {
-          type = setOf (declarationOf "trait");
-          default = [ ];
-        };
+        options.deps =
+          genMerge.mkOption {
+            type = setOf (declarationOf "trait");
+            default = [ ];
+          }
+          // {
+            coerce = true;
+          };
       };
     }
   ];
@@ -126,7 +134,9 @@ let
       config.schema.host.options.addr = genMerge.mkOption { type = genMerge.types.str; };
       config.schema.service = {
         options.port = genMerge.mkOption { type = genMerge.types.int; };
-        options.host = genMerge.mkOption { type = declarationOf "host"; };
+        options.host = genMerge.mkOption { type = declarationOf "host"; } // {
+          coerce = true;
+        };
       };
     }
   ];
@@ -159,10 +169,14 @@ let
       config.schema.service = {
         options.port = genMerge.mkOption { type = genMerge.types.int; };
         options.host = genMerge.mkOption { type = declarationOf "host"; };
-        options.depends = genMerge.mkOption {
-          type = genMerge.types.listOf (declarationOf "service");
-          default = [ ];
-        };
+        options.depends =
+          genMerge.mkOption {
+            type = genMerge.types.listOf (declarationOf "service");
+            default = [ ];
+          }
+          // {
+            coerce = true;
+          };
       };
     }
   ];

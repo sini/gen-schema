@@ -20,14 +20,17 @@ let
   outside = type: default: genMerge.mkOption { inherit type default; } // { identity = false; };
   ref = declarationOf "host";
 
-  # `host' and `vm' share one declaration; `use.host' is the referring field.
-  kinds =
-    host: type:
+  # `host' and `vm' share one declaration; `use.host' is the referring field, and `hookedKinds' declares that
+  # a registry's hook answers for it.
+  kinds = kindsWith { };
+  hookedKinds = kindsWith { coerce = true; };
+  kindsWith =
+    mark: host: type:
     evalSchema { } [
       {
         config.schema.host = host;
         config.schema.vm = host;
-        config.schema.use.options.host = opt type;
+        config.schema.use.options.host = opt type // mark;
       }
     ];
   regWith =
@@ -622,7 +625,7 @@ in
               instances = one;
               coerce = _: _: result;
             };
-          } (kinds tagged type) one { inherit host; };
+          } (hookedKinds tagged type) one { inherit host; };
       in
       {
         expr = [
@@ -863,12 +866,6 @@ in
             in
             use ({ derive = _: { u.host = patch r; }; } // opts r) kk r { host = { }; };
           plain = _: { };
-          hooked' = r: {
-            refs.host = {
-              instances = r;
-              coerce = _: _: r.b;
-            };
-          };
           notBx = v: !(v ? x) || v.x.name != "b";
           aa = t.attrsOf ref;
           ll = t.lazyAttrsOf ref;
@@ -885,11 +882,6 @@ in
           (x ll (_: {
             x = rec' "b";
           }))
-          (try
-            (go hooked' aa notBx (_: {
-              x = rec' "b";
-            })).x.name
-          )
           (x aa (unread (rec' "b")))
           (x ll (unread (rec' "b")))
           (x aa (unread (rec' "a")))
@@ -914,7 +906,6 @@ in
           )
         ];
       expected = [
-        "REFUSED"
         "REFUSED"
         "REFUSED"
         "REFUSED"
@@ -1119,44 +1110,229 @@ in
       ];
     };
     # a hook is not offered the record, and `derive' answers the member
-    test-hook-never-sees-the-record = {
-      expr = [
-        (try (use { } k (hooked two) (read k (text k two.a))).name)
-        (try (use { } k (hooked two) { host = "a"; }).name)
-      ];
-      expected = [
-        "a"
-        "b"
-      ];
-    };
-    # A hook is skipped for a saved record, so what it adds is missing; `derive' adds it to both.
-    test-hook-addition-moves-to-derive = {
-      expr =
-        let
-          noted = {
-            instances = two;
-            coerce = member: _: member // { note = "hooked"; };
+    # A field declared `coerce = true' holds what the hook answers. No codec saves it by itself, and a record
+    # that comes by hand, out of a decoded set or from another kind's codec is a value like any other.
+    test-a-hooked-field-holds-the-hooks-answer =
+      let
+        hk = hookedKinds tagged ref;
+        ask = registry: v: try (use { } hk registry { host = v; }).name;
+        constant = {
+          instances = two;
+          coerce = _: _: two.b;
+        };
+        delegating = {
+          instances = two;
+          coerce = default: _: default;
+        };
+        record = saved "host" { name = "a"; };
+      in
+      {
+        expr = {
+          written = [
+            (ask (hooked two) "a")
+            (ask delegating "a")
+            (ask delegating two.a)
+          ];
+          # the codec refuses for the kind, before it reads a file or an instance
+          codec = [
+            (try (builtins.isAttrs (codec hk)))
+            (try (builtins.isAttrs (codec k)))
+          ];
+          # a standard field takes the record, a hook that reads its value refuses it, one that does not answers
+          by-hand = [
+            (ask two record)
+            (ask delegating record)
+            (ask constant record)
+          ];
+          another-kinds-codec = ask constant (read k (text k two.a)).host;
+          out-of-a-refused-set = ask constant (read hk (text k two.a)).host;
+        };
+        expected = {
+          written = [
+            "b"
+            "a"
+            "a"
+          ];
+          codec = [
+            "REFUSED"
+            true
+          ];
+          by-hand = [
+            "a"
+            "REFUSED"
+            "b"
+          ];
+          another-kinds-codec = "b";
+          out-of-a-refused-set = "b";
+        };
+      };
+    # README, "Fields with a hook": saved by the caller's own pair, with a hook or without one
+    test-a-hooked-field-has-its-own-pair =
+      let
+        hk = hookedKinds tagged ref;
+        own = mkCodec {
+          fields.host = {
+            encode = host: host.name;
+            decode = name: name;
           };
-          loaded = (read k (text k two.a)).host;
-          derive = us: {
-            u.host = us.u.host // {
-              note = "derived";
-            };
-          };
-        in
-        [
-          (use { } k noted { host = "a"; }).note
-          ((use { } k noted { host = loaded; }) ? note)
-          (use { inherit derive; } k noted { host = "a"; }).note
-          (use { inherit derive; } k noted { host = loaded; }).note
+        } hk.use;
+        excluding = mkCodec { excludeFields = [ "host" ]; } hk.use;
+        half = mkCodec { fields.host.encode = host: host.name; } hk.use;
+        written = own.json.serialize { host = two.a; };
+      in
+      {
+        expr = [
+          written
+          (use { } hk (hooked two) (own.json.deserialize written)).name
+          (use { } hk two (own.json.deserialize written)).name
+          (excluding.json.serialize { host = two.a; })
+          (try (builtins.isAttrs half))
         ];
-      expected = [
-        "hooked"
-        false
-        "derived"
-        "derived"
-      ];
-    };
+        expected = [
+          ''{"host":"a"}''
+          "b"
+          "a"
+          "{}"
+          "REFUSED"
+        ];
+      };
+    # `coerce = false' is the unmarked field, said aloud
+    test-the-mark-may-be-false =
+      let
+        plain = kindsWith { coerce = false; } tagged ref;
+      in
+      {
+        expr = [
+          (use { } plain two (read plain (text plain two.a))).name
+          (try (use { } plain (hooked two) { host = "a"; }).name)
+        ];
+        expected = [
+          "a"
+          "REFUSED"
+        ];
+      };
+    # Two declarations of one option: silence agrees, a contradiction does not, whichever comes last
+    test-marks-agree-across-declarations =
+      let
+        decl = mark: { options.host = opt ref // mark; };
+        yes = {
+          coerce = true;
+        };
+        no = {
+          coerce = false;
+        };
+        marked =
+          marks:
+          (evalSchema { } (
+            [ { config.schema.host = tagged; } ] ++ map (mark: { config.schema.use = decl mark; }) marks
+          )).use;
+        inherited =
+          parent: child:
+          (evalSchema { } [
+            {
+              config.schema.host = tagged;
+              config.schema.base = decl parent;
+              config.schema.use = {
+                inherits = [ "base" ];
+              }
+              // decl child;
+            }
+          ]).use;
+        answer = kind: try (builtins.seq kind.refs (kind.options.host.coerce or null));
+      in
+      {
+        expr = {
+          modules = map (marks: answer (marked marks)) [
+            [
+              yes
+              { }
+            ]
+            [
+              { }
+              yes
+            ]
+            [
+              yes
+              yes
+            ]
+            [
+              yes
+              no
+            ]
+            [
+              no
+              yes
+            ]
+            [
+              no
+              { }
+              yes
+            ]
+          ];
+          inherited = [
+            (answer (inherited yes { }))
+            (answer (inherited { } yes))
+            (answer (inherited yes no))
+            (answer (inherited no yes))
+          ];
+        };
+        expected = {
+          modules = [
+            true
+            true
+            true
+            "REFUSED"
+            "REFUSED"
+            "REFUSED"
+          ];
+          inherited = [
+            true
+            true
+            "REFUSED"
+            "REFUSED"
+          ];
+        };
+      };
+    # What `derive' returns for a hooked field is read already, so a record there is refused; unused, it is not
+    test-derive-returns-no-record-for-a-hooked-field =
+      let
+        hk = kind: hookedKinds tagged kind;
+        from =
+          type: patch: registry:
+          use { derive = _: { u.host = patch; }; } (hk type) registry { host = null; };
+        record = saved "host" { name = "a"; };
+        n = t.nullOr;
+      in
+      {
+        expr = [
+          (try (from (n ref) record (hooked two)).name)
+          (try (from (n ref) two.a (hooked two)).name)
+          (try (from (n ref) "a" (hooked two)).name)
+          (try
+            (from (n (t.lazyAttrsOf ref)) {
+              x = record;
+              y = "a";
+            } (hooked two)).y.name
+          )
+          (try
+            (builtins.head (
+              from (n (t.listOf ref)) [ record ] {
+                instances = two;
+                coerce = d: _: d;
+              }
+            )).name
+          )
+          (from (n ref) record two).name
+        ];
+        expected = [
+          "REFUSED"
+          "a"
+          "b"
+          "b"
+          "REFUSED"
+          "a"
+        ];
+      };
     # a refinement over a container reads no entry it did not read before
     test-refined-lazy-attrs-reads-nothing-else = {
       expr =
@@ -1281,12 +1457,8 @@ in
         in
         [
           (from { } two)
-          (from { } (hooked two))
         ];
-      expected = [
-        "a"
-        "a"
-      ];
+      expected = [ "a" ];
     };
     test-self-referential-registry = {
       expr = [

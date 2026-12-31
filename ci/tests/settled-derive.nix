@@ -13,15 +13,17 @@ let
   refused = x: !(builtins.tryEval (builtins.deepSeq x true)).success;
   opt = type: default: m.mkOption { inherit type default; };
   kind =
-    type:
+    hooked: type:
     (s.evalSchema { } [
       {
         config.schema.spool.options = {
           count = opt t.int 1;
-          l = m.mkOption {
-            inherit type;
-            identity = false;
-          };
+          l =
+            m.mkOption {
+              inherit type;
+              identity = false;
+            }
+            // (if hooked then { coerce = true; } else { });
         };
       }
     ]).spool;
@@ -30,7 +32,7 @@ let
     type: opts: given:
     (m.evalModuleTree { } [
       {
-        options.r = s.mkInstanceRegistry opts (kind type);
+        options.r = s.mkInstanceRegistry opts (kind ((opts.refs.l or { }) ? coerce) type);
         config.r.a = given;
       }
     ]).config.r.a;
@@ -68,7 +70,7 @@ let
       };
       options.n = opt (s.refined t.int s.refinements.positive) 3;
     };
-  inner = s.mkInstanceType { } (kind t.int);
+  inner = s.mkInstanceType { } (kind false t.int);
   tagged = m.mkOptionType {
     name = "tagged";
     description = "tagged";

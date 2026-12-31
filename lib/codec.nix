@@ -101,15 +101,29 @@ let
       ) (builtins.attrNames kindOptions);
 
       # Validate fields spec — force evaluation to surface errors early
-      _ = builtins.deepSeq (prelude.mapAttrsToList (
-        name: spec:
-        if (spec.exclude or false) then
-          null
-        else if !(builtins.elem name resolvedFields) then
-          throw "gen-schema: codec: field '${name}' in fields spec is not a declared option on kind '${kind}'"
-        else
-          null
-      ) fields) null;
+      _ =
+        builtins.deepSeq
+          (prelude.mapAttrsToList (
+            name: spec:
+            if (spec.exclude or false) then
+              null
+            else if !(builtins.elem name resolvedFields) then
+              throw "gen-schema: codec: field '${name}' in fields spec is not a declared option on kind '${kind}'"
+            else
+              null
+          ) fields)
+          (
+            # A field declared `coerce = true' holds what a registry's hook answers, which no saved reference can
+            # promise. Decided from the kind, before an instance or a file is read; `refs' judges the mark.
+            builtins.all (
+              name:
+              !(kindOptions.${name} ? coerce)
+              || !(kindValue.refs ? ${name} && kindOptions.${name}.coerce)
+              || fields.${name}.exclude or false
+              || (fields.${name} or { }) ? encode && fields.${name} ? decode
+              || throw "gen-schema: codec: ref field '${name}' on kind '${kind}' is declared `coerce = true', so it holds what a registry's hook answers, and its references are not saved by themselves. Give this field its own encode and decode, or exclude it (README, \"Fields with a hook\")."
+            ) resolvedFields
+          );
 
       # Walk a type tree to build encoder/decoder.
       # Handles: ref auto-detect, type-registered codecs, wrapper traversal.
