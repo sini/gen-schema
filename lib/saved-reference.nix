@@ -252,15 +252,32 @@ let
   });
   isMarked = v: v ? id_hash && mark != null && builtins.unsafeGetAttrPos "id_hash" v == mark;
 
-  # Whether a field holds one reference at most, so that its definitions show a saved one without an entry being read.
-  scalar = t: isRefLeaf t || isNullOr t && scalar (elemTypeOf t);
-  # Whether the engine's own fold of such a field is the settled value: no definition of it is a saved reference.
-  asWritten =
-    one: option:
-    one
-    && !(builtins.any (
-      d: d.value ? __reference && !(d.value ? id_hash)
-    ) option.definitionsWithLocations);
+  # Whether the engine's own fold of a field is its settled value: no definition of it shows a saved reference. This is
+  # answered only where asking opens no more than that fold does. One reference is opened by it, and a list and an
+  # `attrsOf' open every entry to drop the disabled ones; a lazy set does not, nor does a container open what is inside
+  # its entries' own. There, and beside an entry that carries a property, the answer is no.
+  writtenOut =
+    bound:
+    let
+      one = t: isRefLeaf t || isNullOr t && one (elemTypeOf t);
+      et = elemTypeOf bound;
+      entry = v: !(v ? __reference && !(v ? id_hash) || v ? _type);
+      shows =
+        if one bound then
+          entry
+        else if et == null || !(one et) || isNullOr bound then
+          null
+        else if (bound.name or "") == "attrsOf" then
+          v: !(builtins.isAttrs v) || builtins.all entry (builtins.attrValues v)
+        else if isAttrsOf bound then
+          null
+        else
+          v: !(builtins.isList v) || builtins.all entry v;
+    in
+    if shows == null then
+      _: false
+    else
+      option: builtins.all (d: shows d.value) option.definitionsWithLocations;
 
   # The field's type with nothing but its containers and references.
   bare =
@@ -325,36 +342,57 @@ rec {
   # carries a property, which the type refuses, and where the kind's one declaration and the binding's are all there
   # are and ask nothing (`plain'): the coercion then resolves the record. Elsewhere it is not read. `bound' is the kind's bare type, bound.
   settled =
-    member: bound: plain: option: raw:
+    member: bound: plain:
+    let
+      asWritten = writtenOut bound;
+      place = withMembers member bound;
+    in
+    option: raw:
     let
       defs = option.definitionsWithLocations;
-      place = withMembers member bound;
       members = map (d: d // { value = place d.value; }) defs;
     in
     if
       plain && builtins.length option.declarations == 2
       || builtins.any (d: d.value ? _type) defs
-      || asWritten (scalar bound) option
+      || asWritten option
     then
       raw
     else
       withMarks bound (merge.mergeDefs option.loc option.type members) (
-        merge.mergeDefs option.loc bound members
+        let
+          folded = merge.mergeDefs option.loc bound members;
+          written = (builtins.head members).value;
+        in
+        # One definition of a set is its own fold, but for an entry under a property. `withMarks' reads entries alone.
+        if isAttrsOf bound && builtins.length members == 1 && builtins.isAttrs written then
+          builtins.mapAttrs (name: v: if v ? _type then folded.${name} else v) written
+        else
+          folded
       );
 
   # The engine's fold of an evaluated option's definitions as written. `value' is what the instance holds: the same,
   # where no saved reference is in it, or where nobody defined the field and the engine refuses it.
   fold =
-    bound: option: value:
-    if option.definitionsWithLocations == [ ] || asWritten (scalar bound) option then
+    bound:
+    let
+      asWritten = writtenOut bound;
+    in
+    option: value:
+    if option.definitionsWithLocations == [ ] || asWritten option then
       value
     else
       merge.mergeDefs option.loc option.type option.definitionsWithLocations;
 
   # The settled value as a reader meets it that no coercion follows: every saved reference is its member.
   held =
-    member: bound: plain: option: raw:
-    withMembers member bound (settled member bound plain option raw);
+    member: bound: plain:
+    let
+      asWritten = writtenOut bound;
+      place = withMembers member bound;
+      settle = settled member bound plain;
+    in
+    option: raw: if asWritten option then raw else place (settle option raw);
 
   # What `derive' returns is no definition, and a member it returns by value nobody judges. A saved reference in it is
   # judged when it is read: at each step down to it, the type of every declaration in `option' is asked of the value

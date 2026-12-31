@@ -776,7 +776,7 @@ let
                     ${field} = chains.${field}.coerce (
                       if options ? ${field} then
                         chains.${field}.settle options.${field} (
-                          saved.fold chains.${field}.bare options.${field} instances.${name}.${field}
+                          chains.${field}.fold options.${field} instances.${name}.${field}
                         )
                       else
                         inst.${field} or null
@@ -797,7 +797,7 @@ let
               member = v: entries.${key v};
             in
             {
-              inherit (binding) bare;
+              fold = saved.fold binding.bare;
               coerce = mkCoerceChain false field kind entries (
                 if binding.rawCustomCoerce != null then binding.rawCustomCoerce entries else null
               ) key binding.type;
@@ -815,7 +815,7 @@ let
                 _: i:
                 i
                 // builtins.mapAttrs (
-                  field: option: chains.${field}.held option (saved.fold chains.${field}.bare option i.${field})
+                  field: option: chains.${field}.held option (chains.${field}.fold option i.${field})
                 ) (i._identity.settled null)
                 // {
                   _identity = builtins.removeAttrs i._identity [ "settled" ];

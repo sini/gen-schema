@@ -908,6 +908,79 @@ let
     cellsOf "A" same // cellsOf "REFUSED" changed // cellsOf "A" exchanged
   ) engines;
 
+  # A LOADED MEMBER IS NOT LOOKED UP AGAIN, in a set that one or several definitions fill, under a property or not. These
+  # hosts have no string `name', so a second lookup, as for a member given by value, is refused.
+  onlyOnce =
+    let
+      kinds = evalSchema { } [
+        {
+          config.schema = {
+            host = {
+              options.addr = mkOption { type = t.str; };
+              config._identity.keys = [ "addr" ];
+            };
+            user.options.x = mkOption { type = refined (t.lazyAttrsOf (declarationOf "host")) yes; };
+          };
+        }
+      ];
+      members =
+        (evalModuleTree { } [
+          {
+            options.r = mkInstanceRegistry {
+              nameOption = "caller";
+              extraModules = [
+                {
+                  options.name = mkOption {
+                    type = t.nullOr t.str;
+                    default = null;
+                  };
+                }
+              ];
+            } kinds.host;
+            config.r = {
+              a.addr = "1";
+              b.addr = "2";
+            };
+          }
+        ]).config.r;
+      to = addr: {
+        __reference = 1;
+        kind = "host";
+        fields = { inherit addr; };
+      };
+      filled = definitions: {
+        expr = attempt (
+          builtins.mapAttrs (_: h: h.addr)
+            (evalModuleTree { } (
+              [ { options.u = mkInstanceRegistry { refs.x = members; } kinds.user; } ]
+              ++ map (x: { config.u.m.x = x; }) definitions
+            )).config.u.m.x
+        );
+        expected = {
+          p = "1";
+          q = "2";
+        };
+      };
+    in
+    {
+      one-definition = filled [
+        {
+          p = to "1";
+          q = to "2";
+        }
+      ];
+      two-definitions = filled [
+        { p = to "1"; }
+        { q = to "2"; }
+      ];
+      under-a-property = filled [
+        {
+          p = genMerge.mkForce (to "1");
+          q = to "2";
+        }
+      ];
+    };
+
   # WHAT `_identity' PROMISES: `keys', merged over modules, a closed record, and `_identityKeys' where it is empty,
   # read outside and by the kind's own modules, in a direct and in a deferred registry.
   promised =
@@ -1124,6 +1197,7 @@ in
     // named "lookup" (lookup // checked)
     // named "way-out" wayOut
     // named "order" orders
+    // named "loaded-once" onlyOnce
     // named "bound" bound
     // named "identity" promised
     // named "shown" shown;
