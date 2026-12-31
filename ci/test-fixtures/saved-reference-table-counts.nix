@@ -93,6 +93,10 @@
     refused = 208;
     served = 432;
   };
+  test-listOf-of-uniq = {
+    refused = 640;
+    served = 0;
+  };
   test-nixpkgs-attrsOf = {
     refused = 272;
     served = 288;

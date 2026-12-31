@@ -501,6 +501,8 @@ in
         };
         kk = kinds host ref;
         at = f: reg kk.host { a = { inherit f; }; };
+        # the literal `-0.0' is `0 - 0.0', which is 0.0
+        minus = builtins.fromJSON "-0.0";
         find =
           held: written:
           try
@@ -510,10 +512,10 @@ in
       in
       {
         expr = [
-          (find (-0.0) 0.0)
-          (find 0.0 (-0.0))
-          (find (-0.0) 0)
-          (find (-0.0) 1.0)
+          (find minus 0.0)
+          (find 0.0 minus)
+          (find minus 0)
+          (find minus 1.0)
         ];
         expected = [
           "a"
@@ -547,6 +549,91 @@ in
           true
           true
           true
+        ];
+      };
+    # beside a saved reference, a written key is still the key it was written as
+    test-a-written-key-stays-a-key-for-the-condition =
+      let
+        rk = kinds tagged (
+          refined (t.listOf ref) {
+            check =
+              v:
+              map builtins.typeOf v == [
+                "set"
+                "string"
+              ];
+            message = "m";
+          }
+        );
+        host = [
+          (saved "host" { name = "a"; })
+          "a"
+        ];
+      in
+      {
+        expr = try (map (h: h.name) (use { } rk one { inherit host; }));
+        expected = [
+          "a"
+          "a"
+        ];
+      };
+    # an entry computed from its own field: reading it early would never end
+    test-a-lazy-entry-may-read-its-own-field =
+      let
+        lazy = kinds tagged (
+          refined (t.lazyAttrsOf ref) {
+            check = v: v ? x;
+            message = "m";
+          }
+        );
+        field =
+          first:
+          (genMerge.evalModuleTree { } [
+            (
+              { config, ... }:
+              {
+                options.uses = mkInstanceRegistry { refs.host = one; } lazy.use;
+                config.uses.u.host = {
+                  x = first;
+                  y = config.uses.u.host.x.name;
+                };
+              }
+            )
+          ]).config.uses.u.host;
+      in
+      {
+        expr = map (first: map (e: e.name) (builtins.attrValues (field first))) [
+          "a"
+          one.a
+          (saved "host" { name = "a"; })
+        ];
+        expected = lib.replicate 3 [
+          "a"
+          "a"
+        ];
+      };
+    # a hook may answer without its value, which then need not be one
+    test-a-hook-that-reads-nothing =
+      let
+        answer =
+          type: result: host:
+          use {
+            refs.host = {
+              instances = one;
+              coerce = _: _: result;
+            };
+          } (kinds tagged type) one { inherit host; };
+      in
+      {
+        expr = [
+          (try (answer (t.lazyAttrsOf ref) one.a { x = 5; }).x.name)
+          (try (answer (t.attrsOf ref) one.a { x = 5; }).x.name)
+          (try (builtins.length (answer (t.listOf ref) [ one.a ] [ 5 ])))
+        ];
+        expected = [
+          "a"
+          "a"
+          1
         ];
       };
     # an earlier refinement guards a later one, which would abort on what the earlier one refuses

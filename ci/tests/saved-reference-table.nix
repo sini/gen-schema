@@ -139,6 +139,11 @@ let
         "setOf"
         "refined"
       ]
+      # refused by name where the container is, not where its entry is read
+      [
+        "listOf"
+        "uniq"
+      ]
     ];
   shapes = map (c: [ c ]) (builtins.attrNames constructors) ++ pairs;
 
@@ -400,6 +405,7 @@ let
         (builtins.head defs)
       ];
       nothing-defined = ask (s: s > 0) [ ];
+      nothing-defined-unbound = attempt (sizeIs (x: x) (plain (judge (sizeIs (s: s > 0)) type) [ ]));
     };
 in
 {
@@ -435,6 +441,7 @@ in
             too-many = "REFUSED";
             one-empty = 1;
             nothing-defined = "REFUSED";
+            nothing-defined-unbound = "REFUSED";
           }) 4
         );
       };
