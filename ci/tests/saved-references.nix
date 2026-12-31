@@ -689,6 +689,143 @@ in
         "b"
       ];
     };
+    # A hook is skipped for a saved record, so what it adds is missing; `derive' adds it to both.
+    test-hook-addition-moves-to-derive = {
+      expr =
+        let
+          noted = {
+            instances = two;
+            coerce = member: _: member // { note = "hooked"; };
+          };
+          loaded = (read k (text k two.a)).host;
+          derive = us: {
+            u.host = us.u.host // {
+              note = "derived";
+            };
+          };
+        in
+        [
+          (use { } k noted { host = "a"; }).note
+          ((use { } k noted { host = loaded; }) ? note)
+          (use { inherit derive; } k noted { host = "a"; }).note
+          (use { inherit derive; } k noted { host = loaded; }).note
+        ];
+      expected = [
+        "hooked"
+        false
+        "derived"
+        "derived"
+      ];
+    };
+    # a refinement over a container reads no entry it did not read before
+    test-refined-lazy-attrs-reads-nothing-else = {
+      expr =
+        let
+          kk = kinds tagged (
+            refined (t.lazyAttrsOf ref) {
+              check = v: v ? a;
+              message = "has a";
+            }
+          );
+          r = reg kk.host { a = { }; };
+          go =
+            a:
+            use { } kk r {
+              host = {
+                inherit a;
+                z = throw "UNREAD";
+              };
+            };
+          stored = saved "host" { name = "a"; };
+        in
+        map
+          (a: [
+            (go a).a.name
+            (builtins.attrNames (go a))
+          ])
+          [
+            "a"
+            stored
+          ];
+      expected = lib.replicate 2 [
+        "a"
+        [
+          "a"
+          "z"
+        ]
+      ];
+    };
+    # an empty container, and a `null', are judged by the type, bound or not
+    test-refinement-over-an-empty-container = {
+      expr =
+        let
+          full = {
+            check = v: v != [ ];
+            message = "not empty";
+          };
+          kk = kinds tagged (refined (t.listOf ref) full);
+        in
+        [
+          (try (names (use { } kk (reg kk.host { a = { }; }) { host = [ ]; })))
+          (names (use { } kk (reg kk.host { a = { }; }) { host = [ "a" ]; }))
+          (try
+            (genMerge.evalModuleTree { } [
+              {
+                options.u = opt (t.attrsOf (genSchema.mkInstanceType { } kk.use));
+                config.u.a.host = [ ];
+              }
+            ]).config.u.a.host
+          )
+        ];
+      expected = [
+        "REFUSED"
+        [ "a" ]
+        "REFUSED"
+      ];
+    };
+    # what `derive' returns is judged as before: a container it patches is neither read nor newly refused
+    test-derive-patches-are-not-newly-judged = {
+      expr =
+        let
+          go =
+            type: init: patch:
+            let
+              kk = kinds tagged (
+                refined type {
+                  check = v: builtins.length (if builtins.isList v then v else builtins.attrNames v) <= 1;
+                  message = "at most one";
+                }
+              );
+              r = reg kk.host {
+                a = { };
+                b = { };
+              };
+            in
+            use { derive = _: { u.host = patch r; }; } kk r { host = init; };
+          unread = r: {
+            x = r.a;
+            z = throw "UNREAD";
+          };
+        in
+        [
+          (map (x: x.name) (
+            go (t.listOf ref) [ ] (r: [
+              r.a
+              r.b
+            ])
+          ))
+          (go (t.attrsOf ref) { } unread).x.name
+          (go (t.lazyAttrsOf ref) { } unread).x.name
+        ];
+      expected = [
+        [
+          "a"
+          "b"
+        ]
+        "a"
+        "a"
+      ];
+    };
     test-derive-answers-the-member = {
       expr =
         let

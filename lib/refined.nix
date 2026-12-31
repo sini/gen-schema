@@ -324,7 +324,9 @@ let
       # base are unchanged, and a gen base is copied as it is.
       copied = if baseType ? typeMergeRel then baseType else merge.mkOptionType baseType;
 
-      # whether this refinement is over a reference, at any depth: once per type, never per value
+      # whether this refinement is over a reference, bound or not: once per type, never per value. A
+      # bound field's value is also read by the kind's own, unbound declaration of the same refinement,
+      # so the two cannot be told apart here.
       refersTo =
         let
           go =
@@ -417,8 +419,14 @@ let
               in
               if baseReason != null then
                 baseReason
-              # a saved reference is judged once resolved (`instance.nix`), never as the record
-              else if (builtins.isAttrs v || builtins.isList v) && refersTo && holdsStored v then
+              # The registry binding judges a non-empty container of references (`instance.nix`), so
+              # that a saved record is judged as its member and no entry is read here; a single saved
+              # reference is judged there too, never as the record.
+              else if
+                (builtins.isAttrs v && v != { } || builtins.isList v && v != [ ])
+                && refersTo
+                && ((baseType.refKind or null) == null || holdsStored v)
+              then
                 null
               else
                 firstFailing 0;

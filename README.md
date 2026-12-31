@@ -1563,7 +1563,13 @@ declared identity keys, and the same values. Any complete record works, whether 
 `name` is the instance's `name`, not the registry key, so a renamed key still loads. A missing, partial,
 malformed, wrong-kind or ambiguous record is refused by name, as is a bare string read through `decode`. An
 ordinary string or instance written in a configuration still selects as before. A refinement over the
-reference, and `derive`, see the member; a `coerce` hook is not called for a saved record.
+reference, and `derive`, see the member. A `coerce` hook is not called for a saved record: the file already
+names one member, and the hook would choose again. So whatever a hook adds to a written reference is missing
+from a loaded one. To have it on both, add it in `derive`, which sees either:
+
+```nix
+derive = services: builtins.mapAttrs (_: s: { host = s.host // { url = "https://${s.host.name}"; }; }) services;
+```
 
 **Which registry answers.** The one you bind; a file never chooses or guesses a registry. Two registries can
 hold an equal identity with different content, and a file saved against one then loads the other's member.

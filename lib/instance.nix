@@ -433,12 +433,62 @@ let
         if isRefLeaf t then
           mkLeafCoerce t
         else if t ? __schema then
-          # A refinement over a container: the container is coerced as usual, then judged if the raw
-          # value held a saved record.
+          # A refinement over a non-empty container: the type left it here (`refined.nix`). It is judged on the
+          # value as written, or on the coerced value where it holds a saved record. A container with
+          # a `lazyAttrsOf` in it is not scanned: the refinement reads a view that turns a saved record
+          # into its member where, and only where, it reads that entry. What `derive` returns
+          # (`settled`) is judged only for a saved record in a list, and never scanned for one where
+          # an attribute set would have to be read.
           let
             inside = go (builtins.removeAttrs t [ "__schema" ]);
+            has =
+              p: ty:
+              p ty
+              || (
+                let
+                  e = elemTypeOf ty;
+                in
+                e != null && has p e
+              );
+            view =
+              ty:
+              if isRefLeaf ty then
+                x: if builtins.isAttrs x && x ? __reference && !(x ? id_hash) then defaultCoerce x else x
+              else
+                let
+                  e = view (elemTypeOf ty);
+                in
+                x:
+                if builtins.isList x then
+                  map e x
+                else if builtins.isAttrs x then
+                  builtins.mapAttrs (_: e) x
+                else
+                  x;
+            seen = view t;
           in
-          v: if refinedLib.holdsStored v then judge t (inside v) else inside v
+          if settled && has isAttrsOf t then
+            inside
+          else if has (ty: (ty.name or "") == "lazyAttrsOf") t then
+            v:
+            if builtins.isAttrs v && v != { } || builtins.isList v && v != [ ] then
+              builtins.seq (judge t (seen v)) (inside v)
+            else
+              inside v
+          else
+            v:
+            if builtins.isAttrs v && v != { } || builtins.isList v && v != [ ] then
+              let
+                out = inside v;
+              in
+              if refinedLib.holdsStored v then
+                builtins.seq (judge t out) out
+              else if settled then
+                out
+              else
+                builtins.seq (judge t v) out
+            else
+              inside v
         else
           let
             et = elemTypeOf t;

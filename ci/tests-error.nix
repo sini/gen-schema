@@ -7307,6 +7307,23 @@ in
           (use kk (reg kk.host { a.addr = "A"; }) (saved "host" tuple)).name;
         expectedError = thrown "${at}not A";
       };
+      # a container's refinement is judged by the binding, also where nothing is saved
+      test-refinement-over-a-container = {
+        expr =
+          let
+            kk = kinds two (
+              genSchema.refined (t.listOf ref) {
+                check = v: builtins.length v < 2;
+                message = "at most one";
+              }
+            );
+          in
+          (use kk (reg kk.host { a.addr = "A"; }) [
+            "a"
+            "a"
+          ]);
+        expectedError = thrown "${at}at most one";
+      };
       test-pair-refuses-an-unlisted-identity-before-reading-it = {
         expr =
           let
