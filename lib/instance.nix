@@ -280,31 +280,41 @@ let
             in
             t == "string" || t == "int" || t == "float" || t == "bool" || t == "null";
           fileAs =
-            tuple:
-            builtins.unsafeDiscardStringContext (
-              builtins.toJSON (builtins.mapAttrs (_: x: if builtins.isInt x then x + 0.0 else x) tuple)
-            );
-          # A member's identity as it declares it: the keys `id_hash` mints over, and their values. A key
-          # outside the closed set, or one with no value, is refused by `id_hash` in its own words.
-          tupleOf =
-            k:
-            let
-              c = registry.${k};
-              keys = if c._identity.keys != [ ] then c._identity.keys else c._identityKeys;
-            in
-            if builtins.all (f: builtins.elem f c._identityKeys && c ? ${f}) keys then
-              prelude.genAttrs keys (f: c.${f})
-            else
-              builtins.seq c.id_hash (
-                throw "${door}: registry member '${k}' declares an identity it does not carry"
-              );
-          # One index per binding, built at the first saved reference. It reads every member's identity
-          # values and nothing else of theirs.
-          index = builtins.groupBy (k: fileAs (tupleOf k)) (
-            builtins.filter (k: builtins.all primitive (builtins.attrValues (tupleOf k))) (
+            x: builtins.unsafeDiscardStringContext (builtins.toJSON (if builtins.isInt x then x + 0.0 else x));
+          # A member blocks a load only where it cannot be ruled out. Members are filed by name; of a
+          # member whose name differs nothing else is read, and a candidate is compared field by field,
+          # stopping at the first difference. Indexes are built at the first saved reference.
+          keysOf = c: if c._identity.keys != [ ] then c._identity.keys else c._identityKeys;
+          # A field the member declares identity over and does not carry is refused by `id_hash`.
+          read =
+            k: f:
+            registry.${k}.${f} or (builtins.seq registry.${k}.id_hash (
+              throw "${door}: registry member '${k}' declares an identity it does not carry"
+            ));
+          fileUnder =
+            f: ks: builtins.groupBy (k: fileAs (read k f)) (builtins.filter (k: primitive (read k f)) ks);
+          byName = fileUnder "name" (
+            builtins.filter (
+              k:
+              (builtins.tryEval (registry.${k}.name or null)).success
+              || throw "${door}: the name of registry member '${k}' cannot be read, so it cannot be ruled out. Fix or remove that member."
+            ) (builtins.filter (k: registry.${k} ? name) (builtins.attrNames registry))
+          );
+          # For a record without `name' (keys pinned without it): members by key set, then by its first.
+          byShape = builtins.mapAttrs (shape: fileUnder (builtins.head (builtins.fromJSON shape))) (
+            builtins.groupBy (k: builtins.toJSON (builtins.sort builtins.lessThan (keysOf registry.${k}))) (
               builtins.attrNames registry
             )
           );
+          # Whether member `k' has exactly the record's keys and values.
+          matches =
+            want: k:
+            let
+              keys = keysOf registry.${k};
+            in
+            builtins.length keys == builtins.length (builtins.attrNames want)
+            && builtins.all (f: want ? ${f}) keys
+            && builtins.all (f: read k f == want.${f}) (builtins.attrNames want);
           stored =
             v:
             if
@@ -328,7 +338,12 @@ let
               let
                 want = v.fields;
                 names = builtins.attrNames want;
-                keys = builtins.filter (k: tupleOf k == want) (index.${fileAs want} or [ ]);
+                keys = builtins.filter (matches want) (
+                  if want ? name then
+                    byName.${fileAs want.name} or [ ]
+                  else
+                    (byShape.${builtins.toJSON names} or { }).${fileAs want.${builtins.head names}} or [ ]
+                );
                 hit = builtins.head keys;
                 what = "the saved reference to ${target} (fields ${builtins.concatStringsSep ", " names})";
               in

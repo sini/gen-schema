@@ -7347,13 +7347,77 @@ in
         expr = pair.decode (saved "host" tuple // { domain = "dev"; });
         expectedError = thrown "saved in domain \"dev\", read in domain prod";
       };
-      test-an-unreadable-member-refuses-every-load = {
+      # A member blocks a load only where it cannot be ruled out.
+      test-a-member-of-another-name-never-blocks = {
         expr =
           (use k2 (reg k2.host {
             a.addr = "A";
             b.addr = throw "BROKEN";
+            c = {
+              name = "c";
+              addr = throw "BROKEN";
+            };
+          }) (saved "host" tuple)).name;
+        expected = "a";
+      };
+      test-a-member-of-the-same-name-with-a-broken-field-refuses = {
+        expr =
+          (use k2 (reg k2.host {
+            a.addr = "A";
+            z = {
+              name = "a";
+              addr = throw "BROKEN";
+            };
           }) (saved "host" tuple)).name;
         expectedError = thrown "BROKEN";
+      };
+      test-a-member-with-an-unreadable-name-refuses = {
+        expr =
+          (use k2 (reg k2.host {
+            a.addr = "A";
+            b = {
+              name = throw "BROKEN";
+              addr = "B";
+            };
+          }) (saved "host" tuple)).name;
+        expectedError = thrown "${at}the name of registry member 'b' cannot be read, so it cannot be ruled out.";
+      };
+      # the comparison stops at the first field that differs: `token' of `a' is not read
+      test-comparison-stops-at-the-first-difference = {
+        expr =
+          let
+            kk = kinds {
+              options = {
+                addr = opt t.str;
+                token = opt t.str;
+              };
+            } ref;
+          in
+          (use kk (reg kk.host {
+            a = {
+              addr = "other";
+              token = throw "READ";
+            };
+            z = {
+              name = "a";
+              addr = "A";
+              token = "T";
+            };
+          }) (saved "host" (tuple // { token = "T"; }))).addr;
+        expected = "A";
+      };
+      # A record that reads nothing: an unused reference stays lazy.
+      test-an-unused-reference-reads-no-member = {
+        expr =
+          (genMerge.evalModuleTree { } [
+            {
+              options.uses = mkInstanceRegistry {
+                refs.host = reg k2.host { a.name = throw "BROKEN"; };
+              } k2.use;
+              config.uses.u.host = saved "host" tuple;
+            }
+          ]).config.uses.u.name;
+        expected = "u";
       };
       # Limit (ADR-0025 item 1): a member name computed from a reference that the same registry
       # resolves from a saved record. The control writes the reference as a key.
@@ -7363,6 +7427,50 @@ in
           type = "EvalError";
           msg = "infinite recursion encountered";
         };
+      };
+      # only a field the load needs recurses: this one belongs to a member of another name
+      test-another-members-field-computed-from-the-reference-serves = {
+        expr =
+          let
+            sk =
+              (evalSchema { } [
+                {
+                  config.schema.host.options = {
+                    addr = opt t.str;
+                    peer = genMerge.mkOption {
+                      type = t.nullOr ref;
+                      default = null;
+                    };
+                  };
+                }
+              ]).host;
+            e = genMerge.evalModuleTree { } [
+              (
+                { config, ... }:
+                {
+                  options.hosts = mkInstanceRegistry {
+                    refs.peer = {
+                      instances = config.hosts;
+                      deferred = true;
+                    };
+                  } sk;
+                  config.hosts = {
+                    a = {
+                      addr = "A";
+                      peer = saved "host" {
+                        name = "b";
+                        addr = "B";
+                      };
+                    };
+                    b.addr = "B";
+                    c.addr = "${config.hosts.a.peer.addr}-c";
+                  };
+                }
+              )
+            ];
+          in
+          e.config.hosts.a.peer.name;
+        expected = "b";
       };
       test-the-same-name-from-a-written-key-reads = {
         expr =

@@ -1640,13 +1640,16 @@ defaulted `addr`, saved as its bare name before and is refused now: write the pa
 names are refused on load: save them again from the original configuration, or, after checking which member is
 meant, write the record.
 
-**Two limits.** Loading reads the identity values of every member of the bound registry.
+**What a load reads, and two limits.** Loading reads the name of every member of the bound registry, and
+further identity fields only of members not yet ruled out, stopping at the first that differs. The registry
+key decides nothing.
 
-- A member `name` (or another identity value) computed from a reference that this same registry resolves from
-  a saved record recurses uncatchably, with a deferred binding too. Compute that value from something else, or
-  write that reference as a registry key.
-- One member whose identity cannot be read (it throws, or declares a key it does not carry) refuses every
-  saved reference into that registry. Fix or remove that member.
+- A member whose name differs never blocks a load, whatever else in it is broken. A member whose name cannot
+  be read (it throws) refuses every saved reference into that registry, and so does a member of the same name
+  whose next identity field throws or is missing. Fix or remove that member. A record without `name` (keys
+  pinned without it) is matched on those keys alone.
+- A member whose required identity field is computed from the result of resolving this very reference in the
+  same registry recurses uncatchably, with a deferred binding too. Declare that field independently.
 
 A registry whose refs point back at itself takes `deferred = true` (see
 [Deferred Coerce](#deferred-coerce-self-referential-registries)).

@@ -491,6 +491,42 @@ in
         "REFUSED"
       ];
     };
+    # keys pinned without `name': the record is matched on them alone, the registry key aside
+    test-record-without-name = {
+      expr =
+        let
+          nk = kinds (withOptions {
+            port = opt t.int;
+            zone = opt t.str;
+          } [ "port" ]) ref;
+          r = reg nk.host {
+            a = {
+              port = 2;
+              zone = "x";
+            };
+            b = {
+              port = 3;
+              zone = throw "UNREAD";
+            };
+          };
+          go =
+            port:
+            try
+              (use { } nk r (toHost {
+                inherit port;
+              })).name;
+        in
+        [
+          (go 2)
+          (go 2.0)
+          (go 4)
+        ];
+      expected = [
+        "a"
+        "a"
+        "REFUSED"
+      ];
+    };
     # equal identity in two registries: the bound one answers
     test-bound-registry-decides = {
       expr =
