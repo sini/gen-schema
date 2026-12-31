@@ -549,6 +549,41 @@ in
           true
         ];
       };
+    # an earlier refinement guards a later one, which would abort on what the earlier one refuses
+    test-refinements-stop-at-the-first-that-fails =
+      let
+        type = refined (t.listOf ref) [
+          {
+            check = v: v != [ ];
+            message = "empty";
+          }
+          {
+            check = v: (builtins.elemAt v 0).missing or true;
+            message = "first";
+          }
+        ];
+        k1 = kinds tagged type;
+        plain =
+          x:
+          (genMerge.evalModuleTree { } [
+            {
+              options.x = opt type;
+              config.x = x;
+            }
+          ]).config.x;
+      in
+      {
+        expr = [
+          (try (use { } k1 one { host = [ ]; }))
+          (try (map (h: h.name) (use { } k1 one { host = [ (saved "host" { name = "a"; }) ]; })))
+          (try (plain [ ]))
+        ];
+        expected = [
+          "REFUSED"
+          [ "a" ]
+          "REFUSED"
+        ];
+      };
     # A type may carry itself. Refining it is refused, by gen-merge and catchably, never a walk without end.
     test-a-refined-type-that-carries-itself =
       let

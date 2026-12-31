@@ -1568,7 +1568,9 @@ ordinary string or instance written in a configuration still selects as before.
 nesting of `nullOr`, `listOf`, `setOf`, `attrsOf`, `lazyAttrsOf` and other refinements, and reads no entry its
 condition does not read. A field that reaches its reference through any other type cannot be bound, and is
 refused by name. `derive` sees the member too. A saved reference that `derive` returns is judged when it is
-read; a member it returns by value is not judged.
+read; a member it returns by value is not judged. State such a condition with `refined`. One added to a type
+with `addCheck` is asked twice, of the file's record and, when the reference is read, of the member, and the
+reference is refused if either fails.
 
 **Hooks do not run.** A `coerce` hook is not called for a saved record: the file already names one member, and
 the hook would choose again. So whatever a hook adds to a written reference is missing from a loaded one. To

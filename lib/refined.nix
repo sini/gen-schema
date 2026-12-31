@@ -335,24 +335,6 @@ let
       # base are unchanged, and a gen base is copied as it is.
       copied = if baseType ? typeMergeRel then baseType else merge.mkOptionType baseType;
 
-      # The reference this type holds inside what it carries, at any depth, or `null`: once per type, never per
-      # value, and nothing for a base that carries no element. To gen-merge's own walk bound, since a type
-      # may carry itself.
-      reference =
-        if copied ? carries.element then
-          referenceIn merge.importedTypeWalkFuel copied.carries.element
-        else
-          null;
-
-      # Nothing binds the reference, so the type judges its own settled value.
-      unbound = reference != null && !(reference.isBoundRef or false);
-      settled =
-        at: v:
-        let
-          bad = builtins.filter (r: !(r.check v)) normalized;
-        in
-        if bad != [ ] then throw "gen-schema: ${at}: ${(builtins.head bad).message}" else v;
-
       result =
         # forced with the type: the shape refusal is not left to the first reader of `normalized`
         assert builtins.isList normalized;
@@ -368,7 +350,63 @@ let
             # gen-merge's `mkOptionType`, whose boundary stamps it
             "__typeSelf"
           ]
-          // identityFields
+          # A reference inside what the type carries: `isBoundRef' says that there is one and whether a registry
+          # binds it, as it does on the reference itself. Where none does, the type judges its own settled
+          # value, by its merge, or by the value an option nobody defines holds. Spelled here, so that a base
+          # carrying no element pays no thunk.
+          // (
+            identityFields
+            // (
+              if copied ? carries.element then
+                let
+                  reference = referenceIn merge.importedTypeWalkFuel copied.carries.element;
+                in
+                if reference == null then
+                  { }
+                else if reference.isBoundRef or false then
+                  { isBoundRef = true; }
+                else
+                  let
+                    settled =
+                      at: v:
+                      if
+                        builtins.all (
+                          r:
+                          builtins.addErrorContext "gen-schema: refined: while checking the refinement \"${r.message}\"" (
+                            r.check v
+                          )
+                          || throw "gen-schema: ${at}: ${r.message}"
+                        ) normalized
+                      then
+                        v
+                      else
+                        null;
+                  in
+                  {
+                    isBoundRef = false;
+                    merge =
+                      if copied.merge ? v2 then
+                        {
+                          __functor =
+                            self: loc: defs:
+                            (self.v2 { inherit loc defs; }).value;
+                          v2 =
+                            args:
+                            let
+                              r = copied.merge.v2 args;
+                            in
+                            r // { value = settled (merge.showOption args.loc) r.value; };
+                        }
+                      else
+                        loc: defs: settled (merge.showOption loc) (copied.merge loc defs);
+                    ${if copied ? emptyValue.value then "emptyValue" else null} = {
+                      value = settled "a value nobody defined" copied.emptyValue.value;
+                    };
+                  }
+              else
+                { }
+            )
+          )
           # A copy arriving as a WITNESSED REWRITE (a met join, an `addCheck` over a gen record) would
           # publish its own `check` through that derivation, the BASE's domain with the refinements
           # unread. Its pair is replaced by one witnessed pair over this type's `verify`, which already
@@ -436,17 +474,12 @@ let
               # reader cannot do it: it is also asked of one definition at a time, and of a bound field by the
               # kind's own, unbound declaration. A single saved reference is the binding's too.
               else if
-                reference != null || (baseType.refKind or null) != null && v ? __reference && !(v ? id_hash)
+                copied ? carries.element && result ? isBoundRef
+                || (baseType.refKind or null) != null && v ? __reference && !(v ? id_hash)
               then
                 null
               else
                 firstFailing 0;
-            ${if unbound then "merge" else null} =
-              loc: defs: settled (merge.showOption loc) (copied.merge loc defs);
-            # an option nobody defines holds this value, and no merge runs
-            ${if unbound && copied ? emptyValue.value then "emptyValue" else null} = {
-              value = settled "a value nobody defined" copied.emptyValue.value;
-            };
             # No `check` is stated: gen-merge derives the published `check` and its witness from `verify`
             # (`exportType`, "check <- verify"), so the domain is stated once.
             __schema = {

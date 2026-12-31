@@ -194,9 +194,12 @@ let
       none = type;
       outer = judge (not "b" shape) type;
       reads = judge (not "nobody" shape) type;
+      checked = n.addCheck type (not "b" shape);
+      checked-under = judge (_: true) (n.addCheck type (not "b" shape));
     }
     // lib.optionalAttrs (inner != [ ]) {
       inner = top.type (judge (not "b" inner) (typeOf inner));
+      checked-inner = top.type (n.addCheck (typeOf inner) (not "b" inner));
       both = judge (not "nobody" shape) (top.type (judge (not "b" inner) (typeOf inner)));
     };
 
@@ -304,7 +307,9 @@ let
     ) (placesOf shape);
 
   # What `derive' returns by value nobody judges. A saved reference in it is judged when it is read: its
-  # entry then answers as the written one does. A set reads its members to compare them.
+  # entry then answers as the written one does. A set reads its members to compare them. A `check' that
+  # `addCheck' put on the type is asked of a saved reference at the same moment, so a reader of the size
+  # alone gets the answer of the type without that `check'.
   expected =
     shape: byValue:
     let
@@ -332,12 +337,20 @@ let
       key: answer:
       if
         lib.hasInfix "rejected" key
-        && lib.hasInfix "derived " key
+        && (lib.hasInfix "derived " key || lib.hasPrefix "checked" key)
         && reads key
         && answer != "REFUSED"
         && written key == "REFUSED"
       then
         "REFUSED"
+      else if
+        lib.hasPrefix "checked" key
+        && lib.hasInfix "rejected" key
+        && lib.hasSuffix " size" key
+        && !(lib.hasInfix "derived " key)
+        && (if lib.hasInfix " plain " key then lib.hasPrefix "checked " key else !(reads key))
+      then
+        byValue.${"none " + lib.concatStringsSep " " (builtins.tail (lib.splitString " " key))}
       else
         answer
     ) byValue;

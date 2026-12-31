@@ -394,6 +394,47 @@ let
           || throw "gen-schema: ref field '${field}' on kind '${kind}': ${r.message}"
         ) (all t);
 
+      # A `check' a wrapper added (`addCheck') over this step of the type. The type asks it of the record, so it
+      # is asked again of what the refinements read, where a saved reference is read and nowhere else.
+      checks =
+        t:
+        (if t ? __schema then checks t.__schema.baseType else [ ])
+        ++ (if rewritten t then [ t.check ] else [ ]);
+      unchecked =
+        t:
+        builtins.removeAttrs t [ "check" ]
+        // (
+          if t ? __schema then
+            {
+              __schema = t.__schema // {
+                baseType = unchecked t.__schema.baseType;
+              };
+            }
+          else
+            { }
+        );
+      # A gen type says whether its `check' is still its own. A foreign one does not, so its `check' is its own
+      # where the constructor states it at the same place in the source; any doubt answers yes, which only asks more.
+      rewritten =
+        t:
+        t ? check
+        && (
+          if t ? _checkWitness then
+            t.check != t._checkWitness
+          else
+            (t.functor.payload or null) == null
+            ||
+              builtins.unsafeGetAttrPos "check" t
+              != builtins.unsafeGetAttrPos "check" (t.functor.type t.functor.payload)
+        );
+      added =
+        t: out:
+        builtins.all (
+          check:
+          check out
+          || throw "gen-schema: ref field '${field}' on kind '${kind}': not of type `${t.name or "?"}': the `check' added to it rejects the member"
+        ) (checks t);
+
       defaultCoerce =
         v:
         if builtins.isString v then
@@ -412,7 +453,7 @@ let
         let
           member = registry.${resolvers.stored v};
         in
-        if (w.holds or true) && (!(t ? __schema) || holds t member) then member else null;
+        if (w.holds or true) && (!(t ? __schema) || holds t member) && added t member then member else null;
 
       # Scalar leaf: custom coerce receives the default result (lazy) and raw value.
       # Throws if custom coerce returns a list in scalar context.
@@ -486,34 +527,38 @@ let
 
       # Whether a written value is known to hold no saved reference, so that the refinement reads it as it is.
       # Asked by primitives, at no call per reference, and only of a list or set of plain references, whose
-      # definitions the type's fold has read; an entry of the wrong type is still its reader's to refuse.
-      # `false' is always right: the refinement then reads through the walk.
+      # definitions the type's fold has read; an entry of the wrong type is still its reader's to refuse, and
+      # answers `false', as every other type does. That is always right: the reader then goes through the walk.
       unsaved =
-        t: v:
+        t:
+        let
+          et = elemTypeOf t;
+          plain = if isNullOr et then elemTypeOf et else et;
+          none =
+            entries:
+            (builtins.tryEval (
+              builtins.catAttrs "__reference" (builtins.filter builtins.isAttrs entries) == [ ]
+            )).value;
+        in
         if isRefLeaf t then
-          !(v ? __reference)
-        else if v == null then
-          true
+          v: !(v ? __reference)
         else if t ? __schema then
-          unsaved (builtins.removeAttrs t [ "__schema" ]) v
+          unsaved (builtins.removeAttrs t [ "__schema" ])
+        else if et == null then
+          _: false
         else if isNullOr t then
-          unsaved (elemTypeOf t) v
-        else
           let
-            et = elemTypeOf t;
-            plain = if isNullOr et then elemTypeOf et else et;
-            known = builtins.tryEval (
-              builtins.catAttrs "__reference" (
-                builtins.filter builtins.isAttrs (if builtins.isList v then v else builtins.attrValues v)
-              ) == [ ]
-            );
+            under = unsaved et;
           in
-          (isListOf t || isSetOf t || (t.name or "") == "attrsOf")
-          && !(et ? __schema)
-          && isRefLeaf plain
-          && !(plain ? __schema)
-          && known.success
-          && known.value;
+          v: v == null || under v
+        else if et ? __schema || !(isRefLeaf plain) || plain ? __schema then
+          _: false
+        else if isListOf t || isSetOf t then
+          none
+        else if (t.name or "") == "attrsOf" then
+          v: none (builtins.attrValues v)
+        else
+          _: false;
 
       # THE ONE WALK over the field's type: what it does not know is refused by name, whoever walks. `w' says
       # who: `{ }' coerces, `{ known; }' coerces entries known to hold no saved reference, `{ holds; }'
@@ -524,11 +569,22 @@ let
         w: t:
         if isRefLeaf t then
           mkLeafCoerce w t
+        else if w != null && checks t != [ ] then
+          let
+            seen = go null t;
+            own = unchecked t;
+            inside = go w own;
+            known = unsaved own;
+          in
+          builtins.seq inside (
+            v: if known v then inside v else go { holds = (w.holds or true) && added t (seen v); } own v
+          )
         else if t ? __schema then
           let
             base = builtins.removeAttrs t [ "__schema" ];
             seen = go null base;
             inside = go w base;
+            known = unsaved base;
           in
           if w == null then
             v: if holds t (seen v) then seen v else null
@@ -537,7 +593,7 @@ let
             # `inside' is built for its refusal alone, so that it falls where a written value's does.
             builtins.seq inside (v: go { holds = (w.holds or true) && holds t (seen v); } base v)
           else
-            v: if holds t (if unsaved base v then v else seen v) then inside v else null
+            v: if holds t (if known v then v else seen v) then inside v else null
         else
           let
             et = elemTypeOf t;
@@ -569,9 +625,10 @@ let
                   else
                     unwalkedContainer field kind t;
                 tested = over w;
-                known = over { known = null; };
+                untested = over { known = null; };
+                known = unsaved t;
               in
-              builtins.seq tested (v: if unsaved t v then known v else tested v)
+              builtins.seq tested (v: if known v then untested v else tested v)
             else if isSetOf t then
               let
                 listInner = goList w et;
@@ -605,13 +662,13 @@ let
             else
               unwalkedContainer field kind t;
 
-      # List-context walker: produces a list per element for concatMap. A container without a hook is spelled
-      # out, so that an inner container pays no second call.
+      # List-context walker: produces a list per element for concatMap. A container with neither a hook
+      # nor a check of its own is spelled out, so that an inner container pays no second call.
       goList =
         w: t:
         if isRefLeaf t then
           mkListCoerce w t
-        else if t ? __schema || customCoerce != null then
+        else if t ? __schema || customCoerce != null || checks t != [ ] then
           let
             whole = go w t;
           in
