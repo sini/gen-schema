@@ -7500,9 +7500,9 @@ in
             );
           in
           (use kk (reg kk.host { a.addr = "A"; }) (saved "host" tuple)).name;
-        expectedError = thrown "${at}not A";
+        expectedError = thrown "gen-merge: a definition for option `uses.u.host' is not of the expected type: not A";
       };
-      # a container's refinement is judged by the binding, also where nothing is saved
+      # the field's own type refuses, also where nothing is saved
       test-refinement-over-a-container = {
         expr =
           let
@@ -7517,7 +7517,7 @@ in
             "a"
             "a"
           ]);
-        expectedError = thrown "${at}at most one";
+        expectedError = thrown "gen-merge: a definition for option `uses.u.host' is not of the expected type: at most one";
       };
       test-pair-refuses-an-unlisted-identity-before-reading-it = {
         expr =

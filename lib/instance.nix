@@ -243,199 +243,35 @@ let
     ];
   isListOf = t: (t.name or "") == "listOf";
 
+  # What a saved reference is and how it becomes its member (`saved-reference.nix').
+  saved = import ./saved-reference.nix {
+    inherit
+      prelude
+      merge
+      isRefLeaf
+      elemTypeOf
+      isNullOr
+      isAttrsOf
+      ;
+  };
+
   # Build a coercion function matching the nesting structure of a ref type.
   # Walks the type tree at binding time so the runtime dispatch is exact.
   # Supports optional custom coerce hooks for domain-specific resolution.
   mkCoerceChain =
-    settled: field: kind: registry: customCoerce: type:
+    settled: field: kind: registry: customCoerce: key: type:
     let
-      # One thunk holds both resolvers: a binding that no value reaches builds neither.
-      resolvers =
-        let
-          door = "gen-schema: ref field '${field}' on kind '${kind}'";
-          byValue =
-            prelude.identifierOf
-              {
-                hint = "name";
-                form = declarationForm;
-              }
-              {
-                entries = registry;
-                isCanonical = isCanonicalOf registry;
-              }
-              door;
-
-          # the referenced kind, under whatever containers and refinements the field declares
-          target =
-            let
-              under = t: t.refKind or (under (merge.importedCarried "element" t));
-            in
-            under type;
-          # A saved value is compared as data. A string's context does not take part, and an int is
-          # filed with the float it equals, -0.0 with 0.0; `==` below decides.
-          primitive =
-            x:
-            let
-              t = builtins.typeOf x;
-            in
-            t == "string" || t == "int" || t == "float" || t == "bool" || t == "null";
-          fileAs =
-            x:
-            builtins.unsafeDiscardStringContext (
-              builtins.toJSON (if builtins.isInt x || builtins.isFloat x then x + 0.0 else x)
-            );
-          # A member blocks a load only where it cannot be ruled out. Members are filed by name, then by
-          # key set, then by one identity value at a time, each step a lazy index inside the one before:
-          # a member is read no further than the first step at which it differs, and a reference costs no
-          # scan. Indexes are built at the first saved reference.
-          keysOf =
-            k:
-            let
-              c = registry.${k};
-            in
-            builtins.sort builtins.lessThan (
-              if c._identity.keys != [ ] then c._identity.keys else c._identityKeys
-            );
-          # A field the member declares identity over and does not carry is refused by `id_hash`.
-          read =
-            k: f:
-            registry.${k}.${f} or (builtins.seq registry.${k}.id_hash (
-              throw "${door}: registry member '${k}' declares an identity it does not carry"
-            ));
-          fileBy =
-            value: ks: builtins.groupBy (k: fileAs (value k)) (builtins.filter (k: primitive (value k)) ks);
-          narrow =
-            order: ks:
-            if order == [ ] then
-              ks
-            else
-              builtins.mapAttrs (_: narrow (builtins.tail order)) (fileBy (k: read k (builtins.head order)) ks);
-          # By key set, then by each of its values but `name', which is filed before it.
-          byShape =
-            ks:
-            builtins.mapAttrs (shape: narrow (builtins.filter (f: f != "name") (builtins.fromJSON shape))) (
-              builtins.groupBy (k: builtins.toJSON (keysOf k)) ks
-            );
-          byName = builtins.mapAttrs (_: byShape) (
-            fileBy (k: registry.${k}.name) (
-              builtins.filter (
-                k:
-                (builtins.tryEval (registry.${k}.name or null)).success
-                || throw "${door}: the name of registry member '${k}' cannot be read, so it cannot be ruled out. Fix or remove that member."
-              ) (builtins.filter (k: registry.${k} ? name) (builtins.attrNames registry))
-            )
-          );
-          # For a record without `name' (keys pinned without it).
-          nameless = byShape (builtins.attrNames registry);
-          # The members filed under the record's name, key set and values.
-          candidates =
-            want:
-            let
-              names = builtins.attrNames want;
-              shapes = if want ? name then byName.${fileAs want.name} or { } else nameless;
-            in
-            builtins.foldl' (
-              at: f: if at == [ ] then [ ] else at.${fileAs want.${f}} or [ ]
-            ) (shapes.${builtins.toJSON names} or [ ]) (builtins.filter (f: f != "name") names);
-          stored =
-            v:
-            if
-              !(
-                builtins.attrNames v == [
-                  "__reference"
-                  "fields"
-                  "kind"
-                ]
-                && v.__reference == 1
-                && builtins.isString v.kind
-                && builtins.isAttrs v.fields
-                && v.fields != { }
-                && builtins.all primitive (builtins.attrValues v.fields)
-              )
-            then
-              throw "${door}: malformed saved reference. It is { __reference = 1; kind; fields; }, with `fields' a non-empty set of strings, numbers, booleans or nulls."
-            else if v.kind != target then
-              throw "${door}: the saved reference is to a ${v.kind}, and this field refers to a ${target}"
-            else
-              let
-                want = v.fields;
-                names = builtins.attrNames want;
-                # `==' decides: an int is filed with the float it equals, and unequal numbers can share it
-                keys = builtins.filter (k: builtins.all (f: read k f == want.${f}) names) (candidates want);
-                hit = builtins.head keys;
-                what = "the saved reference to ${target} (fields ${builtins.concatStringsSep ", " names})";
-              in
-              if keys == [ ] then
-                throw "${door}: ${what} matches no entry of the bound registry with exactly these identity keys and values. Bind the registry the file was saved from, restore the entry, or save again."
-              else if builtins.length keys > 1 then
-                throw "${door}: ${what} matches ${toString (builtins.length keys)} entries (${builtins.concatStringsSep ", " keys}). Remove one, or make an identity value differ, and save again."
-              else if !(prelude.hasPrefix "${target}:" registry.${hit}.id_hash) then
-                throw "${door}: ${what} was looked up in a registry of another kind. Correct refs.${field}."
-              else
-                hit;
-        in
-        {
-          inherit byValue stored;
-        };
-
-      # The refinements a type states over references, asked of what they are to read: true, or the refusal of
-      # the first that fails. The type left them to this binding (`refined.nix`, `verify`). Inner ones first,
-      # as `verify` asks them, with a `check' added below them in its place, and `out' is read only as far as
-      # they read it. The list is made once for a type, never for a value.
-      holds =
-        t:
-        let
-          all =
-            ty:
-            if ty ? __schema then
-              all ty.__schema.baseType
-              ++ (
-                if rewritten ty.__schema.baseType then
-                  [
-                    {
-                      inherit (ty.__schema.baseType) check;
-                      message = "not of type `${ty.name or "?"}': the `check' added to it rejects the value";
-                    }
-                  ]
-                else
-                  [ ]
-              )
-              ++ ty.__schema.refinements
-            else
-              [ ];
-          asked = all t;
-        in
-        out:
-        builtins.all (
-          r:
-          builtins.addErrorContext "gen-schema: refined: while checking the refinement \"${r.message}\"" (
-            r.check out
-          )
-          || throw "gen-schema: ref field '${field}' on kind '${kind}': ${r.message}"
-        ) asked;
-
-      # A `check' a wrapper added (`addCheck') over this step of the type, and not below a refinement (`holds').
-      # The type asks it of the record, so it is asked again of what the refinements read, where a saved
-      # reference is read and nowhere else.
-      # A gen type says whether its `check' is still its own. A foreign one does not, so its `check' is its own
-      # where the constructor states it at the same place in the source; any doubt answers yes, which only asks more.
-      rewritten =
-        t:
-        t ? check
-        && (
-          if t ? _checkWitness then
-            t.check != t._checkWitness
-          else
-            (t.functor.payload or null) == null
-            ||
-              builtins.unsafeGetAttrPos "check" t
-              != builtins.unsafeGetAttrPos "check" (t.functor.type t.functor.payload)
-        );
-      added =
-        t: out:
-        !(rewritten t)
-        || t.check out
-        || throw "gen-schema: ref field '${field}' on kind '${kind}': not of type `${t.name or "?"}': the `check' added to it rejects the member";
+      resolve =
+        prelude.identifierOf
+          {
+            hint = "name";
+            form = declarationForm;
+          }
+          {
+            entries = registry;
+            isCanonical = isCanonicalOf registry;
+          }
+          "gen-schema: ref field '${field}' on kind '${kind}'";
 
       defaultCoerce =
         v:
@@ -444,188 +280,78 @@ let
             registry.${v}
           else
             throw "gen-schema: ref field '${field}' on kind '${kind}': reference '${v}' not found in instance registry (available: ${builtins.concatStringsSep ", " (builtins.attrNames registry)})"
+        # a hook gets a saved reference as it is written, and may ignore it
+        else if customCoerce == null && v ? __reference && !(v ? id_hash) then
+          registry.${key v}
+        else if customCoerce == null && saved.isMarked v then
+          saved.unmarked v
         else
-          registry.${resolvers.byValue v};
+          registry.${resolve v};
 
-      # A saved reference is the record a codec writes: it carries `__reference' and no `id_hash'. Here, and
-      # nowhere else, it becomes the member it names, judged by the refinements on the reference itself.
-      # Each leaf below tests for the record inline, so an ordinary reference pays no call.
-      load =
-        w: t: v:
-        let
-          member = registry.${resolvers.stored v};
-        in
-        if (w.holds or true) && (!(t ? __schema) || holds t member) && added t member then member else null;
-
-      # A reference on its own. Under a hook, `w.list' says that it stands in a list: the hook then receives
-      # [ defaultResult ] and answers a list (1→many expansion supported); elsewhere it receives the default
-      # result, and a list is refused. It gets both arguments unread and untested. The kind declares the field
-      # `coerce = true', so the field promises what the hook answers, and a codec saves no reference of it by
-      # itself (`codec.nix'). What only a hook needs is bound in its branch, so other fields do not pay for it.
+      # Scalar leaf: custom coerce receives the default result (lazy) and raw value.
+      # Throws if custom coerce returns a list in scalar context.
       mkLeafCoerce =
-        w: t:
+        v:
         if customCoerce == null then
-          if w == null then
-            v: if v ? __reference && !(v ? id_hash) then load { } t v else v
-          else
-            v: if v ? __reference && !(v ? id_hash) then load w t v else defaultCoerce v
-        else if w == null then
-          v: v
+          defaultCoerce v
+        else if settled && builtins.isAttrs v then
+          if v ? __reference && !(v ? id_hash) then bareRecord else v
         else
           let
-            # What `derive' returned is read here as it is, and a hook is not asked about it: a saved reference
-            # would stay a bare record.
-            bareRecord = throw "gen-schema: ref field '${field}' on kind '${kind}': a saved reference, and the kind declares this field `coerce = true', so it holds what its hook answers. Return the member itself.";
-            hook =
-              if w ? list then
-                v:
-                if settled && builtins.isAttrs v then
-                  if v ? __reference && !(v ? id_hash) then [ bareRecord ] else [ v ]
-                else
-                  let
-                    result = customCoerce [ (defaultCoerce v) ] v;
-                  in
-                  if builtins.isList result then
-                    result
-                  else
-                    throw "gen-schema: ref field '${field}' on kind '${kind}': custom coerce must return a list in listOf/setOf context"
-              else
-                v:
-                if settled && builtins.isAttrs v then
-                  if v ? __reference && !(v ? id_hash) then bareRecord else v
-                else
-                  let
-                    result = customCoerce (defaultCoerce v) v;
-                  in
-                  if builtins.isList result then
-                    throw "gen-schema: ref field '${field}' on kind '${kind}': custom coerce returned a list in scalar context (use listOf declarationOf for 1-to-many expansion)"
-                  else
-                    result;
+            result = customCoerce (defaultCoerce v) v;
           in
-          # The type passed a saved reference by, for the binding to judge (`refined.nix', `verify'). A hook
-          # takes it as it is written, so a refinement on the reference itself is asked of that.
-          if t ? __schema then
-            v: hook (if v ? __reference && !(v ? id_hash) && holds t v then v else v)
+          if builtins.isList result then
+            throw "gen-schema: ref field '${field}' on kind '${kind}': custom coerce returned a list in scalar context (use listOf declarationOf for 1-to-many expansion)"
           else
-            hook;
+            result;
 
-      # A reference in a list, as the list it stands for.
+      # List-element leaf: custom coerce receives [ defaultResult ] and raw value.
+      # Returns a list (1→many expansion supported).
       mkListCoerce =
-        w: t:
+        v:
         if customCoerce == null then
-          v: [ (if v ? __reference && !(v ? id_hash) then load w t v else defaultCoerce v) ]
+          [ (defaultCoerce v) ]
+        else if settled && builtins.isAttrs v then
+          [ (if v ? __reference && !(v ? id_hash) then bareRecord else v) ]
         else
-          mkLeafCoerce { list = null; } t;
+          let
+            result = customCoerce [ (defaultCoerce v) ] v;
+          in
+          if builtins.isList result then
+            result
+          else
+            throw "gen-schema: ref field '${field}' on kind '${kind}': custom coerce must return a list in listOf/setOf context";
+
+      # What `derive' returned for a hooked field is not given to the hook, so a saved reference would stay a record.
+      bareRecord = throw "gen-schema: ref field '${field}' on kind '${kind}': a saved reference, and the kind declares this field `coerce = true', so it holds what its hook answers. Return the member itself.";
 
       badShape =
         want: v:
         throw "gen-schema: ref field '${field}' on kind '${kind}': expected ${want}, got ${builtins.typeOf v}";
 
-      # Whether a written value is known to hold no saved reference, so that the refinement reads it as it is.
-      # Asked by primitives, at no call per reference, and only of a list or set of plain references, whose
-      # definitions the type's fold has read; an entry of the wrong type is still its reader's to refuse, and
-      # answers `false', as every other type does. That is always right: the reader then goes through the walk.
-      unsaved =
-        t:
-        let
-          et = elemTypeOf t;
-          plain = if isNullOr et then elemTypeOf et else et;
-          none =
-            entries:
-            (builtins.tryEval (
-              builtins.catAttrs "__reference" (builtins.filter builtins.isAttrs entries) == [ ]
-            )).value;
-        in
-        if isRefLeaf t then
-          v: !(v ? __reference)
-        else if t ? __schema then
-          unsaved (builtins.removeAttrs t [ "__schema" ])
-        else if et == null then
-          _: false
-        else if isNullOr t then
-          let
-            under = unsaved et;
-          in
-          v: v == null || under v
-        else if et ? __schema || !(isRefLeaf plain) || plain ? __schema then
-          _: false
-        else if isListOf t || isSetOf t then
-          none
-        else if (t.name or "") == "attrsOf" then
-          v: none (builtins.attrValues v)
-        else
-          _: false;
-
-      # THE ONE WALK over the field's type: what it does not know is refused by name, whoever walks. `w' says
-      # who: `{ }' coerces, `{ holds; }' coerces what `derive' returned under a refinement, which a saved
-      # reference forces when it is read, and `null' is the refinement's own reading: the value as written,
-      # with each saved reference as its member. No step reads an entry. The refinements and added checks of a
-      # hooked field read what is written, saved references included.
       go =
-        w: t:
+        t:
         if isRefLeaf t then
-          mkLeafCoerce w t
-        else if customCoerce == null && w != null && rewritten t then
-          let
-            seen = go null t;
-            own = builtins.removeAttrs t [ "check" ];
-            inside = go w own;
-            known = unsaved own;
-          in
-          builtins.seq inside (
-            v: if known v then inside v else go { holds = (w.holds or true) && added t (seen v); } own v
-          )
-        else if t ? __schema then
-          let
-            base = builtins.removeAttrs t [ "__schema" ];
-            seen = go null base;
-            inside = go w base;
-            known = unsaved base;
-            asks = holds t;
-          in
-          if customCoerce != null then
-            let
-              refinesInside =
-                t: !(isRefLeaf t) && (t ? __schema || (elemTypeOf t != null && refinesInside (elemTypeOf t)));
-              # an inner container's refinement is asked where the outer condition reads that entry; one on the
-              # reference itself is the type's
-              reads = if refinesInside base then seen else v: v;
-            in
-            if w == null then
-              v: if asks (reads v) then reads v else null
-            else if settled then
-              inside
-            else
-              v: if asks (reads v) then inside v else null
-          else if w == null then
-            v: if asks (seen v) then seen v else null
-          else if settled then
-            # What `derive' returns is judged where it holds a saved reference, when that reference is read.
-            # `inside' is built for its refusal alone, so that it falls where a written value's does.
-            builtins.seq inside (v: go { holds = (w.holds or true) && asks (seen v); } base v)
-          else
-            v: if asks (if known v then v else seen v) then inside v else null
+          mkLeafCoerce
         else
           let
             et = elemTypeOf t;
           in
           if et == null then
-            mkLeafCoerce w t
+            mkLeafCoerce
           else
             let
-              inner = go w et;
+              inner = go et;
             in
             if isNullOr t then
               v: if v == null then null else inner v
             else if isSetOf t then
               let
-                listInner = goList w et;
+                listInner = goList et;
               in
               v:
               if settled && !builtins.isList v then
                 badShape "a list" v
-              else if w == null then
-                map inner v
               else
                 dedupByHash (builtins.concatMap listInner v)
             else if isAttrsOf t then
@@ -638,44 +364,32 @@ let
             else if isListOf t then
               # listOf: use concatMap with list-producing coerce for 1→many expansion
               let
-                listInner = goList w et;
+                listInner = goList et;
               in
-              v:
-              if settled && !builtins.isList v then
-                badShape "a list" v
-              else if w == null then
-                map inner v
-              else
-                builtins.concatMap listInner v
+              v: if settled && !builtins.isList v then badShape "a list" v else builtins.concatMap listInner v
             else
               unwalkedContainer field kind t;
 
-      # List-context walker: produces a list per element for concatMap. A container without a check of
-      # its own is spelled out, so that an inner container pays no second call.
+      # List-context walker: produces a list per element for concatMap.
       goList =
-        w: t:
+        t:
         if isRefLeaf t then
-          mkListCoerce w t
-        else if t ? __schema || customCoerce == null && rewritten t then
-          let
-            whole = go w t;
-          in
-          builtins.seq whole (v: [ (whole v) ])
+          mkListCoerce
         else
           let
             et = elemTypeOf t;
           in
           if et == null then
-            v: [ (mkLeafCoerce w t v) ]
+            v: [ (mkLeafCoerce v) ]
           else
             let
-              inner = go w et;
+              inner = go et;
             in
             if isNullOr t then
               v: [ (if v == null then null else inner v) ]
             else if isSetOf t then
               let
-                listInner = goList w et;
+                listInner = goList et;
               in
               v: [
                 (
@@ -695,16 +409,13 @@ let
                 )
               ]
             else if isListOf t then
-              let
-                listInner = goList w et;
-              in
               v: [
-                (if settled && !builtins.isList v then badShape "a list" v else builtins.concatMap listInner v)
+                (if settled && !builtins.isList v then badShape "a list" v else builtins.concatMap (goList et) v)
               ]
             else
               unwalkedContainer field kind t;
     in
-    go { } type;
+    go type;
 
   # Build extra modules that override deferred ref fields with resolved types.
   # Returns { modules; deferredCoerce; } — immediate modules get the apply-time
@@ -719,6 +430,10 @@ let
       # for the refs == {} case — keep error messages in sync.
       missingBindings = prelude.filterAttrs (field: _: !(refs ? ${field})) refFields;
       extraBindings = prelude.filterAttrs (field: _: !(refFields ? ${field})) refs;
+
+      # each field's bound type, and that type as the field's one judge (`saved.settled')
+      boundTypes = builtins.mapAttrs (field: _: bindRefType field kind refFields.${field}.type) refs;
+      aloneOf = field: saved.alone boundTypes.${field} kindOptions.${field};
 
       _ =
         if missingBindings != { } then
@@ -774,11 +489,20 @@ let
               inherit isDeferred;
               rawCustomCoerce = norm.customCoerce;
               type = fieldInfo.type;
+              alone = aloneOf field;
             }
           else
+            let
+              key = saved.keyIn field kind norm.registry fieldInfo.type;
+            in
             {
               inherit isDeferred;
-              coerceChain = mkCoerceChain false field kind norm.registry norm.customCoerce fieldInfo.type;
+              coerceChain = mkCoerceChain false field kind norm.registry norm.customCoerce key fieldInfo.type;
+              settle =
+                if norm.customCoerce == null then
+                  saved.settled (v: saved.marked norm.registry.${key v}) (aloneOf field)
+                else
+                  _: raw: raw;
             }
         ) refs
       );
@@ -791,24 +515,41 @@ let
       # declarations field by field, refusing a field both state (nixpkgs' `bothHave`).
       immediateModules = prelude.mapAttrsToList (
         field: b:
-        { ... }:
+        { options, ... }:
         {
           options.${field} = merge.mkOption {
-            type = bindRefType field kind refFields.${field}.type;
-            apply = b.coerceChain;
+            type = boundTypes.${field};
+            apply = raw: b.coerceChain (b.settle options.${field} raw);
           };
         }
       ) immediateBindings;
       # A deferred binding coerces in applyPipeline, so its module only binds the type.
-      deferredModules = prelude.mapAttrsToList (
-        field: _:
-        { ... }:
-        {
-          options.${field} = merge.mkOption {
-            type = bindRefType field kind refFields.${field}.type;
-          };
-        }
-      ) deferredBindings;
+      deferredModules =
+        prelude.mapAttrsToList (
+          field: _:
+          { ... }:
+          {
+            options.${field} = merge.mkOption {
+              type = boundTypes.${field};
+            };
+          }
+        ) deferredBindings
+        ++ (
+          if settledLater == { } then
+            [ ]
+          else
+            [
+              ({ options, ... }: {
+                options._settled = merge.mkOption {
+                  type = merge.types.raw;
+                  internal = true;
+                  readOnly = true;
+                  default = builtins.mapAttrs (field: _: options.${field}) settledLater;
+                };
+              })
+            ]
+        );
+      settledLater = prelude.filterAttrs (_: b: b.rawCustomCoerce == null) deferredBindings;
     in
     {
       modules = immediateModules ++ deferredModules;
@@ -906,6 +647,14 @@ let
           mkRefBindingModules kind refs refFields kindValue.options;
       allExtraModules = extraModules ++ refResult.modules;
 
+      # every declaration of the instance type's options, for what `derive' returns: it is no definition
+      instanceOptions =
+        (mkInstanceTypeCore kindValue {
+          extraModules = allExtraModules;
+          inherit strict specialArgs nameOption;
+        }).getSubOptions
+          [ ];
+
       onError =
         if deriveEither != null then
           deriveEither.onError or validate.defaultOnError
@@ -962,28 +711,55 @@ let
             else
               let
                 deferredFields = builtins.attrNames refResult.deferredCoerce;
-                # One chain per FIELD: its inputs are the field and the raw registry, never the
-                # instance, so building it per instance rebuilt the resolver's index n times.
-                # The registry is the raw instances, NOT the captured binding.instances (which may
-                # be config.X, causing cycles). A custom coerce is wrapped to take that registry
-                # first: the consumer writes `coerce = registry: default: val: ...` and gen-schema
-                # calls `wrappedCoerce default val`.
-                chains = builtins.mapAttrs (
-                  field: binding:
-                  mkCoerceChain false field kind instances (
-                    if binding.rawCustomCoerce != null then binding.rawCustomCoerce instances else null
-                  ) binding.type
-                ) refResult.deferredCoerce;
               in
               prelude.mapAttrs (
-                _name: instance:
+                name: instance:
+                let
+                  options = instances.${name}._settled or { };
+                in
                 builtins.foldl' (
                   inst: field:
-                  let
-                    rawValue = inst.${field} or null;
-                  in
-                  inst // { ${field} = chains.${field} rawValue; }
+                  inst
+                  // {
+                    ${field} = chains.${field}.coerce (
+                      if options ? ${field} then
+                        chains.${field}.settle options.${field} instances.${name}.${field}
+                      else
+                        inst.${field} or null
+                    );
+                  }
                 ) instance deferredFields
+              ) entries;
+          # One chain per FIELD: its inputs are the field and the raw registry, never the
+          # instance, so building it per instance rebuilt the resolver's index n times.
+          # The registry is the raw instances, NOT the captured binding.instances (which may
+          # be config.X, causing cycles). A custom coerce is wrapped to take that registry
+          # first: the consumer writes `coerce = registry: default: val: ...` and gen-schema
+          # calls `wrappedCoerce default val`.
+          chains = builtins.mapAttrs (
+            field: binding:
+            let
+              key = saved.keyIn field kind entries binding.type;
+              member = v: entries.${key v};
+            in
+            {
+              coerce = mkCoerceChain false field kind entries (
+                if binding.rawCustomCoerce != null then binding.rawCustomCoerce entries else null
+              ) key binding.type;
+              settle = saved.settled (v: saved.marked (member v)) binding.alone;
+              # the field as the registry's own members hold it, before the coercion
+              held = saved.settled member binding.alone;
+            }
+          ) refResult.deferredCoerce;
+          # The raw registry that a deferred binding resolves in: a saved reference in it is its member too.
+          entries =
+            if builtins.all (b: b.rawCustomCoerce != null) (builtins.attrValues refResult.deferredCoerce) then
+              instances
+            else
+              builtins.mapAttrs (
+                _: i:
+                builtins.removeAttrs i [ "_settled" ]
+                // builtins.mapAttrs (field: option: chains.${field}.held option i.${field}) i._settled
               ) instances;
 
           # Refinement pass. A refined TYPE enforces its own refinements whenever its value is demanded
@@ -1103,34 +879,35 @@ let
                 inherit (validate) validateInstances;
                 resolve = builtins.mapAttrs (
                   field: binding:
-                  mkCoerceChain true "derive.${field}" kind
-                    (
+                  let
+                    at = "derive.${field}";
+                    members =
                       if binding.deferred or false then
-                        instances
+                        entries
                       else if binding ? coerce then
                         binding.instances
                       else
-                        binding
-                    )
-                    (
+                        binding;
+                    inherit (refFields.${field}) type;
+                    key = saved.keyIn at kind members type;
+                    coerce = mkCoerceChain true at kind members (
                       if binding.coerce or null == null then
                         null
                       else if binding.deferred or false then
-                        binding.coerce instances
+                        binding.coerce members
                       else
                         binding.coerce
-                    )
-                    refFields.${field}.type
+                    ) key type;
+                    judged = saved.derived at kind (v: members.${key v}) type (
+                      extraModules != [ ]
+                    ) instanceOptions.${field};
+                  in
+                  if binding.coerce or null != null then coerce else v: coerce (judged v)
                 ) refs;
                 declaration =
                   let
                     declared = if allExtraModules == [ ] && specialArgs == { } then kindValue.options else { };
-                    complete =
-                      (mkInstanceTypeCore kindValue {
-                        extraModules = allExtraModules;
-                        inherit strict specialArgs nameOption;
-                      }).getSubOptions
-                        [ ];
+                    complete = instanceOptions;
                   in
                   # A finished entry's options still close over its pre-hook config.
                   if

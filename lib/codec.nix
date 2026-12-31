@@ -246,22 +246,35 @@ let
             left = (type.nestedTypes or { }).left or null;
             right = (type.nestedTypes or { }).right or null;
             leftCodec = if left != null then mkTypeEncoder name left else null;
-            # whether a value read from a file stands as a bare string where type `t' holds a reference
-            namesReference =
-              t: v:
+            # Type `t' read from a file beside the branch `o'. A bare string is no saved reference, so where `t' has
+            # one it is the text that `o' takes at the same place. Decided where that string is read, so that no
+            # neighbour of it is.
+            decodeBeside =
+              t: o:
               let
                 et = (t.nestedTypes or { }).elemType or null;
+                inner = decodeBeside et (if o == null then null else (o.nestedTypes or { }).elemType or null);
+                whole = (mkTypeEncoder name t).decode;
+                tn = t.name or "";
               in
               if (t.refKind or null) != null then
-                builtins.isString v
-              else if et == null then
-                false
-              else if builtins.isList v then
-                builtins.any (namesReference et) v
-              else if (t.name or "") == "attrsOf" || (t.name or "") == "lazyAttrsOf" then
-                builtins.isAttrs v && builtins.any (namesReference et) (builtins.attrValues v)
+                v:
+                if !(builtins.isString v) then
+                  whole v
+                else if o != null && inhabits o v then
+                  (mkTypeEncoder name o).decode v
+                else
+                  v
+              else if et == null || types ? ${tn} then
+                whole
+              else if tn == "listOf" || t.isSetOf or false then
+                map inner
+              else if tn == "attrsOf" || tn == "lazyAttrsOf" then
+                prelude.mapAttrs (_: inner)
+              else if tn == "nullOr" then
+                v: if v == null then null else decodeBeside et o v
               else
-                namesReference et v;
+                whole;
             rightCodec = if right != null then mkTypeEncoder name right else null;
           in
           {
@@ -273,13 +286,12 @@ let
                 rightCodec.encode v
               else
                 throw "gen-schema: codec: no matching branch for either/oneOf on field '${name}'";
-            # A bare string in a file is no saved reference, so it goes on to a branch that takes it as text.
             decode =
               v:
-              if left != null && inhabits left v && !(namesReference left v) then
-                leftCodec.decode v
-              else if right != null && inhabits right v && !(namesReference right v) then
-                rightCodec.decode v
+              if left != null && inhabits left v then
+                decodeBeside left right v
+              else if right != null && inhabits right v then
+                decodeBeside right null v
               else
                 v; # decode is lenient
           }

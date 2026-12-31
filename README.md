@@ -1568,13 +1568,18 @@ declared identity keys, and the same values. Any complete record works, whether 
 malformed, wrong-kind or ambiguous record is refused by name, as is a bare string read through `decode`. An
 ordinary string or instance written in a configuration still selects as before.
 
-**Refinements judge the member.** A refinement reads a saved reference as the member it names, through any
-nesting of `nullOr`, `listOf`, `setOf`, `attrsOf`, `lazyAttrsOf` and other refinements, and reads no entry its
-condition does not read. A field that reaches its reference through any other type cannot be bound, and is
-refused by name. `derive` sees the member too. A saved reference that `derive` returns is judged when it is
-read; a member it returns by value is not judged. State such a condition with `refined`. One added to a type
-with `addCheck` is asked twice, of the file's record and, when the reference is read, of the member, and the
-reference is refused if either fails.
+**Conditions judge the member.** The binding puts the member in the place of its saved reference before the
+field's type is asked anything. So a refinement, an `addCheck` and every other declaration of the field, one in a
+registry's `extraModules` included, answer as they do for the same member given by value, through any nesting of
+`nullOr`, `listOf`, `setOf`, `attrsOf`, `lazyAttrsOf` and refinements, and no entry is read that they do not read. A
+field that reaches its reference through any other type cannot be bound, and is refused by name. `derive` sees the
+member too. A saved reference that `derive` returns is judged when it is read; a member it returns by value is not
+judged.
+
+**A field defined in parts.** Where the kind declares the field once and no `extraModules` declares it again, a
+refinement on a list or a set judges the merged value, once: `[ ]` in one module and `[ "a" "b" ]` in another
+answer as `[ "a" "b" ]` does. An `addCheck` is asked of each definition, as nixpkgs asks it, and so is every
+condition of a field with several declarations.
 
 **Which registry answers.** The one you bind; a file never chooses or guesses a registry. Two registries can
 hold an equal identity with different content, and a file saved against one then loads the other's member.

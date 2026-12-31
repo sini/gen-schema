@@ -316,10 +316,11 @@ let
 
   # A hooked field promises no member for a saved reference, so there the table compares nothing; its answers
   # by value are counted with the rest, and so held to what they were.
-  # What `derive' returns by value nobody judges. A saved reference in it is judged when it is read: its
-  # entry then answers as the written one does. A set reads its members to compare them. A `check' that
-  # `addCheck' put on the type is asked of a saved reference at the same moment, so a reader of the size
-  # alone gets the answer of the type without that `check'.
+  # A saved reference answers in every cell as the member given by value does, in a registry, with one exception: what `derive'
+  # returns by value nobody judges, and a saved reference in it is judged when it is read, so its entry answers as
+  # the written one does. A set reads its members to compare them. Outside a registry no reference has a member: there
+  # a `check' that `addCheck' put on the type sees the record, its entries are refused, and a reader of the size alone
+  # gets the answer of the type without that `check'.
   expected =
     shape: byValue:
     let
@@ -329,39 +330,28 @@ let
           builtins.replaceStrings
             [
               "rejected-unread"
-              "hooked-derived"
               "derived"
               " size"
             ]
             [
               "rejected"
               "written"
-              "written"
               " entry"
             ]
             key
         };
-      reads = key: lib.hasSuffix " entry" key || builtins.head shape == "setOf";
     in
     lib.mapAttrs (
       key: answer:
       if
         lib.hasInfix "rejected" key
-        && (lib.hasInfix "derived " key || lib.hasPrefix "checked" key)
-        && reads key
-        && answer != "REFUSED"
+        && lib.hasInfix " derived " key
+        && (lib.hasSuffix " entry" key || builtins.head shape == "setOf")
         && written key == "REFUSED"
       then
         "REFUSED"
-      else if
-        lib.hasPrefix "checked" key
-        && !(lib.hasPrefix "checked-under" key)
-        && lib.hasInfix "rejected" key
-        && lib.hasSuffix " size" key
-        && !(lib.hasInfix "derived " key)
-        && (if lib.hasInfix " plain " key then lib.hasPrefix "checked " key else !(reads key))
-      then
-        byValue.${"none " + lib.concatStringsSep " " (builtins.tail (lib.splitString " " key))}
+      else if lib.hasPrefix "checked rejected" key && lib.hasSuffix " plain size" key then
+        byValue.${"none " + lib.removePrefix "checked " key}
       else
         answer
     ) byValue;

@@ -1,6 +1,5 @@
 # A refined type over references, as it is WRITTEN: outside any registry it answers every reader itself, with
-# what its refinement rejects as well as with what it accepts. Only a type that a registry has bound leaves
-# its judgement to the binding.
+# what its refinement rejects as well as with what it accepts. A registry's binding changes nothing in it.
 #
 # Every shape goes through every reader, once with a value the refinement rejects and once with one it
 # accepts, and each choice between types has another side that takes the rejected value, so a lost answer
@@ -224,7 +223,7 @@ in
       };
     }) shapes
     // {
-      # Two declarations as written are met as before: only a join that a registry binds has one judge.
+      # Two declarations as written are met as before: each is asked of every definition.
       test-two-declarations-meet =
         let
           pair = v: builtins.length v == 2;
