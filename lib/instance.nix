@@ -281,40 +281,59 @@ let
             t == "string" || t == "int" || t == "float" || t == "bool" || t == "null";
           fileAs =
             x: builtins.unsafeDiscardStringContext (builtins.toJSON (if builtins.isInt x then x + 0.0 else x));
-          # A member blocks a load only where it cannot be ruled out. Members are filed by name; of a
-          # member whose name differs nothing else is read, and a candidate is compared field by field,
-          # stopping at the first difference. Indexes are built at the first saved reference.
-          keysOf = c: if c._identity.keys != [ ] then c._identity.keys else c._identityKeys;
+          # A member blocks a load only where it cannot be ruled out. Members are filed by name, then by
+          # key set, then by one identity value at a time, each step a lazy index inside the one before:
+          # a member is read no further than the first step at which it differs, and a reference costs no
+          # scan. Indexes are built at the first saved reference.
+          keysOf =
+            k:
+            let
+              c = registry.${k};
+            in
+            builtins.sort builtins.lessThan (
+              if c._identity.keys != [ ] then c._identity.keys else c._identityKeys
+            );
           # A field the member declares identity over and does not carry is refused by `id_hash`.
           read =
             k: f:
             registry.${k}.${f} or (builtins.seq registry.${k}.id_hash (
               throw "${door}: registry member '${k}' declares an identity it does not carry"
             ));
-          fileUnder =
-            f: ks: builtins.groupBy (k: fileAs (read k f)) (builtins.filter (k: primitive (read k f)) ks);
-          byName = fileUnder "name" (
-            builtins.filter (
-              k:
-              (builtins.tryEval (registry.${k}.name or null)).success
-              || throw "${door}: the name of registry member '${k}' cannot be read, so it cannot be ruled out. Fix or remove that member."
-            ) (builtins.filter (k: registry.${k} ? name) (builtins.attrNames registry))
-          );
-          # For a record without `name' (keys pinned without it): members by key set, then by its first.
-          byShape = builtins.mapAttrs (shape: fileUnder (builtins.head (builtins.fromJSON shape))) (
-            builtins.groupBy (k: builtins.toJSON (builtins.sort builtins.lessThan (keysOf registry.${k}))) (
-              builtins.attrNames registry
+          fileBy =
+            value: ks: builtins.groupBy (k: fileAs (value k)) (builtins.filter (k: primitive (value k)) ks);
+          narrow =
+            order: ks:
+            if order == [ ] then
+              ks
+            else
+              builtins.mapAttrs (_: narrow (builtins.tail order)) (fileBy (k: read k (builtins.head order)) ks);
+          # By key set, then by each of its values but `name', which is filed before it.
+          byShape =
+            ks:
+            builtins.mapAttrs (shape: narrow (builtins.filter (f: f != "name") (builtins.fromJSON shape))) (
+              builtins.groupBy (k: builtins.toJSON (keysOf k)) ks
+            );
+          byName = builtins.mapAttrs (_: byShape) (
+            fileBy (k: registry.${k}.name) (
+              builtins.filter (
+                k:
+                (builtins.tryEval (registry.${k}.name or null)).success
+                || throw "${door}: the name of registry member '${k}' cannot be read, so it cannot be ruled out. Fix or remove that member."
+              ) (builtins.filter (k: registry.${k} ? name) (builtins.attrNames registry))
             )
           );
-          # Whether member `k' has exactly the record's keys and values.
-          matches =
-            want: k:
+          # For a record without `name' (keys pinned without it).
+          nameless = byShape (builtins.attrNames registry);
+          # The members filed under the record's name, key set and values.
+          candidates =
+            want:
             let
-              keys = keysOf registry.${k};
+              names = builtins.attrNames want;
+              shapes = if want ? name then byName.${fileAs want.name} or { } else nameless;
             in
-            builtins.length keys == builtins.length (builtins.attrNames want)
-            && builtins.all (f: want ? ${f}) keys
-            && builtins.all (f: read k f == want.${f}) (builtins.attrNames want);
+            builtins.foldl' (
+              at: f: if at == [ ] then [ ] else at.${fileAs want.${f}} or [ ]
+            ) (shapes.${builtins.toJSON names} or [ ]) (builtins.filter (f: f != "name") names);
           stored =
             v:
             if
@@ -338,12 +357,8 @@ let
               let
                 want = v.fields;
                 names = builtins.attrNames want;
-                keys = builtins.filter (matches want) (
-                  if want ? name then
-                    byName.${fileAs want.name} or [ ]
-                  else
-                    (byShape.${builtins.toJSON names} or { }).${fileAs want.${builtins.head names}} or [ ]
-                );
+                # `==' decides: an int is filed with the float it equals, and unequal numbers can share it
+                keys = builtins.filter (k: builtins.all (f: read k f == want.${f}) names) (candidates want);
                 hit = builtins.head keys;
                 what = "the saved reference to ${target} (fields ${builtins.concatStringsSep ", " names})";
               in

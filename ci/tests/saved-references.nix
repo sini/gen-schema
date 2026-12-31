@@ -508,6 +508,15 @@ in
               port = 3;
               zone = throw "UNREAD";
             };
+            # two ints that are one float: filed together, told apart by `=='
+            c = {
+              port = 9007199254740992;
+              zone = "x";
+            };
+            d = {
+              port = 9007199254740993;
+              zone = "x";
+            };
           };
           go =
             port:
@@ -520,11 +529,13 @@ in
           (go 2)
           (go 2.0)
           (go 4)
+          (go 9007199254740993)
         ];
       expected = [
         "a"
         "a"
         "REFUSED"
+        "d"
       ];
     };
     # a member already ruled out is read no further: another first value, or another key set
