@@ -303,7 +303,8 @@ in
   # for coercion chain construction. Returns { fieldName = { refKind; type; }; }.
   #
   # The one judge of the mark `coerce = true', beside `identity = false' on the option record: a boolean, on
-  # a reference field of the kind, and the same in every declaration that states it. The engine keeps the
+  # a reference field of the kind, and the same in every declaration that states it. An option group is not
+  # opened, so a mark in one says nothing: no registry binds a field there. The engine keeps the
   # last statement and publishes the earlier ones under `overridden', so none is lost here in silence. A
   # declaration that says nothing agrees with either, and `coerce = false' is the unmarked field, said aloud.
   refsFromOptionsWithTypes =
@@ -331,26 +332,6 @@ in
             throw "${at}: one declaration states `coerce = true' and another `coerce = false'. Declarations of one option, inherited ones included, must agree; leave it out where it does not matter."
           else
             true
-        else if builtins.isAttrs opt && !(opt ? _type) then
-          let
-            unmarked =
-              at: group:
-              builtins.all (
-                n:
-                let
-                  o = group.${n};
-                in
-                !(builtins.isAttrs o)
-                || (
-                  if (o._type or null) == "option" then
-                    !(o ? coerce)
-                    || throw "gen-schema: option '${at}.${n}': `coerce' belongs on a reference field of the kind itself, and no registry binds a field inside a group. Remove it."
-                  else
-                    unmarked "${at}.${n}" o
-                )
-              ) (builtins.attrNames group);
-          in
-          unmarked name opt && opt ? type && getRefKind opt.type != null
         else
           (opt ? type) && (getRefKind opt.type) != null
       ) opts;

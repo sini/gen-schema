@@ -7325,15 +7325,6 @@ in
           }).use.refs;
         expectedError.msg = "gen-schema: option 'addr' \\(declared in .*\\): `coerce' says that a registry's hook resolves a reference, and this option is not a reference field";
       };
-      test-the-mark-inside-a-group = {
-        expr =
-          (withUse {
-            options.net.host = opt ref // {
-              coerce = true;
-            };
-          }).use.refs;
-        expectedError = thrown "gen-schema: option 'net.host': `coerce' belongs on a reference field of the kind itself";
-      };
       # an option that is called `coerce' is no mark
       test-an-option-called-coerce = {
         expr =

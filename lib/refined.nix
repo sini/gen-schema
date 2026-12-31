@@ -20,16 +20,49 @@ let
     in
     if k == "a ${builtins.typeOf v}" then "" else " (${k})";
 
-  # The reference a type is or carries, through single elements only, or `null`.
-  referenceIn =
-    fuel: t:
-    if (t.refKind or null) != null then
-      t
-    else
+  # A BOUND FIELD HAS ONE JUDGE. Its option is declared twice, by the kind and by the binding, and gen-merge
+  # asks each declaration's own check of every definition unless the join is certified to carry both
+  # (`typeMergeRel.exact`). The join of two refined types does: it holds both operands' refinements
+  # (`conjoined`). It is certified where it is bound, so the kind's own declaration, which would judge a saved
+  # reference as the record it is written as, is no second reader there. Two types as written stay met.
+  # One binding for both functions: a file-level one is a thunk on every load.
+  bound = {
+    # The reference a type is or carries, through single elements only and to gen-merge's own walk bound,
+    # since a type may carry itself; or `null`.
+    referenceIn =
       let
-        e = merge.importedCarried "element" t;
+        go =
+          fuel: t:
+          if (t.refKind or null) != null then
+            t
+          else
+            let
+              e = merge.importedCarried "element" t;
+            in
+            if e == null || fuel <= 0 then null else go (fuel - 1) e;
       in
-      if e == null || fuel <= 0 then null else referenceIn (fuel - 1) e;
+      go merge.importedTypeWalkFuel;
+    certified =
+      t:
+      if t ? isBoundRef then
+        t
+        // {
+          typeMergeRel = {
+            exact = true;
+            __functor =
+              _: other:
+              let
+                answer = t.typeMergeRel other;
+              in
+              if answer ? merged && !(answer.merged.isBoundRef or false) then
+                answer // { meets = true; }
+              else
+                answer;
+          };
+        }
+      else
+        t;
+  };
 
   # A refinement is a RECORD `{ check; message; lazy? }` (Findler 2002: a predicate paired with the
   # blame it reports). `message` is not optional decoration: the first failing refinement is reported
@@ -263,11 +296,11 @@ let
         # over one base the meet IS this type, `{v:B | e} ⊓ B = {v:B | e}`: the partner is this type's own base (its
         # functor is the base's, the one value), or the base's relation joins the two to the base itself
         if f == baseType.functor || f == copied.functor then
-          result
+          bound.certified result
         else if joined == null then
           null
         else if same then
-          result
+          bound.certified result
         else
           mkRefinedType joined (map (r: r // { check = v: !(inBase v) || r.check v; }) normalized);
 
@@ -350,59 +383,7 @@ let
             # gen-merge's `mkOptionType`, whose boundary stamps it
             "__typeSelf"
           ]
-          # A reference inside what the type carries: `isBoundRef' says that there is one and whether a registry
-          # binds it, as it does on the reference itself. Where none does, the type judges its own settled
-          # value, by its merge. Spelled here, so that a base carrying no element pays no thunk.
-          // (
-            identityFields
-            // (
-              if copied ? carries.element then
-                let
-                  reference = referenceIn merge.importedTypeWalkFuel copied.carries.element;
-                in
-                if reference == null then
-                  { }
-                else if reference.isBoundRef or false then
-                  { isBoundRef = true; }
-                else
-                  let
-                    settled =
-                      at: v:
-                      if
-                        builtins.all (
-                          r:
-                          builtins.addErrorContext "gen-schema: refined: while checking the refinement \"${r.message}\"" (
-                            r.check v
-                          )
-                          || throw "gen-schema: ${at}: ${r.message}"
-                        ) normalized
-                      then
-                        v
-                      else
-                        null;
-                  in
-                  {
-                    isBoundRef = false;
-                    merge =
-                      if copied.merge ? v2 then
-                        {
-                          __functor =
-                            self: loc: defs:
-                            (self.v2 { inherit loc defs; }).value;
-                          v2 =
-                            args:
-                            let
-                              r = copied.merge.v2 args;
-                            in
-                            r // { value = settled (merge.showOption args.loc) r.value; };
-                        }
-                      else
-                        loc: defs: settled (merge.showOption loc) (copied.merge loc defs);
-                  }
-              else
-                { }
-            )
-          )
+          // identityFields
           # A copy arriving as a WITNESSED REWRITE (a met join, an `addCheck` over a gen record) would
           # publish its own `check` through that derivation, the BASE's domain with the refinements
           # unread. Its pair is replaced by one witnessed pair over this type's `verify`, which already
@@ -465,20 +446,29 @@ let
               in
               if baseReason != null then
                 baseReason
-              # What holds references is judged once, whole and settled: by the registry binding, which reads a
-              # saved reference as its member (`instance.nix`), or by `merge` below where nothing binds it. This
-              # reader cannot do it: it is also asked of one definition at a time, and of a bound field by the
-              # kind's own, unbound declaration. A single saved reference is the binding's too.
-              # An empty value or null holds no reference and is judged here.
+              # THE TYPE AS WRITTEN ANSWERS EVERY READER ITSELF. Only a type that a registry has bound leaves
+              # its judgement, to that binding: it judges the settled value once, and reads a saved reference as
+              # the member it names (`instance.nix`). An empty value and null hold none and are judged here.
               else if
-                copied ? carries.element
-                && result ? isBoundRef
-                && (builtins.isAttrs v && v != { } || builtins.isList v && v != [ ])
-                || (baseType.refKind or null) != null && v ? __reference && !(v ? id_hash)
+                result.isBoundRef or false
+                && (
+                  if (baseType.refKind or null) != null then
+                    v ? __reference && !(v ? id_hash)
+                  else
+                    builtins.isAttrs v && v != { } || builtins.isList v && v != [ ]
+                )
               then
                 null
               else
                 firstFailing 0;
+            # A container says for the reference inside it what the reference says for itself.
+            ${
+              if copied ? carries.element && bound.referenceIn copied.carries.element != null then
+                "isBoundRef"
+              else
+                null
+            } =
+              (bound.referenceIn copied.carries.element).isBoundRef or false;
             # No `check` is stated: gen-merge derives the published `check` and its witness from `verify`
             # (`exportType`, "check <- verify"), so the domain is stated once.
             __schema = {
@@ -515,7 +505,7 @@ let
           }
         );
     in
-    result;
+    bound.certified result;
 
   getRefinements = type: if type ? __schema then type.__schema.refinements else [ ];
 

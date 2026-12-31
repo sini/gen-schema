@@ -353,6 +353,32 @@ in
       expr = try (read k ''{"host":"a"}'').host;
       expected = "REFUSED";
     };
+    # In a union a bare string is no saved reference either, so it goes on to the branch that takes it as text;
+    # a record goes to the reference, whichever branch stands first
+    test-a-union-loads-text-as-text =
+      let
+        kk = type: kinds tagged type;
+        load = type: v: ((codec (kk type)).decode { host = v; }).host;
+        record = saved "host" { name = "a"; };
+      in
+      {
+        expr = [
+          (load (t.either ref t.str) "a")
+          (load (t.either (t.listOf ref) (t.listOf t.str)) [ "a" ])
+          (load (t.either ref t.str) record)
+          (load (t.either t.str ref) record)
+          (load (t.either (t.listOf ref) (t.listOf t.str)) [ record ])
+          (try (load ref "a"))
+        ];
+        expected = [
+          "a"
+          [ "a" ]
+          record
+          record
+          [ record ]
+          "REFUSED"
+        ];
+      };
     test-ordinary-references-unchanged = {
       expr = [
         (use { } k (reg k.host {
@@ -1199,34 +1225,75 @@ in
           true
         ];
       };
-    # README, "Fields with a hook": saved by the caller's own pair, with a hook or without one
-    test-a-hooked-field-has-its-own-pair =
+    # README, "Fields with a hook", over members named like each other's keys: without a hook the exact record
+    # brings each back, and with one the field stays out of the file and is asked again
+    test-a-hooked-field-in-a-file =
       let
         hk = hookedKinds tagged ref;
-        own = mkCodec {
+        swapped = reg hk.host {
+          a = {
+            name = "b";
+            tags = [ "A" ];
+          };
+          b = {
+            name = "c";
+            tags = [ "B" ];
+          };
+        };
+        exact = mkCodec {
           fields.host = {
-            encode = host: host.name;
-            decode = name: name;
+            encode = host: {
+              __reference = 1;
+              kind = "host";
+              fields = { inherit (host) name; };
+            };
+            decode = saved: saved;
           };
         } hk.use;
         excluding = mkCodec { excludeFields = [ "host" ]; } hk.use;
         half = mkCodec { fields.host.encode = host: host.name; } hk.use;
-        written = own.json.serialize { host = two.a; };
+        again =
+          codec': registry: v:
+          codec'.json.deserialize (codec'.json.serialize { host = use { } hk registry { host = v; }; });
+        next = {
+          instances = swapped;
+          coerce = _: v: swapped.${if v == "a" then "b" else "a"};
+        };
       in
       {
         expr = [
-          written
-          (use { } hk (hooked two) (own.json.deserialize written)).name
-          (use { } hk two (own.json.deserialize written)).name
-          (excluding.json.serialize { host = two.a; })
+          (use { } hk swapped (again exact swapped "a")).tags
+          (use { } hk swapped (again exact swapped "b")).tags
+          (excluding.json.serialize { host = swapped.a; })
+          (use { } hk next (again excluding next "a" // { host = "a"; })).tags
           (try (builtins.isAttrs half))
         ];
         expected = [
-          ''{"host":"a"}''
-          "b"
-          "a"
+          [ "A" ]
+          [ "B" ]
           "{}"
+          [ "B" ]
           "REFUSED"
+        ];
+      };
+    # `coerce = null' in a binding is no hook, on a marked field and on an unmarked one
+    test-a-null-hook-is-none =
+      let
+        none = {
+          instances = two;
+          coerce = null;
+        };
+      in
+      {
+        expr = [
+          (use { } k none { host = "a"; }).name
+          (use { } k none (read k (text k two.a))).name
+          (use { } (hookedKinds tagged ref) none { host = "a"; }).name
+        ];
+        expected = [
+          "a"
+          "a"
+          "a"
         ];
       };
     # `coerce = false' is the unmarked field, said aloud
@@ -1241,6 +1308,70 @@ in
         ];
         expected = [
           "a"
+          "REFUSED"
+        ];
+      };
+    # Inside a group, a submodule or a registry's own modules the mark says nothing, and nothing there is opened
+    # to look for one: a kind with no reference pays for no option it does not read
+    test-the-mark-counts-on-the-kinds-own-fields =
+      let
+        kindOf =
+          options:
+          (evalSchema { } [
+            {
+              config.schema.host = tagged;
+              config.schema.use = { inherit options; };
+            }
+          ]).use;
+        served =
+          opts: options: value:
+          try
+            (genMerge.evalModuleTree { } [
+              {
+                options.u = mkInstanceRegistry opts (kindOf options);
+                config.u.a = value;
+              }
+            ]).config.u.a.x;
+        marked = opt ref // {
+          coerce = true;
+        };
+        plain = opt t.str;
+        x = "v";
+      in
+      {
+        expr = [
+          (served { } {
+            x = plain;
+            group.a = plain;
+            group.b = throw "GROUP";
+          } { inherit x; })
+          (served { } {
+            x = plain;
+            group.host = marked;
+          } { inherit x; })
+          (served { } {
+            x = plain;
+            sub = opt (t.submodule { options.host = marked; });
+          } { inherit x; })
+          (served
+            {
+              refs.host = hooked two;
+              extraModules = [ { options.host = marked; } ];
+            }
+            {
+              x = plain;
+              host = opt ref;
+            }
+            {
+              inherit x;
+              host = "a";
+            }
+          )
+        ];
+        expected = [
+          "v"
+          "v"
+          "v"
           "REFUSED"
         ];
       };

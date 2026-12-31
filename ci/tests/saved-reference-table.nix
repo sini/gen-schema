@@ -355,6 +355,7 @@ let
         "REFUSED"
       else if
         lib.hasPrefix "checked" key
+        && !(lib.hasPrefix "checked-under" key)
         && lib.hasInfix "rejected" key
         && lib.hasSuffix " size" key
         && !(lib.hasInfix "derived " key)

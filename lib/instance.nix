@@ -380,39 +380,43 @@ let
 
       # The refinements a type states over references, asked of what they are to read: true, or the refusal of
       # the first that fails. The type left them to this binding (`refined.nix`, `verify`). Inner ones first,
-      # as `verify` asks them, and `out' is read only as far as they read it.
+      # as `verify` asks them, with a `check' added below them in its place, and `out' is read only as far as
+      # they read it. The list is made once for a type, never for a value.
       holds =
-        t: out:
+        t:
         let
-          all = ty: if ty ? __schema then all ty.__schema.baseType ++ ty.__schema.refinements else [ ];
+          all =
+            ty:
+            if ty ? __schema then
+              all ty.__schema.baseType
+              ++ (
+                if rewritten ty.__schema.baseType then
+                  [
+                    {
+                      inherit (ty.__schema.baseType) check;
+                      message = "not of type `${ty.name or "?"}': the `check' added to it rejects the value";
+                    }
+                  ]
+                else
+                  [ ]
+              )
+              ++ ty.__schema.refinements
+            else
+              [ ];
+          asked = all t;
         in
+        out:
         builtins.all (
           r:
           builtins.addErrorContext "gen-schema: refined: while checking the refinement \"${r.message}\"" (
             r.check out
           )
           || throw "gen-schema: ref field '${field}' on kind '${kind}': ${r.message}"
-        ) (all t);
+        ) asked;
 
-      # A `check' a wrapper added (`addCheck') over this step of the type. The type asks it of the record, so it
-      # is asked again of what the refinements read, where a saved reference is read and nowhere else.
-      checks =
-        t:
-        (if t ? __schema then checks t.__schema.baseType else [ ])
-        ++ (if rewritten t then [ t.check ] else [ ]);
-      unchecked =
-        t:
-        builtins.removeAttrs t [ "check" ]
-        // (
-          if t ? __schema then
-            {
-              __schema = t.__schema // {
-                baseType = unchecked t.__schema.baseType;
-              };
-            }
-          else
-            { }
-        );
+      # A `check' a wrapper added (`addCheck') over this step of the type, and not below a refinement (`holds').
+      # The type asks it of the record, so it is asked again of what the refinements read, where a saved
+      # reference is read and nowhere else.
       # A gen type says whether its `check' is still its own. A foreign one does not, so its `check' is its own
       # where the constructor states it at the same place in the source; any doubt answers yes, which only asks more.
       rewritten =
@@ -429,11 +433,9 @@ let
         );
       added =
         t: out:
-        builtins.all (
-          check:
-          check out
-          || throw "gen-schema: ref field '${field}' on kind '${kind}': not of type `${t.name or "?"}': the `check' added to it rejects the member"
-        ) (checks t);
+        !(rewritten t)
+        || t.check out
+        || throw "gen-schema: ref field '${field}' on kind '${kind}': not of type `${t.name or "?"}': the `check' added to it rejects the member";
 
       defaultCoerce =
         v:
@@ -455,67 +457,65 @@ let
         in
         if (w.holds or true) && (!(t ? __schema) || holds t member) && added t member then member else null;
 
-      # Scalar leaf: custom coerce receives the default result (lazy) and raw value.
-      # Throws if custom coerce returns a list in scalar context.
-      # A hook gets its value unread and untested. The kind declares the field `coerce = true', so the field
-      # promises what the hook answers, and a codec saves no reference of it by itself (`codec.nix').
+      # A reference on its own. Under a hook, `w.list' says that it stands in a list: the hook then receives
+      # [ defaultResult ] and answers a list (1→many expansion supported); elsewhere it receives the default
+      # result, and a list is refused. It gets both arguments unread and untested. The kind declares the field
+      # `coerce = true', so the field promises what the hook answers, and a codec saves no reference of it by
+      # itself (`codec.nix'). What only a hook needs is bound in its branch, so other fields do not pay for it.
       mkLeafCoerce =
         w: t:
-        if w == null then
-          if customCoerce != null then
-            v: v
-          else
+        if customCoerce == null then
+          if w == null then
             v: if v ? __reference && !(v ? id_hash) then load { } t v else v
-        else if customCoerce == null then
-          v: if v ? __reference && !(v ? id_hash) then load w t v else defaultCoerce v
+          else
+            v: if v ? __reference && !(v ? id_hash) then load w t v else defaultCoerce v
+        else if w == null then
+          v: v
         else
-          asked t (
-            v:
-            if settled && builtins.isAttrs v then
-              if v ? __reference && !(v ? id_hash) then bareRecord else v
-            else
-              let
-                result = customCoerce (defaultCoerce v) v;
-              in
-              if builtins.isList result then
-                throw "gen-schema: ref field '${field}' on kind '${kind}': custom coerce returned a list in scalar context (use listOf declarationOf for 1-to-many expansion)"
+          let
+            # What `derive' returned is read here as it is, and a hook is not asked about it: a saved reference
+            # would stay a bare record.
+            bareRecord = throw "gen-schema: ref field '${field}' on kind '${kind}': a saved reference, and the kind declares this field `coerce = true', so it holds what its hook answers. Return the member itself.";
+            hook =
+              if w ? list then
+                v:
+                if settled && builtins.isAttrs v then
+                  if v ? __reference && !(v ? id_hash) then [ bareRecord ] else [ v ]
+                else
+                  let
+                    result = customCoerce [ (defaultCoerce v) ] v;
+                  in
+                  if builtins.isList result then
+                    result
+                  else
+                    throw "gen-schema: ref field '${field}' on kind '${kind}': custom coerce must return a list in listOf/setOf context"
               else
-                result
-          );
+                v:
+                if settled && builtins.isAttrs v then
+                  if v ? __reference && !(v ? id_hash) then bareRecord else v
+                else
+                  let
+                    result = customCoerce (defaultCoerce v) v;
+                  in
+                  if builtins.isList result then
+                    throw "gen-schema: ref field '${field}' on kind '${kind}': custom coerce returned a list in scalar context (use listOf declarationOf for 1-to-many expansion)"
+                  else
+                    result;
+          in
+          # The type passed a saved reference by, for the binding to judge (`refined.nix', `verify'). A hook
+          # takes it as it is written, so a refinement on the reference itself is asked of that.
+          if t ? __schema then
+            v: hook (if v ? __reference && !(v ? id_hash) && holds t v then v else v)
+          else
+            hook;
 
-      # List-element leaf: custom coerce receives [ defaultResult ] and raw value.
-      # Returns a list (1→many expansion supported).
+      # A reference in a list, as the list it stands for.
       mkListCoerce =
         w: t:
         if customCoerce == null then
           v: [ (if v ? __reference && !(v ? id_hash) then load w t v else defaultCoerce v) ]
         else
-          asked t (
-            v:
-            if settled && builtins.isAttrs v then
-              if v ? __reference && !(v ? id_hash) then [ bareRecord ] else [ v ]
-            else
-              let
-                result = customCoerce [ (defaultCoerce v) ] v;
-              in
-              if builtins.isList result then
-                result
-              else
-                throw "gen-schema: ref field '${field}' on kind '${kind}': custom coerce must return a list in listOf/setOf context"
-          );
-
-      # What `derive' returned is read here as it is, and a hook is not asked about it: a saved reference would
-      # stay a bare record.
-      bareRecord = throw "gen-schema: ref field '${field}' on kind '${kind}': a saved reference, and the kind declares this field `coerce = true', so it holds what its hook answers. Return the member itself.";
-
-      # The type passed a saved reference by, for the binding to judge (`refined.nix', `verify'). A hook takes
-      # it as it is written, so a refinement on the reference itself is asked of that.
-      asked =
-        t: hook:
-        if t ? __schema then
-          v: hook (if v ? __reference && !(v ? id_hash) && holds t v then v else v)
-        else
-          hook;
+          mkLeafCoerce { list = null; } t;
 
       badShape =
         want: v:
@@ -556,10 +556,6 @@ let
         else
           _: false;
 
-      # Whether a container below this step has a refinement of its own; one on the reference is the type's.
-      refinesInside =
-        t: !(isRefLeaf t) && (t ? __schema || (elemTypeOf t != null && refinesInside (elemTypeOf t)));
-
       # THE ONE WALK over the field's type: what it does not know is refused by name, whoever walks. `w' says
       # who: `{ }' coerces, `{ holds; }' coerces what `derive' returned under a refinement, which a saved
       # reference forces when it is read, and `null' is the refinement's own reading: the value as written,
@@ -569,10 +565,10 @@ let
         w: t:
         if isRefLeaf t then
           mkLeafCoerce w t
-        else if customCoerce == null && w != null && checks t != [ ] then
+        else if customCoerce == null && w != null && rewritten t then
           let
             seen = go null t;
-            own = unchecked t;
+            own = builtins.removeAttrs t [ "check" ];
             inside = go w own;
             known = unsaved own;
           in
@@ -585,26 +581,30 @@ let
             seen = go null base;
             inside = go w base;
             known = unsaved base;
+            asks = holds t;
           in
           if customCoerce != null then
             let
-              # an inner container's refinement is asked where the outer condition reads that entry
+              refinesInside =
+                t: !(isRefLeaf t) && (t ? __schema || (elemTypeOf t != null && refinesInside (elemTypeOf t)));
+              # an inner container's refinement is asked where the outer condition reads that entry; one on the
+              # reference itself is the type's
               reads = if refinesInside base then seen else v: v;
             in
             if w == null then
-              v: if holds t (reads v) then reads v else null
+              v: if asks (reads v) then reads v else null
             else if settled then
               inside
             else
-              v: if holds t (reads v) then inside v else null
+              v: if asks (reads v) then inside v else null
           else if w == null then
-            v: if holds t (seen v) then seen v else null
+            v: if asks (seen v) then seen v else null
           else if settled then
             # What `derive' returns is judged where it holds a saved reference, when that reference is read.
             # `inside' is built for its refusal alone, so that it falls where a written value's does.
-            builtins.seq inside (v: go { holds = (w.holds or true) && holds t (seen v); } base v)
+            builtins.seq inside (v: go { holds = (w.holds or true) && asks (seen v); } base v)
           else
-            v: if holds t (if known v then v else seen v) then inside v else null
+            v: if asks (if known v then v else seen v) then inside v else null
         else
           let
             et = elemTypeOf t;
@@ -656,7 +656,7 @@ let
         w: t:
         if isRefLeaf t then
           mkListCoerce w t
-        else if t ? __schema || customCoerce == null && checks t != [ ] then
+        else if t ? __schema || customCoerce == null && rewritten t then
           let
             whole = go w t;
           in
@@ -738,6 +738,7 @@ let
             field:
             !(builtins.isAttrs refs.${field} && refs.${field} ? coerce)
             || kindOptions.${field}.coerce or false
+            || refs.${field}.coerce == null
             || throw "gen-schema: mkInstanceRegistry: refs.${field} has a `coerce' hook, and kind '${kind}' does not declare it. Write `// { coerce = true; }' on the option '${field}' of the kind: its references are then what the hook answers, and a codec does not save them by itself."
           ) (builtins.attrNames refs);
 

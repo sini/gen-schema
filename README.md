@@ -636,7 +636,7 @@ options.fleet.services = genSchema.mkInstanceRegistry {
 } config.schema.service;
 ```
 
-The mark `coerce` sits on the option record, as `identity = false` does, and is `true` or `false`. A hook on a field without `coerce = true` is refused by name, and no value is read for it; `coerce = false` says the same as leaving the mark out. It belongs on a reference field of the kind itself, and any other place is refused. Two declarations of one option, an inherited one included, must agree where they state it: a declaration that says nothing agrees with either. Like any change to an option, the mark changes the kind's identity and its instances' `id_hash`. A marked field holds what the hook answers, so a codec does not save it by itself: see [Fields with a hook](#fields-with-a-hook).
+The mark `coerce` sits on the option record, as `identity = false` does, and is `true` or `false`. A hook on a field without `coerce = true` is refused by name, and no value is read for it; `coerce = false` says the same as leaving the mark out, and `coerce = null` in a binding is no hook. It counts on a reference field of the kind itself, and on another option of the kind it is refused. Inside an option group, a submodule or a registry's `extraModules` it has no effect: no hook is bound there. Two declarations of one option, an inherited one included, must agree where they state it: a declaration that says nothing agrees with either. Like any change to an option, the mark changes the kind's identity and its instances' `id_hash`. A marked field holds what the hook answers, so a codec does not save it by itself: see [Fields with a hook](#fields-with-a-hook).
 
 `default` is a lazy thunk of the standard coercion result — only forced if you select it. In `listOf` context, `default` is a single-element list and the hook can return multiple instances (1->many expansion).
 
@@ -1645,17 +1645,34 @@ exclusions have no say here: the file holds what `allow` names.
 A field declared `coerce = true` holds what its registry's hook answers, not the member a file names. So no
 codec saves it by itself: `mkCodec` refuses the kind, by field, before it reads an instance or a file. This is
 decided by the kind, so it also holds for a registry of that kind that binds no hook. That is the price of one
-declaration for both. Give the field its own `encode` and `decode`, or exclude it:
+declaration for both. Exclude the field, or give it its own `encode` and `decode`. What the file should hold
+depends on the registry that loads it.
+
+**Loaded without a hook,** save the exact record:
 
 ```nix
 schema.service.options.host = mkOption { type = genSchema.declarationOf "host"; } // { coerce = true; };
 
 codec = genSchema.mkCodec {
   fields.host = {
-    encode = host: host.name;
-    decode = name: name;   # what the hook gets, or the plain binding, as if you had written it
+    encode = host: { __reference = 1; kind = "host"; fields = { inherit (host) name; }; };
+    decode = saved: saved;
   };
 } config.schema.service;
+```
+
+This is for a host whose `name` is its whole identity; [Saved references](#saved-references) has the pair for
+several fields. Do not save the bare name: a name is not a registry key, so where one host is named like another
+host's key, the other one loads.
+
+**Loaded with a hook,** the file must hold what the hook is to be asked. The codec sees only what it answered,
+and asking the hook about its own answer can give another member. So exclude the field, and write the value in
+the configuration that binds the hook:
+
+```nix
+codec = genSchema.mkCodec { excludeFields = [ "host" ]; } config.schema.service;
+
+fleet.services.web = codec.json.deserialize file // { host = "primary"; };
 ```
 
 If only some registries need the hook, two kinds keep the others exact.
