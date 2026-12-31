@@ -238,7 +238,14 @@ in
         apply =
           v:
           let
-            extra = builtins.attrNames (builtins.removeAttrs v [ "keys" ]);
+            # `__among' is what a registry adds to a finished member (`instance.nix'). An instance given as a
+            # definition brings it along: it is no statement about the new instance, and is dropped unread.
+            extra = builtins.attrNames (
+              builtins.removeAttrs v [
+                "keys"
+                "__among"
+              ]
+            );
           in
           if extra != [ ] then
             throw "gen-schema: `_identity' declares only `keys'; it does not declare ${

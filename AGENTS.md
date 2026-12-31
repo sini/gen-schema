@@ -400,6 +400,10 @@ those contracts.
   an instance's identity record, a `lazyAttrsOf (listOf str)` leaf closed to `keys`; `keys` names the
   identity keys explicitly. The hash takes `"_identity"` as the label of the kind's component, which
   no identity key can spell.
+  Two internal entries are not part of it. `__among`, on a finished member of a registry with a strict refinement
+  (`lib/instance.nix`, read by `lib/saved-reference.nix`), says which members share its identity; in a definition it is
+  dropped unread. `settled`, inside an instance of a registry with a deferred binding only, holds that binding's
+  evaluated options and is taken off with the registry's own step.
 
 ## Entry points by task
 

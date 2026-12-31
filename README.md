@@ -1688,16 +1688,53 @@ defaulted `addr`, saved as its bare name before and is refused now: write the pa
 names are refused on load: save them again from the original configuration, or, after checking which member is
 meant, write the record.
 
-**What a load reads, and two limits.** Loading reads the name of every member of the bound registry, and
-further identity fields only of members not yet ruled out, stopping at the first that differs. The registry
-key decides nothing.
+**What a load reads.** The registry key decides nothing: it only says where to look first. A record names the one
+member with exactly its kind, identity keys and values, and a second member with the same identity refuses the load.
 
-- A member whose name differs never blocks a load, whatever else in it is broken. A member whose name cannot
-  be read (it throws) refuses every saved reference into that registry, and so does a member of the same name
-  whose next identity field throws or is missing. Fix or remove that member. A record without `name` (keys
-  pinned without it) is matched on those keys alone.
+- Where every member can be read, a load reads the name of each, and further identity fields only of members not yet
+  ruled out, stopping at the first that differs. A member whose name differs never blocks a load, whatever else in it
+  is broken. A member whose name cannot be read (it throws) refuses every saved reference into that registry, and so
+  does a member of the same name whose next identity field throws or is missing. Fix or remove that member. A record
+  without `name` (keys pinned without it) is matched on those keys alone.
+- A registry with a strict refinement runs it when a member is read, and that check may be what asks for the
+  reference. So such a registry answers from its members before their checks: the entry whose key is the saved name
+  is read, compared in full, and says which members of its registry share its identity. Registries that refer to
+  themselves or to each other therefore load, with checks on the referring fields.
+- That answer counts for the registry that made the members, bound as it was made. One that you changed, joined with
+  another or rebuilt (`//`, `mapAttrs`, an option of type `attrsOf`) is read member by member, as above.
+
+**Known gap: a renamed member in a ring.** Under a strict refinement on the referring field, a saved reference from a
+registry into itself, or around a ring of registries, to a member whose key is not its name **ends in infinite
+recursion**, which `tryEval` does not catch:
+
+```nix
+hosts.a.peer = { __reference = 1; kind = "host"; fields.name = "n"; };  # `peer` has a strict refinement
+hosts.k.name = "n";                                                    # the key is `k`, the name `n`
+```
+
+No entry stands at `n`, so every host is read, `a` included, whose check is running. The member given by value
+(`peer = config.hosts.k`) recurses there too; the key (`peer = "k"`) serves. Give the member a key equal to its name,
+or put `lazy = true` on the refinement of the referring field.
+
+**Limits.**
+
 - A member whose required identity field is computed from the result of resolving this very reference in the
   same registry recurses uncatchably, with a deferred binding too. Declare that field independently.
+- Entries exchanged between two registries under the same keys are not seen. After
+  `refs.x = hosts // removeAttrs others [ "a" ]`, where both registries hold `a` and `b`, have a strict refinement,
+  and `others.b` is named `a`, a saved `a` loads `hosts.a` and the second one is not reported. An entry that you write
+  or change yourself, and a join that adds a key, are seen.
+- Where another declaration of a **deferred** field states an `apply`, in the kind or in `extraModules`, a saved
+  reference is refused by name: the `apply` would be given the record. Move it to an option that reads the field, or
+  write the member's key.
+
+**What a member shows.** `_identity.keys`, `_identityKeys` and `id_hash` are what to read of an instance's identity;
+they open no other member. A member of a registry with a strict refinement carries one internal entry more in
+`_identity`, the registry's answer above. It is plain data, computed when it is read. So printing or comparing such a
+member **whole**, or its whole `_identity`, reads the names of the other members before their checks: one whose name
+throws is passed over, but one whose name aborts, or is computed from that very print, stops it. And `==` between
+members of two registries can say no where only their neighbours differ: compare `id_hash`. A kind's own module that
+lists its whole `config._identity` in a registry with a deferred binding finds an internal entry there too.
 
 A registry whose refs point back at itself takes `deferred = true` (see
 [Deferred Coerce](#deferred-coerce-self-referential-registries)).

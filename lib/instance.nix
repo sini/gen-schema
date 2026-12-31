@@ -1024,7 +1024,7 @@ let
                 i
                 // {
                   _identity = i._identity // {
-                    among = among n;
+                    __among = among n;
                   };
                 }
               ) result;
@@ -1085,7 +1085,7 @@ let
         let
           out = applyPipeline instances;
         in
-        prelude.mapAttrs (name: _: out.${name}) instances;
+        saved.made (builtins.attrNames instances) (name: out.${name});
     };
 in
 {

@@ -93,6 +93,17 @@ let
       candidates want
     );
   namesOf = registry: builtins.hashString "sha256" (builtins.toJSON (builtins.attrNames registry));
+  # The members as a registry hands them out. `listToAttrs' files each under the source position of its `value', which an
+  # entry that is written into the registry, or rebuilt by `mapAttrs', does not have.
+  made =
+    names: value:
+    builtins.listToAttrs (
+      map (name: {
+        inherit name;
+        value = value name;
+      }) names
+    );
+  madePos = builtins.unsafeGetAttrPos "a" (made [ "a" ] (_: null));
 
   # The key of the one member of `registry' that a saved reference names.
   keyIn =
@@ -109,20 +120,25 @@ let
       scan = matching door registry;
       # A finished member of a registry with strict checks runs them first, and one of them may be what asks here. So the
       # entry whose key is the wanted name is read first. Where it is the member, it also says which entries of its
-      # registry hold its identity (`among'), and no other is opened to rule it out. That counts only if the registry
-      # bound here has the entries of the one that made it. Anywhere else every member is read.
+      # registry hold its identity (`__among'), and no other is opened to rule it out. That counts only for the registry
+      # that made it: the bound one has the same keys, and each entry stands where a registry puts it (`made').
+      # Anywhere else every member is read.
+      asMade =
+        madePos != null
+        && builtins.all (k: builtins.unsafeGetAttrPos k registry == madePos) (builtins.attrNames registry);
       find =
         want:
         let
           asked = builtins.tryEval (
             let
               c = registry.${want.name} or { };
-              among = c._identity.among or null;
+              among = c._identity.__among or null;
             in
             if
               builtins.isString (want.name or null)
               && among != null
               && among.names == names
+              && asMade
               && identityOf c == want
               && among.same != null
             then
@@ -294,6 +310,7 @@ rec {
     isMarked
     bare
     identityOf
+    made
     matching
     namesOf
     keyIn

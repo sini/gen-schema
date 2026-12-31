@@ -7163,6 +7163,38 @@ in
   # SAVED REFERENCES: which refusal, and the two limits that are not refusals.
   flake.testsError.saved-references =
     let
+      # one registry whose refined field `x' refers to its own members
+      ringed =
+        {
+          refs ? r: r,
+          extraModules ? [ ],
+        }:
+        members:
+        (genMerge.evalModuleTree { } [
+          (
+            { config, ... }:
+            {
+              options.r =
+                mkInstanceRegistry
+                  {
+                    inherit extraModules;
+                    refs.x = refs config.r;
+                  }
+                  (evalSchema { } [
+                    {
+                      config.schema.host.options.x = genMerge.mkOption {
+                        type = genSchema.refined (t.nullOr (genSchema.declarationOf "host")) {
+                          check = _: true;
+                          message = "yes";
+                        };
+                        default = null;
+                      };
+                    }
+                  ]).host;
+              config.r = members config.r;
+            }
+          )
+        ]).config.r;
       t = genMerge.types;
       opt = type: genMerge.mkOption { inherit type; };
       ref = genSchema.declarationOf "host";
@@ -7618,6 +7650,83 @@ in
       # resolves from a saved record. The control writes the reference as a key.
       test-a-name-computed-from-a-loaded-reference-aborts = {
         expr = (peered (r: loadPeer // { c.name = "${r.a.peer.name}-x"; })).a.peer.name;
+        expectedError = {
+          type = "EvalError";
+          msg = "infinite recursion encountered";
+        };
+      };
+      # KNOWN GAP, no refusal: a member whose key is not its name, in a registry whose strict check asks for it. No
+      # entry stands at the name, so every member is read, the one under its check included. The member given by value
+      # recurses on ceed63cb too, and a key serves; `lazy = true' on the refinement is the way out, and serves.
+      test-a-renamed-member-under-a-strict-check-recurses = {
+        expr =
+          (ringed { } (_: {
+            a.x = saved "host" { name = "n"; };
+            k.name = "n";
+          })).a.x.name;
+        expectedError = {
+          type = "EvalError";
+          msg = "infinite recursion encountered";
+        };
+      };
+      test-a-renamed-member-given-by-value-recurses = {
+        expr =
+          (ringed { } (r: {
+            a.x = r.k;
+            k.name = "n";
+          })).a.x.name;
+        expectedError = {
+          type = "EvalError";
+          msg = "infinite recursion encountered";
+        };
+      };
+      test-a-second-member-in-a-ring-is-refused = {
+        expr =
+          (ringed { } (_: {
+            a.x = saved "host" { name = "b"; };
+            b = { };
+            z.name = "b";
+          })).a.x.name;
+        expectedError = thrown "gen-schema: ref field 'x' on kind 'host': the saved reference to host (fields name) matches 2 entries (b, z).";
+      };
+      # Another declaration of a deferred field states an `apply', of the kind or in `extraModules'.
+      test-a-saved-reference-under-another-apply = {
+        expr =
+          (ringed
+            {
+              refs = r: {
+                instances = r;
+                deferred = true;
+              };
+              extraModules = [ (_: { options.x = genMerge.mkOption { apply = v: v; }; }) ];
+            }
+            (_: {
+              a.x = saved "host" { name = "b"; };
+              b = { };
+            })
+          ).a.x.name;
+        expectedError = thrown "gen-schema: ref field 'x' on kind 'host': a saved reference, and another declaration of this deferred field states an `apply', which would be given the record. Move that `apply' to an option that reads this one, or write the member's key.";
+      };
+      # LISTED: printing a member of a registry with a strict check reads its siblings' names, before their checks.
+      test-a-print-beside-a-name-that-aborts = {
+        expr =
+          builtins.toJSON
+            (ringed { } (_: {
+              a = { };
+              z.name = { }.missing;
+            })).a;
+        expectedError = {
+          type = "EvalError";
+          msg = "attribute 'missing' missing";
+        };
+      };
+      test-a-print-that-a-siblings-name-is-computed-from = {
+        expr =
+          builtins.toJSON
+            (ringed { } (r: {
+              a = { };
+              z.name = builtins.toJSON r.a;
+            })).a;
         expectedError = {
           type = "EvalError";
           msg = "infinite recursion encountered";
