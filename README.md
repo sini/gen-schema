@@ -1698,14 +1698,14 @@ member with exactly its kind, identity keys and values, and a second member with
   without `name` (keys pinned without it) is matched on those keys alone.
 - A registry with a strict refinement runs it when a member is read, and that check may be what asks for the
   reference. So such a registry answers from its members before their checks: the entry whose key is the saved name
-  is read, compared in full, and says which members of its registry share its identity. Registries that refer to
-  themselves or to each other therefore load, with checks on the referring fields.
+  is read first and passes the question on, and the answer compares the saved values with every member in full.
+  Registries that refer to themselves or to each other therefore load, with checks on the referring fields.
 - That answer counts for the registry that made the members, bound as it was made. One that you changed, joined with
   another or rebuilt (`//`, `mapAttrs`, an option of type `attrsOf`) is read member by member, as above.
 
 **Known gap: a renamed member in a ring.** Under a strict refinement on the referring field, a saved reference from a
 registry into itself, or around a ring of registries, to a member whose key is not its name **ends in infinite
-recursion**, which `tryEval` does not catch:
+recursion** where no entry has that name as its key, which `tryEval` does not catch:
 
 ```nix
 hosts.a.peer = { __reference = 1; kind = "host"; fields.name = "n"; };  # `peer` has a strict refinement
@@ -1717,13 +1717,16 @@ No entry stands at `n`, so every host is read, `a` included, whose check is runn
 or put `lazy = true` on the refinement of the referring field.
 
 **Known fault: one ambiguity is not seen yet.** Two members with one identity must refuse the load. Where an entry of
-one registry stands in for the entry of another under the same key, both registries have a strict refinement, and both
-entries are as their registries made them, the second member is missed and the load answers in silence:
+one made registry stands in for the entry of another under the same key, and the registry of the entry that the saved
+name finds has a strict refinement, the second member is missed and the load answers in silence. The other registry
+needs no refinement for that:
 
 ```nix
-# `hosts` and `others` both hold `a` and `b`, and `others.b` is named `a`
+# `hosts` has a strict refinement; `hosts` and `others` both hold `a` and `b`, and `others.b` is named `a`
 refs.peer = hosts // removeAttrs others [ "a" ];  # a saved `a` loads `hosts.a`; it should be refused
-refs.peer = hosts;                                # bind the made registry itself: judged whole
+
+refs.peer = hosts;                                # bind the made registry itself, or
+refs.peer = builtins.mapAttrs (_: h: h) (hosts // removeAttrs others [ "a" ]);  # rebuild the union: judged whole
 ```
 
 This is a fault and not a rule to rely on. A union that adds a key, and an entry that you write or change yourself, are
@@ -1737,13 +1740,13 @@ judged whole, and a second member in them is refused.
   reference is refused by name: the `apply` would be given the record. Move it to an option that reads the field, or
   write the member's key.
 
-**What a member shows.** `_identity.keys`, `_identityKeys` and `id_hash` are what to read of an instance's identity;
-they open no other member. A member of a registry with a strict refinement carries one internal entry more in
-`_identity`, the registry's answer above. It is plain data, computed when it is read. So printing or comparing such a
-member **whole**, or its whole `_identity`, reads the names of the other members before their checks: one whose name
-throws is passed over, but one whose name aborts, or is computed from that very print, stops it. And `==` between
-members of two registries can say no where only their neighbours differ: compare `id_hash`. A kind's own module that
-lists its whole `config._identity` in a registry with a deferred binding finds an internal entry there too.
+**What a member shows.** `_identity.keys`, `_identityKeys` and `id_hash` are what to read of an instance's identity. A
+member of a registry with a strict refinement carries one internal entry more in `_identity`, the registry's answer
+above, which `builtins.toJSON` prints as an empty text. Printing, forcing or comparing a member reads nothing through
+it. Within one registry a member equals itself in every form: finished, through a reference, or as `derive` is given
+it. **Between two registries with a strict refinement `==` says no, also where the members are alike,** and also between
+two evaluations of one registry: compare `id_hash`. A kind's own module that lists its whole `config._identity` in a
+registry with a deferred binding finds an internal entry there too, printed the same way.
 
 A registry whose refs point back at itself takes `deferred = true` (see
 [Deferred Coerce](#deferred-coerce-self-referential-registries)).

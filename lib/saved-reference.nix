@@ -32,8 +32,15 @@ let
         value = c.${name};
       }) (keysOf c)
     );
-  # The keys of the members of `registry' that hold exactly the identity `want', a set of identity keys and values.
-  matching =
+  # A field the member declares identity over and does not carry is refused by `id_hash`.
+  readIn =
+    door: registry: k: f:
+    registry.${k}.${f} or (builtins.seq registry.${k}.id_hash (
+      throw "${door}: registry member '${k}' declares an identity it does not carry"
+    ));
+  # The keys of the members of `registry' filed where the identity `want' is, a set of identity keys and values. Every
+  # member that holds exactly `want' is among them.
+  filing =
     door: registry:
     let
       fileAs =
@@ -45,12 +52,7 @@ let
       # key set, then by one identity value at a time, each step a lazy index inside the one before:
       # a member is read no further than the first step at which it differs, and a reference costs no
       # scan. Indexes are built at the first saved reference.
-      # A field the member declares identity over and does not carry is refused by `id_hash`.
-      read =
-        k: f:
-        registry.${k}.${f} or (builtins.seq registry.${k}.id_hash (
-          throw "${door}: registry member '${k}' declares an identity it does not carry"
-        ));
+      read = readIn door registry;
       fileBy =
         value: ks: builtins.groupBy (k: fileAs (value k)) (builtins.filter (k: primitive (value k)) ks);
       narrow =
@@ -87,23 +89,63 @@ let
           at: f: if at == [ ] then [ ] else at.${fileAs want.${f}} or [ ]
         ) (shapes.${builtins.toJSON names} or [ ]) (builtins.filter (f: f != "name") names);
     in
-    # `==' decides: an int is filed with the float it equals, and unequal numbers can share it
+    candidates;
+  # The keys of the members that hold exactly `want'. `==' decides, on the wanted values and each member's own: an int is
+  # filed with the float it equals, and unequal numbers can share it.
+  matching =
+    door: registry:
+    let
+      file = filing door registry;
+      value = readIn door registry;
+    in
     want:
-    builtins.filter (k: builtins.all (f: read k f == want.${f}) (builtins.attrNames want)) (
-      candidates want
-    );
+    builtins.filter (k: builtins.all (f: value k f == want.${f}) (builtins.attrNames want)) (file want);
   namesOf = registry: builtins.hashString "sha256" (builtins.toJSON (builtins.attrNames registry));
   # The members as a registry hands them out. `listToAttrs' files each under the source position of its `value', which an
   # entry that is written into the registry, or rebuilt by `mapAttrs', does not have.
   made =
-    names: value:
+    names: members:
     builtins.listToAttrs (
       map (name: {
         inherit name;
-        value = value name;
+        value = members.${name};
       }) names
     );
-  madePos = builtins.unsafeGetAttrPos "a" (made [ "a" ] (_: null));
+  madePos = builtins.unsafeGetAttrPos "a" (made [ "a" ] { a = null; });
+
+  # `builtins.toJSON' prints a set with a `__toString' as its answer. One value for all.
+  unprinted = _: "";
+  # WHAT A REGISTRY SAYS OF ITS MEMBERS' IDENTITIES, one value that each of them carries, from the members before their
+  # checks: `names', of which entries it speaks, and `matching', the keys of those that hold a wanted identity. It is
+  # behind a function, so that printing, comparing or forcing a member whole asks nothing: one registry's value equals
+  # itself, and `derive' may do all of that to the members it is given.
+  amongOf =
+    kind: members:
+    let
+      answer = {
+        names = namesOf members;
+        matching = matching "gen-schema: registry of kind '${kind}'" members;
+      };
+    in
+    {
+      __toString = unprinted;
+      __functor = _: _: answer;
+    };
+  # What is laid over a member brings no such answer from another registry: the member keeps its own, or has none.
+  ownAmong =
+    own: patch:
+    if patch ? _identity then
+      patch
+      // {
+        _identity =
+          if builtins.isAttrs patch._identity then
+            builtins.removeAttrs patch._identity [ "__among" ]
+            // builtins.intersectAttrs { __among = null; } own._identity
+          else
+            patch._identity;
+      }
+    else
+      patch;
 
   # The key of the one member of `registry' that a saved reference names.
   keyIn =
@@ -119,10 +161,10 @@ let
       names = namesOf registry;
       scan = matching door registry;
       # A finished member of a registry with strict checks runs them first, and one of them may be what asks here. So the
-      # entry whose key is the wanted name is read first. Where it is the member, it also says which entries of its
-      # registry hold its identity (`__among'), and no other is opened to rule it out. That counts only for the registry
-      # that made it: the bound one has the same keys, and each entry stands where a registry puts it (`made').
-      # Anywhere else every member is read.
+      # entry whose key is the wanted name is read first, for what its registry says (`__among'), and no other is opened to
+      # rule it out. The key is no more than where to ask: the answer is over every member, compared in full. It counts
+      # only for the registry that gave it: the bound one has the same keys, and each entry stands where a registry puts
+      # it (`made'). Anywhere else every member is read, and so where a name cannot be, for the refusal that says which.
       asMade =
         madePos != null
         && builtins.all (k: builtins.unsafeGetAttrPos k registry == madePos) (builtins.attrNames registry);
@@ -132,22 +174,17 @@ let
           asked = builtins.tryEval (
             let
               c = registry.${want.name} or { };
-              among = c._identity.__among or null;
+              among = c._identity.__among null;
             in
             if
-              builtins.isString (want.name or null)
-              && among != null
-              && among.names == names
-              && asMade
-              && identityOf c == want
-              && among.same != null
+              builtins.isString (want.name or null) && c ? _identity.__among && among.names == names && asMade
             then
-              among.same
+              among.matching want
             else
-              [ ]
+              null
           );
         in
-        if asked.success && asked.value != [ ] then asked.value else scan want;
+        if asked.success && asked.value != null then asked.value else scan want;
       stored =
         v:
         if
@@ -326,10 +363,10 @@ rec {
   inherit
     isMarked
     bare
-    identityOf
+    amongOf
+    ownAmong
     made
-    matching
-    namesOf
+    unprinted
     keyIn
     marked
     asksNothing

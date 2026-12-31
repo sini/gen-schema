@@ -7730,31 +7730,6 @@ in
           msg = "the option `r.a.x' is used but";
         };
       };
-      # LISTED: printing a member of a registry with a strict check reads its siblings' names, before their checks.
-      test-a-print-beside-a-name-that-aborts = {
-        expr =
-          builtins.toJSON
-            (ringed { } (_: {
-              a = { };
-              z.name = { }.missing;
-            })).a;
-        expectedError = {
-          type = "EvalError";
-          msg = "attribute 'missing' missing";
-        };
-      };
-      test-a-print-that-a-siblings-name-is-computed-from = {
-        expr =
-          builtins.toJSON
-            (ringed { } (r: {
-              a = { };
-              z.name = builtins.toJSON r.a;
-            })).a;
-        expectedError = {
-          type = "EvalError";
-          msg = "infinite recursion encountered";
-        };
-      };
       # only a field the load needs recurses: this one belongs to a member of another name
       test-another-members-field-computed-from-the-reference-serves = {
         expr =

@@ -736,6 +736,29 @@ let
       )
     ) (everyWay "b" // { saved = "REFUSED"; });
   };
+  # An entry stands at the saved name, and another member is meant: its registry says which, in a ring too. By value
+  # ceed63cb recurses here.
+  inARing = {
+    swapped = cell (
+      form:
+      show
+        (own (at "type") form (_: {
+          a.name = "b";
+          b.name = "a";
+          c.x = refer form "host" null "b" "a";
+        })).c.x
+    ) { saved = "a"; };
+    missing = cell (
+      form:
+      attempt (
+        show
+          (own (at "type") form (_: {
+            a.x = refer form "host" null "b" "b";
+            b.name = "c";
+          })).a.x
+      )
+    ) { saved = "REFUSED"; };
+  };
   # the way out of the ring for a key that is not the name: the check is `lazy'
   wayOut = {
     renamed =
@@ -847,6 +870,14 @@ let
           tag = "O";
         };
       };
+      # the other registry needs no check for the gap below
+      unchecked = hosts engine false { } {
+        a = { };
+        b = {
+          name = "a";
+          tag = "U";
+        };
+      };
       edited = A.b // {
         name = "a";
       };
@@ -870,6 +901,8 @@ let
         union = A // Z;
         union-mapped = builtins.mapAttrs (_: m: m) (A // Z);
         union-through-raw = through t.raw (A // Z);
+        # the way the README gives to write an exchange, too
+        exchange-rebuilt = builtins.mapAttrs (_: m: m) (A // removeAttrs O [ "a" ]);
         union-through-nixpkgs = through (n.lazyAttrsOf n.raw) (A // Z);
         written = A // {
           b = edited;
@@ -897,6 +930,7 @@ let
         lib.mapAttrs' (name: lib.nameValuePair "known-gap-cross-maker-same-key-ambiguity-qb4xg-${name}")
           {
             by-union = A // removeAttrs O [ "a" ];
+            by-union-with-an-unchecked-one = A // removeAttrs unchecked [ "a" ];
             by-intersection = A // builtins.intersectAttrs { b = null; } O;
             removed-and-put-back = removeAttrs A [ "b" ] // removeAttrs O [ "a" ];
           };
@@ -1109,22 +1143,13 @@ let
         deferred = true;
       };
 
-  # WHAT AN INSTANCE SHOWS. Under a strict check it carries which members of its registry share its identity, as data
-  # that nobody computes until it is read. Without one it is what it always was.
+  # WHAT AN INSTANCE SHOWS. Under a strict check it carries what its registry says of its members' identities, one value
+  # for the registry. Printing, forcing or comparing a member whole asks nothing of it, so no sibling is read. Without a
+  # strict check it is what it always was.
   shown =
     let
-      unreadable =
-        strict:
-        hosts "gen" strict { } {
-          a = { };
-          z.name = { }.missing;
-        };
-      thrown = hosts "gen" true { } {
-        a = { };
-        z.name = throw "NAME";
-      };
-      plain = members: hosts "gen" false { } members;
-      strict = members: hosts "gen" true { } members;
+      plain = hosts "gen" false { };
+      strict = hosts "gen" true { };
       few = {
         a = { };
         b = { };
@@ -1132,64 +1157,472 @@ let
       more = few // {
         c = { };
       };
+      # a sibling whose name aborts, and one whose name is computed from the print of the member itself
+      abrupt = strict {
+        a = { };
+        z.name = { }.missing;
+      };
+      knot = strict {
+        a = { };
+        z.name = builtins.toJSON knot.a;
+      };
+      # what `derive' may do with the members it is given, before it answers
+      deriving =
+        ask:
+        (hosts "gen" true { derive = is: if ask is then { a.tag = "yes"; } else { a.tag = "no"; }; } few)
+        .a.tag;
+      row = expr: expected: { inherit expr expected; };
     in
     {
-      unchecked-prints-as-before = {
-        expr = builtins.toJSON (unreadable false).a._identity;
-        expected = ''{"keys":[]}'';
+      unchecked-prints-as-before = row (builtins.toJSON (plain more).a._identity) ''{"keys":[]}'';
+      unchecked-compares-as-before = row ((plain few).a == (plain more).a) true;
+      checked-lists-one-more = row (builtins.attrNames (strict few).a._identity) [
+        "__among"
+        "keys"
+      ];
+      checked-prints-an-empty-text-for-it = row (builtins.toJSON (strict few).a._identity) ''{"__among":"","keys":[]}'';
+      checked-keys-open-no-sibling =
+        row
+          [
+            abrupt.a._identity.keys
+            abrupt.a._identityKeys
+            abrupt.a.name
+            (abrupt.a.id_hash == (strict few).a.id_hash)
+          ]
+          [
+            [ ]
+            [ "name" ]
+            "a"
+            true
+          ];
+      checked-whole-reads-no-sibling =
+        row
+          [
+            (builtins.fromJSON (builtins.toJSON abrupt.a)).name
+            (builtins.deepSeq abrupt.a "deep")
+            (builtins.isString (builtins.toXML abrupt.a))
+            (builtins.isString (lib.generators.toPretty { } abrupt.a))
+            (abrupt.a == abrupt.a)
+            (abrupt.a == abrupt.b or null)
+          ]
+          [ "a" "deep" true true true false ];
+      a-name-computed-from-that-print = row (builtins.fromJSON (builtins.toJSON knot.a)).name "a";
+      derive-prints = row (deriving (is: builtins.stringLength (builtins.toJSON is.a) > 3)) "yes";
+      derive-forces = row (deriving (is: builtins.deepSeq is.a true)) "yes";
+      derive-compares = row (deriving (is: is.a == is.b)) "no";
+      derive-searches = row (deriving (
+        is:
+        builtins.elem is.a [
+          is.b
+          is.a
+        ]
+      )) "yes";
+      # LISTED: members of two registries under a strict check do not compare equal; the id is what compares
+      checked-compares-by-id-across-registries =
+        row
+          [
+            ((strict few).a == (strict few).a)
+            ((strict few).a.id_hash == (strict more).a.id_hash)
+          ]
+          [ false true ];
+      # what a kind's own module sees of its record in a deferred registry prints too
+      inside-prints =
+        row (deferred { options = inside (c: builtins.toJSON c._identity); } "key" chain).a.chosen
+          ''{"keys":[],"settled":""}'';
+      inside-forces =
+        row (deferred { options = inside (c: builtins.deepSeq c._identity "deep"); } "key" chain).a.chosen
+          "deep";
+    };
+
+  # ONE MEMBER IN EVERY FORM that somebody can hold: finished, through a reference, through a list, read from inside, and
+  # as `derive' or `deriveEither' was given it. In one registry they are all equal, as on ceed63cb.
+  equal =
+    let
+      anything = mkOption {
+        type = t.raw;
+        default = null;
+        identity = false;
       };
-      unchecked-compares-as-before = {
-        expr = (plain few).a == (plain more).a;
-        expected = true;
+      # `a' refers to `b', twice, and `derive' hands `b' on
+      registry =
+        engine: who: strict: way: form:
+        (engines.${engine} [
+          (
+            { config, ... }:
+            let
+              binding =
+                {
+                  direct = config.r;
+                  deferred = {
+                    instances = config.r;
+                    deferred = true;
+                  };
+                  hooked = {
+                    instances = config.r;
+                    deferred = true;
+                    coerce =
+                      members: _: v:
+                      if v == null then null else members.${v.name or v};
+                  };
+                }
+                .${who};
+              # a hook asks for what it can read: a key or a member
+              to = refer (if who == "hooked" && form == "saved" then "key" else form) "host" config.r "b" "b";
+              hand = is: {
+                a.top = [
+                  is.b
+                  is.a.x
+                ];
+              };
+            in
+            {
+              options.r =
+                mkInstanceRegistry
+                  (
+                    {
+                      refs = {
+                        x = binding;
+                        xs = if who == "hooked" then removeAttrs binding [ "coerce" ] else binding;
+                      };
+                      extraModules = [
+                        (
+                          { config, ... }:
+                          {
+                            seen = [
+                              config.x
+                              config.xs
+                            ];
+                          }
+                        )
+                      ];
+                    }
+                    // (if strict then { refinements.tag = [ yes ]; } else { })
+                    // {
+                      nothing = { };
+                      derive.derive = hand;
+                      either.deriveEither.derive = is: { right = hand is; };
+                    }
+                    .${way}
+                  )
+                  (evalSchema { } [
+                    {
+                      config.schema.host.options = {
+                        x =
+                          mkOption {
+                            type = one;
+                            default = null;
+                          }
+                          // (if who == "hooked" then { coerce = true; } else { });
+                        xs = mkOption {
+                          type = t.listOf ref;
+                          default = [ ];
+                        };
+                        tag = note;
+                        top = anything;
+                        seen = anything;
+                      };
+                    }
+                  ]).host;
+              config.r = {
+                a = {
+                  x = to;
+                  xs = [ (refer form "host" config.r "b" "b") ];
+                };
+                b = { };
+              };
+            }
+          )
+        ]).config.r;
+      # the pairs that are not equal, by `==' or by `elem'
+      unequal =
+        engine: who: strict: way: form:
+        let
+          r = registry engine who strict way form;
+          held = lib.filterAttrs (_: v: builtins.isAttrs v) (
+            {
+              finished = r.b;
+              reference = r.a.x;
+              listed = builtins.head r.a.xs;
+              inside = builtins.head r.a.seen;
+              inside-listed = builtins.head (builtins.elemAt r.a.seen 1);
+            }
+            // (
+              if way == "nothing" then
+                { }
+              else
+                {
+                  given-to-derive = builtins.head r.a.top;
+                  reference-in-derive = builtins.elemAt r.a.top 1;
+                }
+            )
+          );
+          names = builtins.attrNames held;
+        in
+        builtins.concatMap (
+          m:
+          map (n: "${m} ${n}") (
+            builtins.filter (n: !(held.${m} == held.${n} && builtins.elem held.${m} [ held.${n} ])) names
+          )
+        ) names;
+      each = f: names: lib.concatMapAttrs f (lib.genAttrs names (n: n));
+    in
+    each
+      (
+        engine: _:
+        each
+          (
+            who: _:
+            each
+              (
+                way: _:
+                lib.concatMapAttrs
+                  (strictness: strict: {
+                    "${engine}-${who}-${way}-${strictness}" = cell (unequal engine who strict way) (everyWay [ ]);
+                  })
+                  {
+                    strict = true;
+                    unchecked = false;
+                  }
+              )
+              [
+                "nothing"
+                "derive"
+                "either"
+              ]
+          )
+          [
+            "direct"
+            "deferred"
+            "hooked"
+          ]
+      )
+      [
+        "gen"
+        "nixpkgs"
+      ]
+    // {
+      # on a tree, whose root refers to nothing
+      children =
+        cell
+          (
+            form:
+            let
+              r = deferred { type = asked one; } form (to: {
+                root = { };
+                l.x = to "root";
+                m.x = to "root";
+                n.x = to "l";
+              });
+            in
+            [
+              (builtins.attrNames (lib.filterAttrs (_: h: h.x == r.root) r))
+              (builtins.length (
+                lib.unique [
+                  r.l.x
+                  r.m.x
+                  r.root
+                ]
+              ))
+            ]
+          )
+          (everyWay [
+            [
+              "l"
+              "m"
+            ]
+            1
+          ]);
+    };
+
+  # NUMBERS that `==' takes for one another: 2^53 and 2^53 + 1 are two integers, and a float that a file holds equals both.
+  # The members filed where the first entry is are compared with what was saved, each of them.
+  numbers =
+    let
+      low = 9007199254740992;
+      high = low + 1;
+      float = builtins.fromJSON "9007199254740992.0";
+      kinds = evalSchema { } [
+        {
+          config.schema = {
+            host.options = {
+              tag = note;
+              n = mkOption { type = t.int; };
+            };
+            user.options.x = mkOption { type = declarationOf "host"; };
+          };
+        }
+      ];
+      member = tag: n: {
+        name = "a";
+        inherit tag n;
       };
-      checked-lists-one-more = {
-        expr = builtins.attrNames (strict few).a._identity;
+      go =
+        members: n:
+        map
+          (
+            strict:
+            attempt
+              (evalModuleTree { } [
+                (
+                  { config, ... }:
+                  {
+                    options.r = mkInstanceRegistry (if strict then { refinements.tag = [ yes ]; } else { }) kinds.host;
+                    options.u = mkInstanceRegistry { refs.x = config.r; } kinds.user;
+                    config.r = members;
+                    config.u.m.x = {
+                      __reference = 1;
+                      kind = "host";
+                      fields = {
+                        name = "a";
+                        inherit n;
+                      };
+                    };
+                  }
+                )
+              ]).config.u.m.x.tag
+          )
+          [
+            true
+            false
+          ];
+      both = {
+        a = member "low" low;
+        b = member "high" high;
+      };
+      turned = {
+        a = member "high" high;
+        b = member "low" low;
+      };
+      twice = expr: v: {
+        inherit expr;
         expected = [
-          "__among"
-          "keys"
+          v
+          v
         ];
       };
-      checked-prints = {
-        expr = (builtins.fromJSON (builtins.toJSON (strict few).a)).name;
-        expected = "a";
+    in
+    {
+      a-float-over-both = twice (go both float) "REFUSED";
+      a-float-over-both-turned = twice (go turned float) "REFUSED";
+      the-lower = twice (go both low) "low";
+      the-higher = twice (go both high) "high";
+      the-higher-turned = twice (go turned high) "high";
+      a-float-over-one = twice (go { inherit (both) a; } float) "low";
+      a-float-over-the-higher-alone = twice (go { a = both.b; } float) "high";
+    };
+
+  # WHAT IS LAID OVER A MEMBER brings no answer from another registry. `mine' holds two members named `a'.
+  laid =
+    let
+      foreign = hosts "gen" true { } {
+        a.tag = "Oa";
+        b.name = "other";
       };
-      # `keys', the id and the name open no sibling, not even one whose name aborts
-      checked-keys-open-no-sibling = {
+      mine = {
+        a.tag = "Ma";
+        b = {
+          name = "a";
+          tag = "Mb";
+        };
+      };
+      failing = evalSchema { } [
+        {
+          config.schema = {
+            host = {
+              options.tag = note;
+              validators = [
+                {
+                  name = "never";
+                  pred = { tag, ... }: tag != "bad";
+                  message = "never";
+                }
+              ];
+            };
+            user.options.x = mkOption { type = declarationOf "host"; };
+          };
+        }
+      ];
+      after = strict: options: loaded "gen" "saved" (hosts "gen" strict options mine) "a" "a";
+      refused = expr: {
+        inherit expr;
+        expected = "REFUSED";
+      };
+      record = {
+        a = { inherit (foreign.a) _identity; };
+      };
+    in
+    {
+      derive-a-member = refused (after false { derive = _: { inherit (foreign) a; }; });
+      derive-its-record = refused (after false { derive = _: record; });
+      derive-either = refused (after false { deriveEither.derive = _: { right = record; }; });
+      # `derive' breaks a validator, and what mends that is laid over last
+      second-recovery = refused (
+        attempt
+          (evalModuleTree { } [
+            (
+              { config, ... }:
+              {
+                options.r = mkInstanceRegistry {
+                  deriveEither = {
+                    derive = _: { right.a.tag = "bad"; };
+                    onError = failures: if failures == null then { } else record;
+                  };
+                } failing.host;
+                options.u = mkInstanceRegistry { refs.x = config.r; } failing.user;
+                config.r = mine;
+                config.u.m.x = refer "saved" "host" null "a" "a";
+              }
+            )
+          ]).config.u.m.x.tag
+      );
+      derive-under-a-check = refused (after true { derive = _: { inherit (foreign) a; }; });
+      recovery = refused (
+        attempt
+          (evalModuleTree { } [
+            (
+              { config, ... }:
+              {
+                options.r = mkInstanceRegistry {
+                  deriveEither = {
+                    derive = _: { right = { }; };
+                    onError = _: record;
+                  };
+                } failing.host;
+                options.u = mkInstanceRegistry { refs.x = config.r; } failing.user;
+                config.r = mine // {
+                  b = {
+                    name = "a";
+                    tag = "bad";
+                  };
+                };
+                config.u.m.x = refer "saved" "host" null "a" "a";
+              }
+            )
+          ]).config.u.m.x.tag
+      );
+      shows-none-without-a-check = {
+        expr = builtins.attrNames (hosts "gen" false { derive = _: record; } mine).a._identity;
+        expected = [ "keys" ];
+      };
+      a-record-nobody-reads-stays-unread = {
+        expr =
+          map (strict: (hosts "gen" strict { derive = _: { a._identity = throw "UNREAD"; }; } mine).a.tag)
+            [
+              true
+              false
+            ];
+        expected = [
+          "Ma"
+          "Ma"
+        ];
+      };
+      keeps-its-own-under-one = {
         expr =
           let
-            inherit (unreadable true) a;
+            r = hosts "gen" true { derive = _: record; } mine;
           in
-          [
-            a._identity.keys
-            a._identityKeys
-            a.name
-            (a.id_hash == (strict few).a.id_hash)
-          ];
-        expected = [
-          [ ]
-          [ "name" ]
-          "a"
-          true
-        ];
-      };
-      checked-prints-beside-a-name-that-throws = {
-        expr = (builtins.fromJSON (builtins.toJSON thrown.a)).name;
-        expected = "a";
-      };
-      checked-compares-in-one-kind-of-registry = {
-        expr = (strict few).a == (strict few).a;
+          r.a._identity == r.b._identity;
         expected = true;
-      };
-      # two registries of other members: the id is what compares
-      checked-compares-by-id = {
-        expr = [
-          ((strict few).a == (strict more).a)
-          ((strict few).a.id_hash == (strict more).a.id_hash)
-        ];
-        expected = [
-          false
-          true
-        ];
       };
     };
 in
@@ -1200,9 +1633,13 @@ in
     // named "apply" applyCells
     // named "lookup" (lookup // checked)
     // named "way-out" wayOut
+    // named "in-a-ring" inARing
     // named "order" orders
     // named "loaded-once" onlyOnce
     // named "bound" bound
     // named "identity" promised
-    // named "shown" shown;
+    // named "shown" shown
+    // named "equal" equal
+    // named "number" numbers
+    // named "laid" laid;
 }

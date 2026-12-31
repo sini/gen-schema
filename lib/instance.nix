@@ -253,7 +253,14 @@ let
       options = m.options // {
         _identity = _identity // {
           apply =
-            v: _identity.apply v // { settled = _: builtins.mapAttrs (field: _: options.${field}) later; };
+            v:
+            _identity.apply v
+            // {
+              settled = {
+                __toString = saved.unprinted;
+                __functor = _: _: builtins.mapAttrs (field: _: options.${field}) later;
+              };
+            };
         };
       };
     };
@@ -759,7 +766,7 @@ let
           # Runs BEFORE validators so validators see resolved instances, not raw strings.
           coerced =
             if refResult.deferredCoerce == { } then
-              instances
+              entries
             else
               let
                 deferredFields = builtins.attrNames refResult.deferredCoerce;
@@ -806,10 +813,22 @@ let
               held = saved.held member binding.bare binding.plain;
             }
           ) refResult.deferredCoerce;
-          # The raw registry that a deferred binding resolves in: a saved reference in it is its member too.
+          # The raw registry that a deferred binding resolves in: a saved reference in it is its member too. Every form of
+          # a member is made from these, so each carries the same `__among' and one member equals itself in all of them.
           entries =
             if refResult.settledLater == { } then
-              instances
+              if answers then
+                builtins.mapAttrs (
+                  _: i:
+                  i
+                  // {
+                    _identity = i._identity // {
+                      __among = among;
+                    };
+                  }
+                ) instances
+              else
+                instances
             else
               builtins.mapAttrs (
                 _: i:
@@ -818,7 +837,9 @@ let
                   field: option: chains.${field}.held option (chains.${field}.fold option i.${field})
                 ) (i._identity.settled null)
                 // {
-                  _identity = builtins.removeAttrs i._identity [ "settled" ];
+                  _identity = builtins.removeAttrs i._identity [ "settled" ] // {
+                    ${if answers then "__among" else null} = among;
+                  };
                 }
               ) instances;
 
@@ -914,7 +935,9 @@ let
             if vResult == null then
               refinementChecked
             else
-              prelude.mapAttrs (name: instance: instance // (recovery.${name} or { })) refinementChecked;
+              prelude.mapAttrs (
+                name: instance: instance // saved.ownAmong instance (recovery.${name} or { })
+              ) refinementChecked;
 
           derived = if deriveFn == null then { } else deriveFn validated;
 
@@ -937,6 +960,7 @@ let
                   onError
                   ;
                 inherit (validate) validateInstances;
+                inherit (saved) ownAmong;
                 resolve = builtins.mapAttrs (
                   field: binding:
                   let
@@ -984,54 +1008,31 @@ let
                   else
                     _: null;
               };
-          # WHO ELSE HOLDS THIS MEMBER'S IDENTITY is answered here, from the members before their checks, for a saved
-          # reference that is looked up while those run (`saved-reference.nix', `find'). `same' is null where some name
-          # cannot be read, and `names' says of which entries it speaks. It is data, so an instance still compares and
-          # prints. A strict refinement is the one check that a member runs for itself, so without one there is no
-          # answer and a loader reads the members. What recovery and `derive' lay over a member is over it here too; a
-          # second recovery, after `derive', is not, and such a registry answers nothing.
-          among =
-            let
-              over =
-                n:
-                (if vResult == null then { } else recovery.${n} or { })
-                // (if deriveFn == null then { } else derived.${n} or { });
-              members =
-                if vResult == null && deriveFn == null then
-                  instances
-                else
-                  builtins.mapAttrs (n: i: i // over n) instances;
-              names = saved.namesOf instances;
-              matching = saved.matching "gen-schema: registry of kind '${kind}'" members;
-            in
-            n: {
-              inherit names;
-              same =
-                let
-                  asked = builtins.tryEval (matching (saved.identityOf members.${n}));
-                in
-                if asked.success then asked.value else null;
-            };
-          finished =
-            if
+          # WHO ELSE HOLDS A MEMBER'S IDENTITY is answered here, from the members before their checks, for a saved reference
+          # that is looked up while those run (`saved-reference.nix', `amongOf' and `find'). A strict refinement is the one
+          # check that a member runs for itself, so without one there is no answer and a loader reads the members. What
+          # recovery and `derive' lay over a member is over it here too; a second recovery, after `derive', is not, and
+          # such a registry answers nothing.
+          answers =
+            !(
               builtins.all (f: accessCheckedFields.${f}) refinedFields
               || (deriveEither != null && deriveEither ? onError) && kindValue.validators or [ ] != [ ]
-            then
-              result
+            );
+          among = saved.amongOf kind (
+            if vResult == null && deriveFn == null then
+              instances
             else
               builtins.mapAttrs (
                 n: i:
                 i
-                // {
-                  _identity = i._identity // {
-                    __among = among n;
-                  };
-                }
-              ) result;
+                // (if vResult == null then { } else recovery.${n} or { })
+                // (if deriveFn == null then { } else derived.${n} or { })
+              ) instances
+          );
         in
         # Force refValidation explicitly — ensures missing-binding errors throw
         # even when no validators or deferred coerce are present.
-        builtins.seq refValidation finished;
+        builtins.seq refValidation result;
     in
     assert
       refinements == { }
@@ -1087,7 +1088,7 @@ let
         let
           out = applyPipeline instances;
         in
-        saved.made (builtins.attrNames instances) (name: out.${name});
+        saved.made (builtins.attrNames instances) out;
     };
 in
 {

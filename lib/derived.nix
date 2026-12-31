@@ -13,6 +13,7 @@
   vResult,
   recovery,
   onError,
+  ownAmong,
 }:
 let
   leafNames = {
@@ -109,7 +110,7 @@ let
   overlay =
     name: instance:
     let
-      patch = derived.${name} or { };
+      patch = ownAmong instance (derived.${name} or { });
       typed = prelude.mapAttrs (
         field: value:
         let
@@ -144,4 +145,4 @@ in
 if kindValue.validators or [ ] == [ ] || failures == [ ] then
   updated
 else
-  prelude.mapAttrs (name: instance: instance // (after.${name} or { })) updated
+  prelude.mapAttrs (name: instance: instance // ownAmong instance (after.${name} or { })) updated
