@@ -129,29 +129,29 @@ let
             door = "gen-schema: codec: ref field '${name}' on kind '${kind}'";
           in
           {
+            # What decides without a value of the target decides first: the key set refuses before any value
+            # is read, `name' included, and the message names fields, never what they hold.
             encode =
               v:
-              if !(builtins.isAttrs v && builtins.isString (v.name or null)) then
+              let
+                keys = if v._identity.keys != [ ] then v._identity.keys else v._identityKeys;
                 # `article` is bound on the refusal path only: a file-level binding is a thunk on every load.
-                let
-                  article = t: if builtins.match "[aeiou].*" t != null then "an ${t}" else "a ${t}";
-                in
-                throw "${door}: the referenced value carries no string 'name' (got ${
-                  if !(builtins.isAttrs v) then
-                    article (builtins.typeOf v)
-                  else if !(v ? name) then
-                    "no 'name'"
-                  else
-                    article (builtins.typeOf v.name)
-                }); a reference encodes as its referent's string name"
+                article = t: if builtins.match "[aeiou].*" t != null then "an ${t}" else "a ${t}";
+                nameless =
+                  got:
+                  throw "${door}: the referenced value carries no string 'name' (got ${got}); a reference encodes as its referent's string name";
+              in
+              if !(builtins.isAttrs v) then
+                nameless (article (builtins.typeOf v))
               else if !(v ? _identity && v ? _identityKeys) then
-                throw "${door}: the referenced value '${v.name}' declares no identity, so nothing says that its name identifies it. Refer to a gen-schema instance, or give this field its own encode and decode."
-              else if (if v._identity.keys != [ ] then v._identity.keys else v._identityKeys) != [ "name" ] then
-                throw "${door}: the ${type.refKind} '${v.name}' is identified by ${
-                  builtins.concatStringsSep ", " (
-                    if v._identity.keys != [ ] then v._identity.keys else v._identityKeys
-                  )
-                }, and a reference is saved automatically only when `name' is its whole declared identity. Give this field its own encode and decode, naming each value that may be saved (README, \"Saved references\")."
+                if v ? name then
+                  throw "${door}: the referenced value declares no identity, so nothing says that its name identifies it. Refer to a gen-schema instance, or give this field its own encode and decode."
+                else
+                  nameless "no 'name'"
+              else if keys != [ "name" ] then
+                throw "${door}: the ${type.refKind} it refers to is identified by ${builtins.concatStringsSep ", " keys}, and a reference is saved automatically only when `name' is its whole declared identity. Give this field its own encode and decode, naming each value that may be saved (README, \"Saved references\")."
+              else if !(builtins.isString (v.name or null)) then
+                nameless (if v ? name then article (builtins.typeOf v.name) else "no 'name'")
               else
                 {
                   __reference = 1;

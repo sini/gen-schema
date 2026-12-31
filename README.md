@@ -1562,10 +1562,17 @@ value with no identity description, such as a hand-built `{ name = "a"; }`.
 declared identity keys, and the same values. Any complete record works, whether a codec wrote it or you did;
 `name` is the instance's `name`, not the registry key, so a renamed key still loads. A missing, partial,
 malformed, wrong-kind or ambiguous record is refused by name, as is a bare string read through `decode`. An
-ordinary string or instance written in a configuration still selects as before. A refinement over the
-reference, and `derive`, see the member. A `coerce` hook is not called for a saved record: the file already
-names one member, and the hook would choose again. So whatever a hook adds to a written reference is missing
-from a loaded one. To have it on both, add it in `derive`, which sees either:
+ordinary string or instance written in a configuration still selects as before.
+
+**Refinements judge the member.** A refinement reads a saved reference as the member it names, through any
+nesting of `nullOr`, `listOf`, `setOf`, `attrsOf`, `lazyAttrsOf` and other refinements, and reads no entry its
+condition does not read. A field that reaches its reference through any other type cannot be bound, and is
+refused by name. `derive` sees the member too. A saved reference that `derive` returns is judged when it is
+read; a member it returns by value is not judged.
+
+**Hooks do not run.** A `coerce` hook is not called for a saved record: the file already names one member, and
+the hook would choose again. So whatever a hook adds to a written reference is missing from a loaded one. To
+have it on both, add it in `derive`, which sees either:
 
 ```nix
 derive = services: builtins.mapAttrs (_: s: { host = s.host // { url = "https://${s.host.name}"; }; }) services;
@@ -2134,6 +2141,9 @@ Returns a codec record with `encode`/`decode` (attrset ↔ attrset), format-para
 ### `refined`
 
 Refinement contracts co-located with type declarations (§ Findler 2002, § Rondon 2008). The refinements are part of the type's membership wherever it is used — `{v:B | e}` has no member failing `e` — so a refined option in a plain `mkOption`, under `listOf` or any other container, or inside a kind refuses a violating value by name, with gen-types' `refined` wording: `` gen-merge: a definition for option `o' is not of the expected type: must be positive ``. The base is checked first, then the refinements in order, and the first that fails is the reason, so an earlier refinement guards a later one. Inside a kind, the instance registry also checks refinements supplied apart from a type (its `refinements` argument), which never replace the ones a type carries.
+
+A refinement over a list or set of references is asked once, of the value all definitions settle on. Two modules
+may each give a part that fails alone, as long as the whole passes.
 
 ```nix
 # Single refinement

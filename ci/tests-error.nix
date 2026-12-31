@@ -6929,6 +6929,8 @@ in
       codecRefusal =
         got:
         exact "gen-schema: codec: ref field 'host' on kind 'service': the referenced value carries no string 'name' (got ${got}); a reference encodes as its referent's string name";
+      # a target identified by more than its name is refused for that, before its name is read
+      widerRefusal = exact "gen-schema: codec: ref field 'host' on kind 'service': the host it refers to is identified by addr, name, and a reference is saved automatically only when `name' is its whole declared identity. Give this field its own encode and decode, naming each value that may be saved (README, \"Saved references\").";
       unlocated = exact (
         refusals.unlocatedDeclaration "gen-schema: ref field 'host' on kind 'service'" "name"
           "an instance with name and id_hash"
@@ -7025,7 +7027,7 @@ in
             msg = "^gen-merge: the option `hosts\\.h1\\.name' is used but not defined$";
           };
         };
-        # E3 · a referent whose `name` is not a string, reached by identifier: refused at encode.
+        # E3 · a referent whose `name` is not a string, reached by identifier: refused at encode, here for its key set.
         "test-e3-codec-null-name-${route}" = {
           expr =
             codec.encode
@@ -7034,7 +7036,7 @@ in
               ]) two plainBinding "h1").services.s1;
           expectedError = {
             type = "ThrownError";
-            msg = codecRefusal "a null";
+            msg = widerRefusal;
           };
         };
         "test-e3-codec-int-name-${route}" = {
@@ -7048,7 +7050,7 @@ in
               } plainBinding "h1").services.s1;
           expectedError = {
             type = "ThrownError";
-            msg = codecRefusal "an int";
+            msg = widerRefusal;
           };
         };
         # E4 · a referent with no `name` (B6's instance) and a coerce hook returning a non-instance.
@@ -7056,7 +7058,7 @@ in
           expr = codec.encode (services route (caller [ ]) two plainBinding "h1").services.s1;
           expectedError = {
             type = "ThrownError";
-            msg = codecRefusal "no 'name'";
+            msg = widerRefusal;
           };
         };
         "test-e4-codec-coerce-non-instance-${route}" = {
@@ -7257,11 +7259,56 @@ in
     {
       test-save-names-the-identity-and-the-pair = {
         expr = enc k2 (reg k2.host { a.addr = throw "READ"; }).a;
-        expectedError = thrown "gen-schema: codec: ref field 'host' on kind 'use': the host 'a' is identified by addr, name, and a reference is saved automatically only when `name' is its whole declared identity. Give this field its own encode and decode, naming each value that may be saved (README, \"Saved references\").";
+        expectedError = thrown "gen-schema: codec: ref field 'host' on kind 'use': the host it refers to is identified by addr, name, and a reference is saved automatically only when `name' is its whole declared identity. Give this field its own encode and decode, naming each value that may be saved (README, \"Saved references\").";
       };
       test-save-of-a-value-without-identity = {
         expr = enc k { name = "a"; };
-        expectedError = thrown "gen-schema: codec: ref field 'host' on kind 'use': the referenced value 'a' declares no identity";
+        expectedError = thrown "gen-schema: codec: ref field 'host' on kind 'use': the referenced value declares no identity";
+      };
+      # what is refused for its key set is refused before its name is read, or named
+      test-save-reads-no-name-of-a-wider-identity = {
+        expr =
+          enc k2
+            (reg k2.host {
+              a = {
+                name = throw "NAME";
+                addr = throw "ADDR";
+              };
+            }).a;
+        expectedError = thrown "gen-schema: codec: ref field 'host' on kind 'use': the host it refers to is identified by addr, name, and";
+      };
+      test-save-reads-no-name-of-an-identity-without-one =
+        let
+          pinned = kinds {
+            options.addr = opt t.str;
+            config._identity.keys = [ "addr" ];
+          } ref;
+        in
+        {
+          expr =
+            enc pinned
+              (reg pinned.host {
+                a = {
+                  name = throw "NAME";
+                  addr = throw "ADDR";
+                };
+              }).a;
+          expectedError = thrown "gen-schema: codec: ref field 'host' on kind 'use': the host it refers to is identified by addr, and";
+        };
+      # `name' is the whole identity and is no string: the one case left to the value
+      test-save-of-a-name-that-is-no-string = {
+        expr = enc k (
+          (genMerge.evalModuleTree { } [
+            {
+              options.hosts = mkInstanceRegistry {
+                nameOption = "caller";
+                extraModules = [ { options.name = opt t.int; } ];
+              } k.host;
+              config.hosts.a.name = 1;
+            }
+          ]).config.hosts.a
+        );
+        expectedError = thrown "gen-schema: codec: ref field 'host' on kind 'use': the referenced value carries no string 'name' (got an int); a reference encodes as its referent's string name";
       };
       test-bare-name-in-a-file = {
         expr = ((codec k).json.deserialize ''{"host":"a"}'').host;

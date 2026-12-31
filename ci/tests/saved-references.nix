@@ -492,6 +492,93 @@ in
       ];
     };
     # keys pinned without `name': the record is matched on them alone, the registry key aside
+    # -0.0 equals 0.0, so a file that holds either finds the member that holds the other
+    test-negative-zero =
+      let
+        host = {
+          options.f = opt t.float;
+          config._identity.keys = [ "f" ];
+        };
+        kk = kinds host ref;
+        at = f: reg kk.host { a = { inherit f; }; };
+        find =
+          held: written:
+          try
+            (use { } kk (at held) (toHost {
+              f = written;
+            })).name;
+      in
+      {
+        expr = [
+          (find (-0.0) 0.0)
+          (find 0.0 (-0.0))
+          (find (-0.0) 0)
+          (find (-0.0) 1.0)
+        ];
+        expected = [
+          "a"
+          "a"
+          "a"
+          "REFUSED"
+        ];
+      };
+    # what a refinement reads is the member itself: no mark, no copy with a field more or less
+    test-a-refinement-reads-the-very-member =
+      let
+        rk =
+          type: pick:
+          kinds tagged (
+            refined type {
+              check =
+                v: builtins.attrNames (pick v) == builtins.attrNames one.a && (pick v).id_hash == one.a.id_hash;
+              message = "m";
+            }
+          );
+        ask = kk: host: try (builtins.isString (builtins.toJSON (use { } kk one { inherit host; })));
+        r = saved "host" { name = "a"; };
+      in
+      {
+        expr = [
+          (ask (rk ref (v: v)) r)
+          (ask (rk (t.lazyAttrsOf (t.nullOr ref)) (v: v.x)) { x = r; })
+          (ask (rk (t.listOf ref) builtins.head) [ r ])
+        ];
+        expected = [
+          true
+          true
+          true
+        ];
+      };
+    # A type may carry itself. Refining it is refused, by gen-merge and catchably, never a walk without end.
+    test-a-refined-type-that-carries-itself =
+      let
+        tree = t.nullOr (t.lazyAttrsOf tree);
+        type = refined tree {
+          check = v: v ? x;
+          message = "m";
+        };
+        at =
+          type: x:
+          try (
+            builtins.attrNames
+              (genMerge.evalModuleTree { } [
+                {
+                  options.x = opt type;
+                  config.x = x;
+                }
+              ]).config.x
+          );
+      in
+      {
+        expr = [
+          (at tree { x.y = null; })
+          (at type { x.y = null; })
+        ];
+        expected = [
+          [ "x" ]
+          "REFUSED"
+        ];
+      };
     test-record-without-name = {
       expr =
         let

@@ -20,6 +20,17 @@ let
     in
     if k == "a ${builtins.typeOf v}" then "" else " (${k})";
 
+  # The reference a type is or carries, through single elements only, or `null`.
+  referenceIn =
+    fuel: t:
+    if (t.refKind or null) != null then
+      t
+    else
+      let
+        e = merge.importedCarried "element" t;
+      in
+      if e == null || fuel <= 0 then null else referenceIn (fuel - 1) e;
+
   # A refinement is a RECORD `{ check; message; lazy? }` (Findler 2002: a predicate paired with the
   # blame it reports). `message` is not optional decoration: the first failing refinement is reported
   # BY ITS MESSAGE, and a bare predicate has none to report, so a bare function is refused rather than
@@ -324,36 +335,23 @@ let
       # base are unchanged, and a gen base is copied as it is.
       copied = if baseType ? typeMergeRel then baseType else merge.mkOptionType baseType;
 
-      # whether this refinement is over a reference, bound or not: once per type, never per value. A
-      # bound field's value is also read by the kind's own, unbound declaration of the same refinement,
-      # so the two cannot be told apart here.
-      refersTo =
-        let
-          go =
-            t:
-            (t.refKind or null) != null
-            || (
-              let
-                e = merge.importedCarried "element" t;
-              in
-              e != null && go e
-            );
-        in
-        go baseType;
+      # The reference this type holds inside what it carries, at any depth, or `null`: once per type, never per
+      # value, and nothing for a base that carries no element. To gen-merge's own walk bound, since a type
+      # may carry itself.
+      reference =
+        if copied ? carries.element then
+          referenceIn merge.importedTypeWalkFuel copied.carries.element
+        else
+          null;
 
-      # whether that reference is bound by a registry
-      boundRef =
+      # Nothing binds the reference, so the type judges its own settled value.
+      unbound = reference != null && !(reference.isBoundRef or false);
+      settled =
+        at: v:
         let
-          go =
-            t:
-            t.isBoundRef or (
-              let
-                e = merge.importedCarried "element" t;
-              in
-              e != null && go e
-            );
+          bad = builtins.filter (r: !(r.check v)) normalized;
         in
-        go baseType;
+        if bad != [ ] then throw "gen-schema: ${at}: ${(builtins.head bad).message}" else v;
 
       result =
         # forced with the type: the shape refusal is not left to the first reader of `normalized`
@@ -433,29 +431,22 @@ let
               in
               if baseReason != null then
                 baseReason
-              # The registry binding judges a non-empty container of references (`instance.nix`), so
-              # that a saved record is judged as its member and no entry is read here; a single saved
-              # reference is judged there too, never as the record.
+              # What holds references is judged once, whole and settled: by the registry binding, which reads a
+              # saved reference as its member (`instance.nix`), or by `merge` below where nothing binds it. This
+              # reader cannot do it: it is also asked of one definition at a time, and of a bound field by the
+              # kind's own, unbound declaration. A single saved reference is the binding's too.
               else if
-                (builtins.isAttrs v && v != { } || builtins.isList v && v != [ ])
-                && refersTo
-                && ((baseType.refKind or null) == null || holdsStored v)
+                reference != null || (baseType.refKind or null) != null && v ? __reference && !(v ? id_hash)
               then
                 null
               else
                 firstFailing 0;
-            # A non-empty container of references is left to the registry binding above. Outside one no
-            # coerce judges it, so its own merge does; a bound field merges by the bound type.
-            ${if (baseType.refKind or null) == null && refersTo && !boundRef then "merge" else null} =
-              loc: defs:
-              let
-                out = copied.merge loc defs;
-                bad = builtins.filter (r: !(r.check out)) normalized;
-              in
-              if (builtins.isAttrs out && out != { } || builtins.isList out && out != [ ]) && bad != [ ] then
-                throw "gen-schema: ${merge.showOption loc}: ${(builtins.head bad).message}"
-              else
-                out;
+            ${if unbound then "merge" else null} =
+              loc: defs: settled (merge.showOption loc) (copied.merge loc defs);
+            # an option nobody defines holds this value, and no merge runs
+            ${if unbound && copied ? emptyValue.value then "emptyValue" else null} = {
+              value = settled "a value nobody defined" copied.emptyValue.value;
+            };
             # No `check` is stated: gen-merge derives the published `check` and its witness from `verify`
             # (`exportType`, "check <- verify"), so the domain is stated once.
             __schema = {
@@ -493,20 +484,6 @@ let
         );
     in
     result;
-
-  # Whether a value at a reference position holds a saved reference not yet resolved. References
-  # written as strings or instances are answered by primitives alone, at no call per element.
-  holdsStored =
-    v:
-    if builtins.isAttrs v then
-      !(v ? id_hash) && (v ? __reference || holdsStored (builtins.attrValues v))
-    else
-      builtins.isList v
-      && !(
-        builtins.all (builtins.hasAttr "id_hash") (builtins.filter builtins.isAttrs v)
-        && !builtins.any builtins.isList v
-      )
-      && builtins.any holdsStored v;
 
   getRefinements = type: if type ? __schema then type.__schema.refinements else [ ];
 
@@ -624,7 +601,6 @@ in
     isRefined
     checkRefinements
     carriesModuleSet
-    holdsStored
     ;
   types.refined = mkRefinedType;
 }
