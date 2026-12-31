@@ -140,7 +140,8 @@ let
             "c"
           ];
 
-      # the members are new: the id is the source's, and `==' with the source's member, which holds a function, is false
+      # the members are new: the id is the source's. Under a strict check `==' with the source's member is false; without
+      # one the answer for a function depends on the evaluator, so it is not pinned
       "${engine}-compares-by-id-with-the-source" =
         let
           withFunction = genSchema.evalSchema { } [
@@ -155,14 +156,28 @@ let
           one =
             (p.engines.${engine} [
               {
-                options.hosts = genSchema.mkInstanceRegistry { } withFunction.host;
+                options.hosts = genSchema.mkInstanceRegistry {
+                  refinements.fn = [
+                    {
+                      check = _: true;
+                      message = "yes";
+                    }
+                  ];
+                } withFunction.host;
                 config.hosts.a = { };
               }
             ]).config.hosts.a;
           two =
             (p.engines.${engine} [
               {
-                options.hosts = genSchema.mkInstanceRegistry { } withFunction.host;
+                options.hosts = genSchema.mkInstanceRegistry {
+                  refinements.fn = [
+                    {
+                      check = _: true;
+                      message = "yes";
+                    }
+                  ];
+                } withFunction.host;
                 config.hosts.a = { };
               }
             ]).config.hosts.a;
@@ -314,14 +329,14 @@ let
         builtins.readFile example
       );
       the-example-refuses = row (attempt (import example { inherit genSchema genMerge; })) "REFUSED";
-      the-definitions-program-is-the-one-that-runs = row (lib.hasInfix (lib.concatMapStringsSep "\n"
-        (lib.removePrefix "  ")
-        (
+      # not `lib.hasInfix': its pattern overflows the stack on a text of this size under Determinate
+      the-definitions-program-is-the-one-that-runs = row (builtins.length (
+        lib.splitString (lib.concatMapStringsSep "\n" (lib.removePrefix "  ") (
           lib.sublist 6 4 (
             lib.splitString "\n" (builtins.readFile ../test-fixtures/registries-composed-definitions.nix)
           )
-        )
-      ) readme) true;
+        )) readme
+      )) 2;
     };
 in
 {
