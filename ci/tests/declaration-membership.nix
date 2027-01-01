@@ -109,7 +109,7 @@ in
         (mk ({ config, ... }: { config.links.main.target = config.hosts.igloo; })).links.main.target.addr;
       expected = "10.0.0.1";
     };
-    # A member whose `name` is not its key: the name hint misses and the by-name index answers.
+    # A member whose `name` is not its key: the name hint misses and the place index answers.
     test-direct-renamed-member-resolves = {
       expr =
         (mk ({ config, ... }: { config.links.main.target = config.hosts.yurt; })).links.main.target.addr;

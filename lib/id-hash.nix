@@ -238,12 +238,12 @@ in
         apply =
           v:
           let
-            # `__among' is what a registry adds to a finished member (`instance.nix'). An instance given as a
-            # definition brings it along: it is no statement about the new instance, and is dropped unread.
+            # A copied definition brings its old registry and place. Drop both unread.
             extra = builtins.attrNames (
               builtins.removeAttrs v [
                 "keys"
                 "__among"
+                "__place"
               ]
             );
           in
@@ -274,7 +274,7 @@ in
     # config.schema.host …) ]`) now forces that read while the module's declarations are folded,
     # which gen-merge refuses by name under ADR-0033; the lazy door had hidden that read.
     builtins.seq kindValue (
-      { config, ... }:
+      { config, options, ... }:
       {
         # `_identity` is a closed record held as one `lazyAttrsOf (listOf str)` leaf, not a
         # submodule. A submodule evaluates a nested module per instance, with its own declaration
@@ -283,7 +283,17 @@ in
         # definitions are all `mkIf false` before `apply` sees it, so a misspelt key would vanish
         # silently. A module-shaped definition (a function or a path) is outside the leaf's
         # domain, and gen-merge refuses it by name. Reads stay `config._identity.keys`.
-        options._identity = identityOption;
+        options._identity = identityOption // {
+          apply =
+            v:
+            if v == { } then
+              {
+                keys = [ ];
+                __place = options._identity.loc;
+              }
+            else
+              identityOption.apply v // { __place = options._identity.loc; };
+        };
 
         options.id_hash = merge.mkOption {
           readOnly = true;

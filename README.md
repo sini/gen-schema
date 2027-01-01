@@ -575,31 +575,42 @@ config.fleet.services.nginx.host.addr  # → "10.0.1.1"
 config.fleet.services.gateway.upstream.port  # → 80
 ```
 
-A value must be a member of the target registry: it carries a member's stamp (`id_hash`) and that
-member's identity-key values. It resolves to the registry's entry, so both forms reach one node, and
-the door serves the entry, never the value it was handed: `igloo // { note = "x"; }` with `note` a
-non-identity field serves the registry's `note`.
+A member carries its declaration place, its stamp (`id_hash`) and its identity fields. A reference by
+value must match all three. The name suggests a key. If that key misses, the binding looks up the
+declaration place, so a renamed member still resolves even when its name is another member's key.
+Several matching aliases on that lookup are ambiguous. Write the intended key. Resolution serves
+the registry's entry, so `igloo // { note = "x"; }` with `note` a non-identity field serves the registry's
+`note`.
+
+A union or alias keeps the original declaration. A new registry made by copying fields gives each
+member a new place. If `all.s1` copies `staging.s1`, a reference bound to `all` refuses `staging.s1`.
+Write `host = "s1"` to select the copy, or bind the original registry to select the original.
 
 Invalid references and non-member values throw at eval time, catchably:
 
 ```
 ref field 'host' on kind 'service': reference 'nonexistent' not found in instance registry
 ref field 'host' on kind 'service': expected an identifier or a declaration (an instance with name and id_hash), got set
-ref field 'host' on kind 'service': declaration 'igloo' (host:…) is not a member of the instance registry (available: igloo, yurt)
+ref field 'host' on kind 'service': declaration 'web' declared at `staging.web' is not a member of the registry. The bound 'web' was declared at `prod.web'. Bind the registry that declares it or write the key "web" to select the bound entry
 ref field 'host' on kind 'service': registry member 'a' carries no _identityKeys; a declaration value resolves only against gen-schema instances (use the identifier 'a')
 ```
 
-The non-member refusal covers the key-override idiom (`igloo // { addr = "evil"; }`), a same-name
-member of another registry, a value of another kind, and a registry's own member after a `derive`
-overwrote one of its identity keys (its stamp no longer matches its fields; the identifier form still
-resolves).
+The non-member refusal covers a changed identity field (`igloo // { addr = "evil"; }`), a member
+declared at another path even with the same name, a different kind and an identity key overwritten
+by `derive` after stamping. A string key still selects the bound entry.
 
-One class is not catchable. An identity key (including `name`) whose value is computed through a
-declaration-value resolution that must read that key aborts with `infinite recursion`: self-reference,
-a cycle through several members, or any member's `name` when the resolution takes the by-name path (a
-renamed or refused value). This is an in-stratum read of in-flight identity, a price the design records
-and requires to be enumerated. The identifier form (`"cabin"`) never reads identity and
-is the escape.
+**A path can be shared.** Separate evaluations, nested evaluations and two calls of one `functionTo`
+option can declare members at the same path. If the members also have the same identity, a value
+from staging can resolve to prod. An argument that affects only a payload such as `tags` supplies
+no distinction to the reference. Give the kind an identifying `site` field, use distinct paths or
+namespaces, or bind the intended member under its own key. For example, bind
+`staging-web = (config.hostsOf "staging").h.web` and write `host = "staging-web"`.
+Writing `"web"` in a binding to prod selects prod.
+
+One class is not catchable. An identity key (including `name`) computed through a reference that
+needs that key aborts with `infinite recursion`. This includes cycles through several members.
+A member with a place needs no unrelated name. Only a value missing its place falls back to a
+search by name, which can read every member's name. Write a string key to avoid reading identity.
 
 ### Refs in Collections
 
@@ -1780,14 +1791,20 @@ name too.
   reference is refused by name: the `apply` would be given the record. Move it to an option that reads the field, or
   write the member's key.
 
-**What a member shows.** `_identity.keys`, `_identityKeys` and `id_hash` are what to read of an instance's identity. A
-member of a registry with a strict refinement carries one internal entry more in `_identity`, the registry's answer
-above, which `builtins.toJSON` prints as an empty text. Printing, forcing or comparing a member reads nothing through
-it. Within one registry a member equals itself in every form: finished, through a reference, or as `derive` is given
-it. **Between two registries with a strict refinement `==` says no, also where the members are alike,** and also between
-two evaluations of one registry: compare `id_hash`. Two programs meet it: one that compares a configuration with its
-variant (`extendModules`), and one that compares it with a JSON snapshot, `builtins.fromJSON (builtins.toJSON host) == host`. `lib.collect builtins.isFunction` over a member finds the functions of that entry. A kind's own module that lists its whole `config._identity` in a
-registry with a deferred binding finds an internal entry there too, printed the same way.
+**What a member shows.** Read `_identity.keys`, `_identityKeys` and `id_hash` for an instance's
+identity. Every registry also shows the internal `_identity.__place`, the option path through
+the member's original key to `_identity`. Aliases keep it. Alike members at different paths
+compare unequal under `==`, so `unique` keeps both. Compare `id_hash` for semantic identity.
+Renaming a registry changes `builtins.toJSON` of a whole member, including stored files and
+derivation names built from that text. The saved reference format uses identity fields only.
+
+A registry with a strict refinement adds an internal answer in `_identity`. It prints as an empty
+string. Printing, forcing or comparing the whole member reads no sibling through it. A member
+equals itself when finished, reached by reference or passed to `derive`. With this extra answer,
+even two evaluations of one registry can compare unequal, as can a configuration and its
+`extendModules` variant or a member and its JSON snapshot. `lib.collect builtins.isFunction`
+finds the functions of that entry. A kind's own module in a registry with a deferred binding
+also sees a temporary entry in `config._identity` that prints as an empty string.
 
 A registry whose refs point back at itself takes `deferred = true` (see
 [Deferred Coerce](#deferred-coerce-self-referential-registries)).

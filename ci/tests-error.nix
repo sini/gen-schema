@@ -183,6 +183,24 @@ let
       { options.hosts = mkInstanceRegistry { } (kindOf { } decl); }
       { config.hosts.a.myPort = port; }
     ]).config.hosts.a.myPort;
+  boundEntry =
+    name: loc:
+    "The bound '${name}' was declared at `${loc}'. Bind the registry that declares it or write the key \"${name}\" to select the bound entry";
+  misplaced =
+    door: name: from: to:
+    "${door}: declaration '${name}' declared at `${from}' is not a member of the registry. ${boundEntry name to}";
+  missingPlace =
+    door: name: loc: keys:
+    refusals.unregisteredDeclaration (
+      "${door}: missing declaration place for '${name}'. "
+      + (
+        if loc == null then
+          "Bind the registry that declares it or write an available key (available: ${builtins.concatStringsSep ", " keys})"
+        else
+          boundEntry name loc
+      )
+    ) name keys;
+
 in
 {
   flake.testsError.deferred-target =
@@ -2467,6 +2485,42 @@ in
   # The refusal names the door, the declaration and the registry's identifiers; ./tests pins only
   # THAT the value is refused. The key-override idiom (`member // { addr = …; }`) is the case: it
   # keeps the member's stamp, so a message naming a cause other than membership would misdiagnose.
+  flake.testsError.member-place =
+    let
+      engines = import ./test-fixtures/member-place.nix { inherit lib genSchema genMerge; };
+      door = "gen-schema: ref field 'host' on kind 'link'";
+      test = expr: msg: {
+        inherit expr;
+        expectedError = {
+          type = "ThrownError";
+          msg = "^" + escapeRegex msg + "$";
+        };
+      };
+      cases = engine: c: {
+        "test-${engine}-immediate" = test c.immediate.foreign.host.tag (
+          misplaced door "web" "staging.web" "prod.web"
+        );
+        "test-${engine}-direct" = test c.direct.tag (misplaced "direct" "web" "staging.web" "prod.web");
+        "test-${engine}-deferred" = test c.deferred.api.peer.name (
+          misplaced "gen-schema: ref field 'peer' on kind 'node'" "web" "other.web" "deferred.web"
+        );
+        "test-${engine}-copy" = test c.view.copy.host.tag (misplaced door "s1" "staging.s1" "all.s1");
+        "test-${engine}-missing" = test c.immediate.missing.host.tag (
+          missingPlace door "web" "prod.web" [
+            "other"
+            "web"
+          ]
+        );
+        "test-${engine}-absent" =
+          test c.immediate.absent.host.tag "${door}: declaration 's1' declared at `staging.s1' is not a member of the registry. Bind the registry that declares it or write an available key (available: other, web)";
+        "test-${engine}-ambiguous" =
+          test c.ambiguous.api.host.tag "${door}: declaration 'web' at `prod.web' is ambiguous. Write one of the matching keys: x, y";
+        "test-${engine}-saved" =
+          test c.mixed.saved.host.tag "${door}: the saved reference to host (fields addr, name) matches 2 entries (staging-web, web). Remove one, or make an identity value differ, and save again.";
+      };
+    in
+    cases "gen" engines.gen // cases "nixpkgs" engines.nixpkgs;
+
   flake.testsError.declaration-membership-refusals =
     let
       at =
@@ -2542,15 +2596,13 @@ in
         );
         expectedError = {
           type = "ThrownError";
-          msg = (
-            "^" + escapeRegex (refusals.unregisteredDeclaration "links.main.target" "igloo" [ "igloo" ]) + "$"
-          );
+          msg = ("^" + escapeRegex (misplaced "links.main.target" "igloo" "hosts.igloo" "hosts.igloo") + "$");
         };
       };
       # Gate v1 C1: a hinted STAMPLESS value naming a REAL member — no stamp at all, unlike the
       # override above (which keeps the stamp and moves a key). Without the `or null` guard on the
       # stamp read in `isCanonicalOf`, this aborts uncatchably (`attribute 'id_hash' missing`)
-      # instead of refusing by name through this same "not a member" verdict.
+      # instead of refusing by name. A missing place now fails before the stamp read.
       test-stampless-real-member-refused-as-non-member = {
         expr = fixture {
           config.links.main.target = {
@@ -2560,7 +2612,7 @@ in
         expectedError = {
           type = "ThrownError";
           msg = (
-            "^" + escapeRegex (refusals.unregisteredDeclaration "links.main.target" "igloo" [ "igloo" ]) + "$"
+            "^" + escapeRegex (missingPlace "links.main.target" "igloo" "hosts.igloo" [ "igloo" ]) + "$"
           );
         };
       };
@@ -2572,9 +2624,7 @@ in
         };
         expectedError = {
           type = "ThrownError";
-          msg = (
-            "^" + escapeRegex (refusals.unregisteredDeclaration "links.main.target" "ghost" [ "igloo" ]) + "$"
-          );
+          msg = ("^" + escapeRegex (missingPlace "links.main.target" "ghost" null [ "igloo" ]) + "$");
         };
       };
       # A ref-field door (immediate): the prefix names the field and the kind, as the identifier arm's.
@@ -2585,9 +2635,7 @@ in
           msg = (
             "^"
             + escapeRegex (
-              refusals.unregisteredDeclaration "gen-schema: ref field 'host' on kind 'service'" "igloo" [
-                "igloo"
-              ]
+              misplaced "gen-schema: ref field 'host' on kind 'service'" "igloo" "spares.igloo" "hosts.igloo"
             )
             + "$"
           );
@@ -2611,9 +2659,7 @@ in
           msg = (
             "^"
             + escapeRegex (
-              refusals.unregisteredDeclaration "gen-schema: ref field 'host' on kind 'service'" "igloo" [
-                "igloo"
-              ]
+              missingPlace "gen-schema: ref field 'host' on kind 'service'" "igloo" "hosts.igloo" [ "igloo" ]
             )
             + "$"
           );
@@ -2654,12 +2700,7 @@ in
           type = "ThrownError";
           msg = (
             "^"
-            + escapeRegex (
-              refusals.unregisteredDeclaration "gen-schema: ref field 'parent' on kind 'node'" "n0" [
-                "n0"
-                "n1"
-              ]
-            )
+            + escapeRegex (misplaced "gen-schema: ref field 'parent' on kind 'node'" "n0" "drift.n0" "drift.n0")
             + "$"
           );
         };
@@ -2685,7 +2726,7 @@ in
           msg = (
             "^"
             + escapeRegex (
-              refusals.unregisteredDeclaration "gen-schema: ref field 'parent' on kind 'node'" "n0" [
+              missingPlace "gen-schema: ref field 'parent' on kind 'node'" "n0" "drift.n0" [
                 "n0"
                 "n1"
               ]

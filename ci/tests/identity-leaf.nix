@@ -73,6 +73,15 @@ let
     inherit (h) id_hash _identity _identityKeys;
   };
   forced = h: (builtins.tryEval (builtins.deepSeq (read h) true)).success;
+  # Every definition of hosts.h shows its own place, including the empty default.
+  shown = keys: {
+    inherit keys;
+    __place = [
+      "hosts"
+      "h"
+      "_identity"
+    ];
+  };
   bogusIfFalse = genMerge.mkIf false [ "x" ];
 in
 
@@ -190,14 +199,14 @@ in
         hashExplicit = (one { } { _identity.keys = [ "addr" ]; }).id_hash;
       };
       expected = {
-        dup.keys = [ "addr" ];
-        ifTrue.keys = [ "role" ];
-        ifFalse.keys = [ ];
-        keysIfFalse.keys = [ ];
-        force.keys = [ "addr" ];
-        default.keys = [ "addr" ];
-        empty.keys = [ ];
-        unset.keys = [ ];
+        dup = shown [ "addr" ];
+        ifTrue = shown [ "role" ];
+        ifFalse = shown [ ];
+        keysIfFalse = shown [ ];
+        force = shown [ "addr" ];
+        default = shown [ "addr" ];
+        empty = shown [ ];
+        unset = shown [ ];
         hashReflected = "host:00fad087e246eca6fbed6d9bc3691c933204ec40945c2a1076eb70a8a50ad321";
         hashExplicit = "host:4e68a11fbcb656e268d2375a43d9ad2f1da13550223a3c113e1307361ecfa08b";
       };

@@ -249,8 +249,7 @@ let
       bindRefType
       bindRefTypeRefusing
       unwalkedContainer
-      isCanonicalOf
-      declarationForm
+      memberKey
       ;
     inherit refinedLib;
   };

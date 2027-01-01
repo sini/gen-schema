@@ -139,8 +139,14 @@ let
       // {
         _identity =
           if builtins.isAttrs patch._identity then
-            builtins.removeAttrs patch._identity [ "__among" ]
-            // builtins.intersectAttrs { __among = null; } own._identity
+            builtins.removeAttrs patch._identity [
+              "__among"
+              "__place"
+            ]
+            // builtins.intersectAttrs {
+              __among = null;
+              __place = null;
+            } own._identity
           else
             patch._identity;
       }

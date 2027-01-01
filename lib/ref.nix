@@ -11,9 +11,7 @@
 # The price, enumerated (ADR-0025 item 1's exception clause; warrant ADR-0033, the in-stratum read
 # this file shares with `id-hash.nix`): an identity key (including `name`) whose value is computed
 # through a declaration-value resolution that must read that key aborts with an uncatchable
-# `infinite recursion`. That is self-reference, a cycle through several members, or any member's
-# `name` when the resolution takes the by-name path (a renamed or refused value). The identifier
-# form ("cabin") never reads identity, and is the escape.
+# `infinite recursion`. Only unplaced values may need every member's name. A string key reads neither.
 {
   prelude,
   merge,
@@ -22,18 +20,12 @@
 }:
 let
   # ── THE CANONICAL-MEMBER PREDICATE ──
-  # A declaration value resolves to the IDENTIFIER of the registry member it is (`prelude.identifierOf`'s
-  # R1), so both a written identifier and a written value reach one entry. This is
-  # the one thing `prelude.identifierOf` cannot know on gen-schema's behalf — arm (d) of its verdict,
-  # handed in as `isCanonical` — everything else (the hint-first lookup, the by-hint index, the
-  # refusal text) is the shared resolver's, and the local copy of that machinery is gone.
-  #
-  # A value IS member `k` when it carries k's stamp AND k's identity-key values. The stamp alone is
+  # Check the declaration place before the stamp and identity fields. The stamp alone is
   # not enough: `member // { addr = …; }` keeps the stamp while the key moves. The key values alone
   # are not enough either: a value of another kind can share them, and the stamp's kind tag separates
   # the two. Both are field reads against a stamp minted inside k's own fixpoint, so this is the
-  # mint's verdict without minting again (ADR-0034, a comparison mints nothing). The stamps are
-  # compared FIRST: a key value is primitive unless the caller owns `name` (`nameOption = "caller"`),
+  # mint's verdict without minting again (ADR-0034, a comparison mints nothing). Stamps precede
+  # field comparisons: a key value is primitive unless the caller owns `name` (`nameOption = "caller"`),
   # where it is any value the mint admits, and a stamp over a function has already refused, so `==`
   # on the key values never meets a function. Keep that operand order. A member without the `_identityKeys`
   # datum is not a gen-schema instance, and comparing its stamp alone would admit an override and
@@ -55,8 +47,62 @@ let
       # stamp at all (not an override — no stamp) must read as "not this member", not as an
       # `attribute 'id_hash' missing` abort — `builtins.tryEval` does not hold that abort, so an
       # unguarded read here would be uncatchable rather than a by-name refusal.
-      (v.id_hash or null) == (c.id_hash or null)
+      placeOf v == placeOf c
+      && (v.id_hash or null) == (c.id_hash or null)
       && prelude.all (f: v ? ${f} && v.${f} == c.${f}) c._identityKeys;
+
+  placeOf = v: v._identity.__place or null;
+  shown = at: "`" + merge.showOption (prelude.init at) + "'";
+
+  # Index places once per binding. A sibling's name can depend on the reference being resolved.
+  memberKey =
+    registry:
+    let
+      isCanonical = isCanonicalOf registry;
+      byName =
+        prelude.identifierOf
+          {
+            hint = "name";
+            form = declarationForm;
+          }
+          {
+            entries = registry;
+            inherit isCanonical;
+          };
+      byPlace = builtins.groupBy (k: builtins.toJSON (placeOf registry.${k})) (
+        builtins.attrNames registry
+      );
+    in
+    door: v:
+    let
+      at = placeOf v;
+      found = builtins.filter (isCanonical v) (byPlace.${builtins.toJSON at} or [ ]);
+      n = builtins.unsafeDiscardStringContext v.name;
+      there = registry.${n} or null;
+      remedy = (
+        if there == null then
+          "Bind the registry that declares it or write an available key (available: ${prelude.concatStringsSep ", " (builtins.attrNames registry)})"
+        else
+          "The bound '${n}' ${
+            if placeOf there == null then
+              "has no declaration place"
+            else
+              "was declared at ${shown (placeOf there)}"
+          }. Bind the registry that declares it or write the key ${builtins.toJSON n} to select the bound entry"
+      );
+    in
+    if !(builtins.isAttrs v && builtins.isString (v.name or null)) then
+      byName door v
+    else if at == null then
+      byName "${door}: missing declaration place for '${n}'. ${remedy}" v
+    else if registry ? ${n} && isCanonical v n then
+      n
+    else if builtins.length found == 1 then
+      builtins.head found
+    else if found != [ ] then
+      throw "${door}: declaration '${n}' at ${shown at} is ambiguous. Write one of the matching keys: ${prelude.concatStringsSep ", " found}"
+    else
+      throw "${door}: declaration '${n}' declared at ${shown at} is not a member of the registry. ${remedy}";
 
   # The form named in `prelude.identifierOf`'s own refusals ("a declaration must carry a string 'name' to
   # locate it (expected …)", "expected an identifier … or a declaration (…), got a <type>").
@@ -66,16 +112,7 @@ let
   mkCoercingRefType =
     instances:
     let
-      resolve =
-        prelude.identifierOf
-          {
-            hint = "name";
-            form = declarationForm;
-          }
-          {
-            entries = instances;
-            isCanonical = isCanonicalOf instances;
-          };
+      resolve = memberKey instances;
     in
     merge.mkOptionType {
       name = "declarationOf";
@@ -313,8 +350,7 @@ in
     unwalkedContainer
     dedupByHash
     setOf
-    isCanonicalOf
-    declarationForm
+    memberKey
     ;
 
   # Scan evaluated options for deferred ref types, preserving the option type

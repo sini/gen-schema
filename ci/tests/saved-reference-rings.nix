@@ -543,13 +543,16 @@ let
             (read (c: builtins.toJSON c._identity.keys))
           ];
         expected = [
-          "keys settled"
+          "__place keys settled"
           "[]"
         ];
       };
-      outside-the-identity-record = cell (
-        form: builtins.attrNames (d { } form chain).a._identity
-      ) (everyWay [ "keys" ]);
+      outside-the-identity-record =
+        cell (form: builtins.attrNames (d { } form chain).a._identity)
+          (everyWay [
+            "__place"
+            "keys"
+          ]);
     }
   ) engines;
 
@@ -1205,7 +1208,7 @@ let
 
   # WHAT AN INSTANCE SHOWS. Under a strict check it carries what its registry says of its members' identities, one value
   # for the registry. Printing, forcing or comparing a member whole asks nothing of it, so no sibling is read. Without a
-  # strict check it is what it always was.
+  # strict check the member still shows its own declaration place.
   shown =
     let
       plain = hosts "gen" false { };
@@ -1234,13 +1237,14 @@ let
       row = expr: expected: { inherit expr expected; };
     in
     {
-      unchecked-prints-as-before = row (builtins.toJSON (plain more).a._identity) ''{"keys":[]}'';
+      unchecked-prints-its-place = row (builtins.toJSON (plain more).a._identity) ''{"__place":["r","a","_identity"],"keys":[]}'';
       unchecked-compares-as-before = row ((plain few).a == (plain more).a) true;
       checked-lists-one-more = row (builtins.attrNames (strict few).a._identity) [
         "__among"
+        "__place"
         "keys"
       ];
-      checked-prints-an-empty-text-for-it = row (builtins.toJSON (strict few).a._identity) ''{"__among":"","keys":[]}'';
+      checked-prints-an-empty-text-for-it = row (builtins.toJSON (strict few).a._identity) ''{"__among":"","__place":["r","a","_identity"],"keys":[]}'';
       checked-keys-open-no-sibling =
         row
           [
@@ -1288,7 +1292,7 @@ let
       # what a kind's own module sees of its record in a deferred registry prints too
       inside-prints =
         row (deferred { options = inside (c: builtins.toJSON c._identity); } "key" chain).a.chosen
-          ''{"keys":[],"settled":""}'';
+          ''{"__place":["r","a","_identity"],"keys":[],"settled":""}'';
       inside-forces =
         row (deferred { options = inside (c: builtins.deepSeq c._identity "deep"); } "key" chain).a.chosen
           "deep";
@@ -1660,9 +1664,12 @@ let
             )
           ]).config.u.m.x.tag
       );
-      shows-none-without-a-check = {
+      shows-place-without-a-check = {
         expr = builtins.attrNames (hosts "gen" false { derive = _: record; } mine).a._identity;
-        expected = [ "keys" ];
+        expected = [
+          "__place"
+          "keys"
+        ];
       };
       a-record-nobody-reads-stays-unread = {
         expr =
@@ -1681,8 +1688,28 @@ let
           let
             r = hosts "gen" true { derive = _: record; } mine;
           in
-          r.a._identity == r.b._identity;
-        expected = true;
+          {
+            sameAnswer = r.a._identity.__among == r.b._identity.__among;
+            places = map (m: m._identity.__place) [
+              r.a
+              r.b
+            ];
+          };
+        expected = {
+          sameAnswer = true;
+          places = [
+            [
+              "r"
+              "a"
+              "_identity"
+            ]
+            [
+              "r"
+              "b"
+              "_identity"
+            ]
+          ];
+        };
       };
     };
 in

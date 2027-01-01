@@ -21,8 +21,7 @@
   bindRefType,
   bindRefTypeRefusing,
   unwalkedContainer,
-  isCanonicalOf,
-  declarationForm,
+  memberKey,
   refinedLib,
 }:
 let
@@ -297,17 +296,7 @@ let
   mkCoerceChain =
     settled: field: kind: registry: customCoerce: key: type:
     let
-      resolve =
-        prelude.identifierOf
-          {
-            hint = "name";
-            form = declarationForm;
-          }
-          {
-            entries = registry;
-            isCanonical = isCanonicalOf registry;
-          }
-          "gen-schema: ref field '${field}' on kind '${kind}'";
+      resolve = memberKey registry "gen-schema: ref field '${field}' on kind '${kind}'";
 
       defaultCoerce =
         v:
