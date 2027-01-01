@@ -185,6 +185,31 @@ let
     ]).config.hosts.a.myPort;
 in
 {
+  flake.testsError.deferred-target =
+    let
+      inherit (import ./test-fixtures/deferred-target.nix { inherit genSchema genMerge; }) read;
+      wrong = opts: {
+        expr = (read opts).outside;
+        expectedError = {
+          type = "ThrownError";
+          msg =
+            "^"
+            + escapeRegex "gen-schema: ref field 'x' on kind 'a' refers to kind 'b': a deferred reference resolves in the registry itself; bind the other registry directly: refs.x = <registry>";
+        };
+      };
+    in
+    {
+      test-key = wrong { };
+      test-value = wrong { form = "value"; };
+      test-saved = wrong { form = "saved"; };
+      test-malformed = wrong { supply = _: 4; };
+      test-before-hook = wrong {
+        hooked = true;
+        supply = _: throw "UNREAD";
+      };
+      test-before-registry = wrong { supply = _: throw "UNREAD"; };
+    };
+
   # evalSchema's refusals. They are here rather
   # than under ./tests for the same reason the identity cells are: `tryEval` discards the message,
   # and WHICH refusal fired is the subject.

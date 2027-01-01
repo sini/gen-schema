@@ -642,6 +642,12 @@ The mark `coerce` sits on the option record, as `identity = false` does, and is 
 
 ### Deferred Coerce (Self-Referential Registries)
 
+Use `deferred = true` only for a reference back to this registry. Set `instances` to
+this option's own value, such as `config.traits` below. For another registry use
+`refs.needs = config.otherTraits;`. A deferred reference to a different kind is refused.
+
+Gen cannot detect another registry of the same kind, so inside and outside readers can disagree.
+
 When a registry's ref field points back to itself (e.g., a trait's `needs` referencing other traits in the same registry), standard coerce hooks cause infinite recursion — the coerce chain accesses the registry, which triggers `apply`, which runs the coerce chain again.
 
 Mark the field `coerce = true` in the kind, and set `deferred = true` to defer coercion to the `applyPipeline` (after all instances are evaluated). The coerce hook receives the raw materialized instances as its first argument, breaking the cycle:
@@ -1716,7 +1722,7 @@ hosts.k.name = "n";                                                    # the key
 No entry stands at `n`, so every host is read, `a` included, whose check is running. The member given by value
 (`peer = config.hosts.k`) recurses there too; the key (`peer = "k"`) serves. Give the member a key equal to its name,
 or put `lazy = true` on the refinement of the referring field. In a registry that refers to itself, `deferred = true`
-on the binding serves the saved reference too. A deferred binding looks a reference up in the registry's own members,
+on the binding serves the saved reference too. Set `instances` to that registry itself. A deferred binding looks a reference up in the registry's own members,
 so it is no way out for a ring of several registries. In such a ring a saved name that no member has ends in the same
 recursion, where elsewhere it is refused by name; a registry that refers to itself with `deferred = true` refuses it by
 name too.
@@ -2187,7 +2193,7 @@ refs.host = {
   coerce = default: val: ...;  # default is lazy thunk of standard result
 };
 
-# Deferred — for self-referential registries (3-arg):
+# Deferred — only inside the declaration of traits itself (3-arg):
 refs.needs = {
   instances = config.traits;
   deferred = true;
@@ -2195,7 +2201,11 @@ refs.needs = {
 };
 ```
 
-`deferred = true` runs coercion inside `applyPipeline` (after instances are materialized) instead of at option-apply time. The custom hook receives the raw instances as `registry` — use this instead of capturing the config value in the closure. Required when the ref field points back to the same registry being defined.
+`deferred = true` runs coercion inside `applyPipeline` after instances are materialized.
+The optional hook receives the raw instances as `registry`. Set `instances` to the registry
+being defined. A different kind is refused. Another registry of the same kind cannot
+be detected and may give different members inside and outside the instance
+([Deferred Coerce](#deferred-coerce-self-referential-registries)). Bind it directly instead.
 
 ### `declarationOf`
 

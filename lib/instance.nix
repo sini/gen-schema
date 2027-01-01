@@ -515,6 +515,10 @@ let
             fieldInfo = refFields.${field};
           in
           if isDeferred then
+            # The outer lookup uses this registry. Only a self-reference can use that lookup.
+            assert
+              fieldInfo.refKind == kind
+              || throw "gen-schema: ref field '${field}' on kind '${kind}' refers to kind '${fieldInfo.refKind}': a deferred reference resolves in the registry itself; bind the other registry directly: refs.${field} = <registry>";
             # Deferred: store raw materials, NOT a pre-built coerceChain.
             # The chain is rebuilt inside applyPipeline with the raw instances
             # as registry, breaking self-referential cycles where

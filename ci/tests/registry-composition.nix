@@ -270,7 +270,7 @@ let
           "n";
     });
 
-  # a deferred binding looks a reference up in the registry's own members, whatever registry it is given
+  # A different kind requires a direct binding, even when both registries hold the key.
   deferredAcross =
     let
       kinds = genSchema.evalSchema { } [
@@ -296,6 +296,7 @@ let
                 options.b = genSchema.mkInstanceRegistry { } kinds.b;
                 config.a.own.x = key;
                 config.b.theirs = { };
+                config.b.own = { };
               }
             )
           ]).config.a.own.x.name;
@@ -309,8 +310,12 @@ let
               instances = r;
               deferred = true;
             }) "theirs")
+            (read engine (r: {
+              instances = r;
+              deferred = true;
+            }) "own")
           ]
-          [ "theirs" "REFUSED" ];
+          [ "theirs" "REFUSED" "REFUSED" ];
     });
 
   # the README's programs, as they are printed
