@@ -646,7 +646,10 @@ Use `deferred = true` only for a reference back to this registry. Set `instances
 this option's own value, such as `config.traits` below. For another registry use
 `refs.needs = config.otherTraits;`. A deferred reference to a different kind is refused.
 
-Gen cannot detect another registry of the same kind, so inside and outside readers can disagree.
+A deferred binding to another registry of the same kind can silently give two answers.
+If both registries can answer a saved reference, a reader outside the entry gets a
+member of the registry being defined. A reader inside the entry gets a member of
+the registry named by `instances`. Use a direct binding for the other registry.
 
 When a registry's ref field points back to itself (e.g., a trait's `needs` referencing other traits in the same registry), standard coerce hooks cause infinite recursion — the coerce chain accesses the registry, which triggers `apply`, which runs the coerce chain again.
 
@@ -668,6 +671,34 @@ options.traits = genSchema.mkInstanceRegistry {
 **Signature difference:** Non-deferred hooks take 2 args (`default: val:`). Deferred hooks take 3 args (`registry: default: val:`), where `registry` is the pre-apply instance attrset. gen-schema pre-applies the registry, so `mkCoerceChain` sees a standard 2-arg function internally.
 
 Deferred coerce runs before validators in `applyPipeline`, so validators see resolved instances and can check properties like `.name` on referenced entries.
+
+To read the enclosing registry inside an entry, capture its value in the module
+that declares it. This example assumes the kind has a string option `neighbour`
+and a field `tag`. An entry's `neighbour` names the trait it wants to read.
+
+```nix
+{ config, lib, ... }:
+let
+  neighbours = config.traits;
+in
+{
+  options.traits = genSchema.mkInstanceRegistry {
+    extraModules = [
+      ({ config, ... }: {
+        options.neighbourTag = lib.mkOption {
+          type = lib.types.str;
+          default = neighbours.${config.neighbour}.tag;
+        };
+      })
+    ];
+  } config.schema.trait;
+}
+```
+
+The outer `config` supplies the registry. The inner `config` supplies the entry's
+neighbour name. A capture at the wrong level, or one left behind when the registry
+option is renamed, can read another registry if that path exists. If the path is
+missing, the read fails.
 
 ### Deduplicated Sets
 
@@ -1420,6 +1451,20 @@ Checking entry-dependent declarations and structured outputs is separate work. C
 For a field bound through `refs`, keep its list or attribute-set shape at every level. Containers around a direct `declarationOf <registry>` without a binding are unchecked. A missing identifier inside one can remain a string. For bound references, return a member or its identifier. A missing identifier fails on lookup. A custom `coerce` should return a record so that a copy recognizes its result as settled. A string goes through the resolver as an identifier again.
 
 On a kind with validators, reading any entry runs the applicable predicates on every patched entry after input validation. A failure still present after recovery is reported once. A repaired failure introduced again by the hook is reported again. Derive from the hook's argument. Reading the finished registry inside the hook can recurse through those predicates.
+
+A deferred reference can show different stages of the same member. Suppose
+`a.x` refers to `b`, whose `tag` is initially `"raw"`. An option inside `a`
+reads `config.x.tag`, and `derive` sets `b.tag` to `"derived"`.
+
+| Read                                    | Member value or saved reference |
+| --------------------------------------- | ------------------------------- |
+| Inside `a`, read `config.x.tag`         | `"derived"`                     |
+| Outside `a`, read `a.x.tag`             | `"raw"`                         |
+| Read `b.tag` from the finished registry | `"derived"`                     |
+
+The [saved reference tests](ci/tests/saved-reference-rings.nix) cover reading a
+derived field from inside an entry. A plain key can still be a string at that
+point.
 
 **Plain derive** takes an attribute set and returns one. This [tested example](ci/test-fixtures/derive-users.nix) takes the schema configuration and an ID allocator as arguments.
 
