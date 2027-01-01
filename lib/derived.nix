@@ -65,7 +65,7 @@ let
     if type ? __schema && refinedLib.isRefined type then
       isLeaf type.__schema.baseType
     else
-      type._protoLeafMerge or false && type ? verify
+      (type._protoLeafMerge or false) != false && type ? verify
       || builtins.elem name (leafNames.${ctor} or [ ])
       || ctor == "enum" && (type.functor.payload or { }) ? values
       || ctor == "strMatching" && prelude.hasPrefix "strMatching " name
