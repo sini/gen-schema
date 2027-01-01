@@ -101,6 +101,22 @@ let
       # under ADR-0033 here while evaluating perfectly through the inlet. That is why an instance
       # could read every declared option and still not be stampable.
       identityKeys = identityKeysForKind { inherit specialArgs; } kindValue;
+      # The closed key set, published beside `id_hash` as a readable datum and shared per type.
+      #
+      # WHY A DATUM AND NOT A CHECK. Two COLD evaluations a week apart is the one region of this
+      # class the substrate cannot close: nothing here holds the earlier evaluation, and no party
+      # can compare against what it does not have. Inventing a comparison that cannot see the
+      # second evaluation would be worse than the gap, so what is offered instead is the set
+      # itself — a caller pins it, diffs it across runs, or hashes it into its own acceptance
+      # corpus, and the caller is then the party that holds both. That is the whole of what is
+      # available, and a caller whose pinned set goes stale hears NOTHING from this library.
+      _identityKeys = merge.mkOption {
+        readOnly = true;
+        internal = true;
+        type = merge.types.listOf merge.types.str;
+        default = identityKeys;
+        description = "The closed identity-key set this kind's instances are minted over.";
+      };
       # Once per TYPE, not once per instance: the operand check and the module value are shared.
       identityModule =
         if settledLater == { } then
@@ -210,22 +226,7 @@ let
           # `name` stays an identity key in both modes (the key set closes at the kind boundary above); in
           # caller mode an instance whose modules declare no `name` is refused by name at `id_hash`.
           options = {
-            # The closed key set, published beside `id_hash` as a readable datum.
-            #
-            # WHY A DATUM AND NOT A CHECK. Two COLD evaluations a week apart is the one region of this
-            # class the substrate cannot close: nothing here holds the earlier evaluation, and no party
-            # can compare against what it does not have. Inventing a comparison that cannot see the
-            # second evaluation would be worse than the gap, so what is offered instead is the set
-            # itself — a caller pins it, diffs it across runs, or hashes it into its own acceptance
-            # corpus, and the caller is then the party that holds both. That is the whole of what is
-            # available, and a caller whose pinned set goes stale hears NOTHING from this library.
-            _identityKeys = merge.mkOption {
-              readOnly = true;
-              internal = true;
-              type = merge.types.listOf merge.types.str;
-              default = identityKeys;
-              description = "The closed identity-key set this kind's instances are minted over.";
-            };
+            inherit _identityKeys;
             # A `null` attribute name binds nothing, so caller mode omits the declaration while the default
             # path keeps ONE two-attribute set per instance: a `//` here would allocate two more sets on
             # every instance.
