@@ -186,6 +186,10 @@ let
   boundEntry =
     name: loc:
     "The bound '${name}' was declared at `${loc}'. Bind the registry that declares it or write the key \"${name}\" to select the bound entry";
+  editedMember =
+    door: name: loc:
+    "${door}: declaration '${name}' declared at `${loc}' is not a member of the registry. "
+    + "It was declared there, but an identity field is not the entry's: the value was edited, or `derive` changed the entry. Write the key ${builtins.toJSON name} to select the bound entry";
   misplaced =
     door: name: from: to:
     "${door}: declaration '${name}' declared at `${from}' is not a member of the registry. ${boundEntry name to}";
@@ -2596,7 +2600,7 @@ in
         );
         expectedError = {
           type = "ThrownError";
-          msg = ("^" + escapeRegex (misplaced "links.main.target" "igloo" "hosts.igloo" "hosts.igloo") + "$");
+          msg = ("^" + escapeRegex (editedMember "links.main.target" "igloo" "hosts.igloo") + "$");
         };
       };
       # Gate v1 C1: a hinted STAMPLESS value naming a REAL member — no stamp at all, unlike the
@@ -2700,7 +2704,7 @@ in
           type = "ThrownError";
           msg = (
             "^"
-            + escapeRegex (misplaced "gen-schema: ref field 'parent' on kind 'node'" "n0" "drift.n0" "drift.n0")
+            + escapeRegex (editedMember "gen-schema: ref field 'parent' on kind 'node'" "n0" "drift.n0")
             + "$"
           );
         };

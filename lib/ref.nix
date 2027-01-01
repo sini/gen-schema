@@ -82,6 +82,8 @@ let
       remedy = (
         if there == null then
           "Bind the registry that declares it or write an available key (available: ${prelude.concatStringsSep ", " (builtins.attrNames registry)})"
+        else if at != null && placeOf there == at then
+          "It was declared there, but an identity field is not the entry's: the value was edited, or `derive` changed the entry. Write the key ${builtins.toJSON n} to select the bound entry"
         else
           "The bound '${n}' ${
             if placeOf there == null then
