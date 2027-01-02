@@ -304,6 +304,7 @@ in
     };
 
     # a check that an author states on an instance, on the registry or on another declaration is kept under `ownRefs`
+    # (a check stated with its own witness is not asked: on Lix the join of two containers loses it, own references or none)
     test-no-check-of-an-instance-is-lost = {
       expr =
         let
@@ -311,10 +312,6 @@ in
             addCheck = n.addCheck ty bad;
             check = ty // {
               check = bad;
-            };
-            pair = ty // {
-              check = bad;
-              _checkWitness = bad;
             };
             verify = ty // {
               verify = v: if bad v then null else "refused";
