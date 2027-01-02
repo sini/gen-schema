@@ -234,10 +234,7 @@ let
               options.hosts = mkInstanceRegistry (
                 strict
                 // {
-                  refs.peer = {
-                    instances = config.hosts;
-                    deferred = true;
-                  };
+                  ownRefs.peer = { };
                   derive = is: { d.up = is.a; };
                 }
               ) fleet.host;

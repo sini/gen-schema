@@ -32,7 +32,7 @@ let
     type: opts: given:
     (m.evalModuleTree { } [
       {
-        options.r = s.mkInstanceRegistry opts (kind ((opts.refs.l or { }) ? coerce) type);
+        options.r = s.mkInstanceRegistry opts (kind ((opts.refs.l or opts.ownRefs.l or { }) ? coerce) type);
         config.r.a = given;
       }
     ]).config.r.a;
@@ -312,9 +312,7 @@ in
         (
           let
             xs = reg ref {
-              refs.l = {
-                deferred = true;
-                instances = throw "do not enter the completed registry";
+              ownRefs.l = {
                 coerce = raw: default: v: {
                   name = v;
                   via = default.count;

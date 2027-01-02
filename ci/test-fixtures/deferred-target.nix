@@ -31,6 +31,8 @@ let
     {
       target ? "b",
       deferred ? true,
+      # the binding `refs.x = { deferred = true; … }`, which is refused
+      old ? false,
       hooked ? false,
       form ? "key",
       key ? "same",
@@ -54,10 +56,15 @@ let
                   config.b;
               binding =
                 if deferred then
-                  {
-                    instances = registry;
-                    deferred = true;
-                  }
+                  (
+                    if old then
+                      {
+                        instances = registry;
+                        deferred = true;
+                      }
+                    else
+                      { }
+                  )
                   // (
                     if hooked then
                       {
@@ -74,7 +81,7 @@ let
             {
               options.a = mkInstanceRegistry (
                 {
-                  refs.x = binding;
+                  ${if deferred && !old then "ownRefs" else "refs"}.x = binding;
                   extraModules = [
                     ({ config, ... }: {
                       options.inside = mkOption {

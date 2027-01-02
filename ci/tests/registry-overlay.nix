@@ -82,14 +82,7 @@ let
       xs =
         registry k
           {
-            refs.peer =
-              if deferred then
-                {
-                  deferred = true;
-                  instances = xs;
-                }
-              else
-                targets;
+            ${if deferred then "ownRefs" else "refs"}.peer = if deferred then { } else targets;
             derive = _: { a.peer = value; };
           }
           {

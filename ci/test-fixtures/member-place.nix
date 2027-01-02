@@ -43,14 +43,9 @@ let
           both = config.prod // {
             staging-web = config.staging.web;
           };
-          nodes =
-            instances:
-            mkInstanceRegistry {
-              refs.peer = {
-                deferred = true;
-                inherit instances;
-              };
-            } kinds.node;
+          nodes = mkInstanceRegistry {
+            ownRefs.peer = { };
+          } kinds.node;
           after = key: "after-" + config.local.${key}.host.tag;
           saved = {
             __reference = 1;
@@ -79,8 +74,8 @@ let
             };
             direct = mkOption { type = declarationOf config.prod; };
             immediate = bound config.prod;
-            deferred = nodes config.deferred;
-            other = nodes config.other;
+            deferred = nodes;
+            other = nodes;
             hooked = mkInstanceRegistry {
               refs.host = {
                 instances = both;

@@ -445,7 +445,7 @@ let
 
   # Build extra modules that override deferred ref fields with resolved types.
   # Returns { modules; deferredCoerce; } — immediate modules get the apply-time
-  # coerce chain, deferred bindings (deferred = true) skip option-level apply and
+  # coerce chain, deferred bindings (`ownRefs`) skip option-level apply and
   # run their coerce in applyPipeline instead. This avoids infinite recursion when
   # a registry's ref field points back to itself with a custom coerce hook.
   mkRefBindingModules =
@@ -476,7 +476,9 @@ let
           let
             extra = builtins.head (prelude.attrNames extraBindings);
           in
-          throw "gen-schema: mkInstanceRegistry: refs.${extra} does not match any ref field on kind '${kind}'"
+          throw "gen-schema: mkInstanceRegistry: ${
+            if (refs.${extra}.deferred or null) == ownMark then "ownRefs" else "refs"
+          }.${extra} does not match any ref field on kind '${kind}'"
         else
           # A hook answers only for a field whose kind says so: the kind's codec knows no registry.
           builtins.all (
@@ -491,34 +493,35 @@ let
         prelude.mapAttrs (
           field: binding:
           let
-            isDeferred = builtins.isAttrs binding && (binding.deferred or false);
+            isDeferred =
+              builtins.isAttrs binding
+              && binding ? deferred
+              && (
+                binding.deferred == ownMark
+                ||
+                  binding.deferred == true
+                  && throw "gen-schema: mkInstanceRegistry: refs.${field} is bound with `deferred = true', which is not a binding. If the field refers to this registry itself: ownRefs.${field} = { } (with its `coerce', if it has one). If it refers to another registry: refs.${field} = <registry>, or { instances = <registry>; coerce = default: value: …; }"
+              );
             norm =
               if builtins.isAttrs binding && binding ? coerce then
                 {
-                  registry = binding.instances;
+                  registry = if isDeferred then null else binding.instances;
                   customCoerce = binding.coerce;
                 }
               else
                 {
-                  registry = if isDeferred then binding.instances else binding;
+                  registry = if isDeferred then null else binding;
                   customCoerce = null;
                 };
             fieldInfo = refFields.${field};
           in
           if isDeferred then
-            # The outer lookup uses this registry. Only a self-reference can use that lookup.
             assert
               fieldInfo.refKind == kind
-              || throw "gen-schema: ref field '${field}' on kind '${kind}' refers to kind '${fieldInfo.refKind}': a deferred reference resolves in the registry itself; bind the other registry directly: refs.${field} = <registry>";
-            # Deferred: store raw materials, NOT a pre-built coerceChain.
-            # The chain is rebuilt inside applyPipeline with the raw instances
-            # as registry, breaking self-referential cycles where
-            # binding.instances = config.traits (the post-apply value).
-            # The custom coerce hook receives `registry` as first arg when deferred,
-            # so it can resolve against raw instances instead of capturing config.X.
-            assert
-              (builtins.isAttrs binding && binding ? instances)
-              || throw "gen-schema: deferred ref binding for '${field}' on kind '${kind}' requires 'instances' (got: ${builtins.toJSON (builtins.attrNames binding)})";
+              || throw "gen-schema: ref field '${field}' on kind '${kind}' refers to kind '${fieldInfo.refKind}': ownRefs.${field} resolves in the registry itself; bind the other registry directly: refs.${field} = <registry>";
+            # The raw materials, NOT a pre-built coerceChain: the chain is built inside applyPipeline over the raw
+            # instances, which a custom coerce hook receives as its first argument. Inside an instance the field is read
+            # over the finished registry, which its collection hands it (`ownRegistry`).
             {
               inherit isDeferred;
               rawCustomCoerce = norm.customCoerce;
@@ -526,14 +529,7 @@ let
               plain = plainOf field;
               bare = bareTypes.${field};
               applied = appliedElsewhere.${field};
-              inside =
-                if norm.customCoerce != null || appliedElsewhere.${field} then
-                  null
-                else
-                  let
-                    key = saved.keyIn field kind norm.registry fieldInfo.type;
-                  in
-                  saved.held (v: norm.registry.${key v}) bareTypes.${field} (plainOf field);
+              inside = norm.customCoerce == null && !appliedElsewhere.${field};
             }
           else
             let
@@ -571,7 +567,7 @@ let
       # instance's own modules the member of the bound registry in the place of a saved reference.
       deferredModules = prelude.mapAttrsToList (
         field: b:
-        { options, ... }:
+        { options, registryInside, ... }:
         {
           options.${field} = merge.mkOption {
             type =
@@ -583,7 +579,7 @@ let
                   refFields.${field}.type
               else
                 boundTypes.${field};
-            ${if b.inside == null then null else "apply"} = b.inside options.${field};
+            ${if b.inside then "apply" else null} = registryInside.${field} options.${field};
           };
         }
       ) deferredBindings;
@@ -618,6 +614,7 @@ let
         optional = [
           "extraModules"
           "refs"
+          "ownRefs"
           "refinements"
           "strict"
           "description"
@@ -630,10 +627,67 @@ let
       (
         o:
         if !(o ? nameOption) || o.nameOption == "schema" || o.nameOption == "caller" then
-          kindValue: mkInstanceRegistryCore kindValue o
+          kindValue: if o ? ownRefs then ownRegistry kindValue o else mkInstanceRegistryCore kindValue o
         else
           throw "gen-schema.mkInstanceRegistry: unknown nameOption ${builtins.toJSON o.nameOption} (one of [\"schema\",\"caller\"])"
       );
+  # A REGISTRY THAT REFERS TO ITSELF, `ownRefs.<field> = { coerce?; }`. Its type is a collection whose instances read
+  # it (gen-merge `collectionOf`): a saved reference inside one is its member as the registry hands it out. Stated apart
+  # from `refs`, whose values may be other registries: whether a registry is such a collection is asked while registries
+  # that bind each other are still being declared, so it must be told without reading a binding. It is the registry
+  # without it and the collection laid over that one, so no other registry pays for it.
+  ownRegistry =
+    kindValue: o:
+    let
+      refs = o.refs or { };
+      bound =
+        if !(builtins.isAttrs o.ownRefs) then
+          throw "gen-schema: mkInstanceRegistry: `ownRefs' is of type `${builtins.typeOf o.ownRefs}', not a set of the fields that refer to this registry itself: ownRefs.<field> = { }"
+        else
+          builtins.mapAttrs (
+            field: b:
+            if refs ? ${field} then
+              throw "gen-schema: mkInstanceRegistry: '${field}' is bound in `refs' and in `ownRefs'; a field refers to this registry itself (`ownRefs') or to another (`refs')"
+            else if !(builtins.isAttrs b) || builtins.removeAttrs b [ "coerce" ] != { } then
+              throw "gen-schema: mkInstanceRegistry: ownRefs.${field} resolves in this registry itself and takes only a `coerce' hook: ownRefs.${field} = { }. Bind another registry directly: refs.${field} = <registry>"
+            else if !(prelude.isFunction (b.coerce or (_: null)) || b.coerce == null) then
+              throw "gen-schema: mkInstanceRegistry: ownRefs.${field}.coerce is a value of type `${builtins.typeOf b.coerce}', not a hook. Bind another registry directly: refs.${field} = <registry>"
+            else
+              b // { deferred = ownMark; }
+          ) o.ownRefs;
+      plain = mkInstanceRegistryCore kindValue (
+        builtins.removeAttrs o [ "ownRefs" ] // { refs = refs // bound; }
+      );
+    in
+    plain
+    // {
+      # no field stated is the registry without the inlet, its type and identity included
+      type =
+        if bound == { } then
+          plain.type
+        else
+          merge.types.collectionOf {
+            finish = plain.apply;
+            args = own: {
+              registryInside = builtins.mapAttrs (
+                field: _:
+                let
+                  inherit (kindValue) kind;
+                  inherit (kindValue.refs.${field}) type;
+                  bare = bindRefType field kind type;
+                  key = saved.keyIn field kind own.finished type;
+                in
+                saved.held (v: own.finished.${key v}) (saved.bare bare) (saved.asksNothing type bare)
+              ) o.ownRefs;
+            };
+          } plain.type.nestedTypes.elemType;
+      # finished by its type already; stated, so that a second declaration's `apply` is still refused
+      apply = if bound == { } then plain.apply else finished: finished;
+    };
+  # what `ownRegistry` marks its bindings with, which no caller writes
+  ownMark = {
+    own = true;
+  };
   mkInstanceRegistryCore =
     kindValue:
     let
@@ -961,7 +1015,7 @@ let
                   let
                     at = "derive.${field}";
                     members =
-                      if binding.deferred or false then
+                      if binding.deferred or false == ownMark then
                         entries
                       else if binding ? coerce then
                         binding.instances
@@ -972,7 +1026,7 @@ let
                     coerce = mkCoerceChain true at kind members (
                       if binding.coerce or null == null then
                         null
-                      else if binding.deferred or false then
+                      else if binding.deferred or false == ownMark then
                         binding.coerce members
                       else
                         binding.coerce

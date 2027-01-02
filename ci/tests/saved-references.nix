@@ -196,10 +196,7 @@ let
             { config, ... }:
             {
               options.hosts = mkInstanceRegistry {
-                refs.peer = {
-                  instances = config.hosts;
-                  deferred = true;
-                };
+                ownRefs.peer = { };
               } sk;
               config.hosts = f config.hosts;
             }

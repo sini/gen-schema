@@ -45,12 +45,9 @@ let
     (m.evalModuleTree { } [
       ({ config, ... }: {
         options.r = s.mkInstanceRegistry {
-          refs.peers =
+          ${if binding == "deferred" then "ownRefs" else "refs"}.peers =
             if binding == "deferred" then
-              {
-                deferred = true;
-                instances = config.r;
-              }
+              { }
             else if binding == "custom" then
               {
                 instances.x = {

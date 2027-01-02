@@ -1,6 +1,6 @@
 # A declaration value resolves only when it IS a member of the target registry.
 # One fixture, all three modes: direct (`declarationOf <registry>`),
-# immediate (`refs.f = config.X`) and deferred (`refs.f = { deferred = true; … }`). Member cells stop
+# immediate (`refs.f = config.X`) and deferred (`ownRefs.f = { }`). Member cells stop
 # an implementation that refuses every value; refusal cells stop one that admits every value; the
 # canonical-entry cell stops one that checks membership but still serves the value it was handed.
 # WHICH refusal fired is pinned in ../tests-error.nix (`declaration-membership-refusals`).
@@ -67,10 +67,7 @@ let
             };
           } schema.service;
           options.nodes = mkInstanceRegistry {
-            refs.parent = {
-              deferred = true;
-              instances = config.nodes;
-            };
+            ownRefs.parent = { };
           } schema.node;
           options.links = mkInstanceRegistry {
             extraModules = [ { options.target = opt { type = declarationOf config.hosts; }; } ];

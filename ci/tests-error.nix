@@ -216,7 +216,7 @@ in
           type = "ThrownError";
           msg =
             "^"
-            + escapeRegex "gen-schema: ref field 'x' on kind 'a' refers to kind 'b': a deferred reference resolves in the registry itself; bind the other registry directly: refs.x = <registry>";
+            + escapeRegex "gen-schema: ref field 'x' on kind 'a' refers to kind 'b': ownRefs.x resolves in the registry itself; bind the other registry directly: refs.x = <registry>";
         };
       };
     in
@@ -224,12 +224,75 @@ in
       test-key = wrong { };
       test-value = wrong { form = "value"; };
       test-saved = wrong { form = "saved"; };
-      test-malformed = wrong { supply = _: 4; };
-      test-before-hook = wrong {
-        hooked = true;
-        supply = _: throw "UNREAD";
+      test-before-hook = wrong { hooked = true; };
+      # the old spelling is refused, with the two bindings it stood for, before the registry it names is read
+      test-old-spelling = {
+        expr =
+          (read {
+            old = true;
+            supply = _: throw "UNREAD";
+          }).outside;
+        expectedError = {
+          type = "ThrownError";
+          msg =
+            "^"
+            + escapeRegex "gen-schema: mkInstanceRegistry: refs.x is bound with `deferred = true', which is not a binding. If the field refers to this registry itself: ownRefs.x = { } (with its `coerce', if it has one). If it refers to another registry: refs.x = <registry>, or { instances = <registry>; coerce = default: value: …; }";
+        };
       };
-      test-before-registry = wrong { supply = _: throw "UNREAD"; };
+    };
+
+  # What `ownRefs` says where it refuses. ./tests/own-refs.nix holds that each refusal is catchable.
+  flake.testsError.own-refs =
+    let
+      kind =
+        (genSchema.evalSchema { } [
+          {
+            config.schema.node.options.peer = genMerge.mkOption {
+              type = genMerge.types.nullOr (genSchema.declarationOf "node");
+              default = null;
+            };
+          }
+        ]).node;
+      says = o: msg: {
+        expr =
+          (genMerge.evalModuleTree { } [
+            {
+              options.r = genSchema.mkInstanceRegistry o kind;
+              config.r.m.peer = null;
+            }
+          ]).config.r.m.peer;
+        expectedError = {
+          type = "ThrownError";
+          msg = "^" + escapeRegex "gen-schema: mkInstanceRegistry: ${msg}" + "$";
+        };
+      };
+      onlyHook = "ownRefs.peer resolves in this registry itself and takes only a `coerce' hook: ownRefs.peer = { }. Bind another registry directly: refs.peer = <registry>";
+    in
+    {
+      test-not-a-set =
+        says
+          {
+            ownRefs = null;
+          }
+          "`ownRefs' is of type `null', not a set of the fields that refer to this registry itself: ownRefs.<field> = { }";
+      test-a-registry-is-no-own-reference = says { ownRefs.peer.m = { }; } onlyHook;
+      test-a-misspelt-key = says { ownRefs.peer.corce = x: x; } onlyHook;
+      test-a-hook-that-is-none =
+        says { ownRefs.peer.coerce = 3; }
+          "ownRefs.peer.coerce is a value of type `int', not a hook. Bind another registry directly: refs.peer = <registry>";
+      test-one-field-in-both =
+        says
+          {
+            ownRefs.peer = { };
+            refs.peer = { };
+          }
+          "'peer' is bound in `refs' and in `ownRefs'; a field refers to this registry itself (`ownRefs') or to another (`refs')";
+      test-no-such-field = says {
+        ownRefs = {
+          peer = { };
+          pier = { };
+        };
+      } "ownRefs.pier does not match any ref field on kind 'node'";
     };
 
   # evalSchema's refusals. They are here rather
@@ -2567,10 +2630,7 @@ in
               # `derive` overwrites an identity key after the stamp is minted, so the post-derive
               # record carries a stamp its own fields no longer produce.
               options.drift = genSchema.mkInstanceRegistry {
-                refs.parent = {
-                  deferred = true;
-                  instances = config.drift;
-                };
+                ownRefs.parent = { };
                 derive = _: { n0.addr = "derived"; };
               } kinds.node;
               config.hosts.igloo.addr = "10.0.0.1";
@@ -2710,7 +2770,7 @@ in
         };
       };
       # Gate v1 (P1) C1, exercised at a DEFERRED ref-field door (`mkInstanceRegistry`'s
-      # `refs.<field> = { deferred = true; instances = …; }`): same hinted, stampless real-member
+      # `ownRefs.<field> = { }`): same hinted, stampless real-member
       # value, third door onto the shared `isCanonicalOf` guard.
       test-stampless-real-member-refused-in-deferred-ref = {
         expr =
@@ -3524,6 +3584,7 @@ in
             refusals.optionsNotASet "gen-schema.mkInstanceRegistry" [
               "extraModules"
               "refs"
+              "ownRefs"
               "refinements"
               "strict"
               "description"
@@ -3547,6 +3608,7 @@ in
             refusals.unknownOption "gen-schema.mkInstanceRegistry" [
               "extraModules"
               "refs"
+              "ownRefs"
               "refinements"
               "strict"
               "description"
@@ -5132,6 +5194,7 @@ in
               refusals.unknownOption "gen-schema.mkInstanceRegistry" [
                 "extraModules"
                 "refs"
+                "ownRefs"
                 "refinements"
                 "strict"
                 "description"
@@ -5162,6 +5225,7 @@ in
               refusals.unknownOption "gen-schema.mkInstanceRegistry" [
                 "extraModules"
                 "refs"
+                "ownRefs"
                 "refinements"
                 "strict"
                 "description"
@@ -7236,7 +7300,7 @@ in
       # one registry whose refined field `x' refers to its own members
       ringed =
         {
-          refs ? r: r,
+          own ? false,
           extraModules ? [ ],
           field ? {
             type = genSchema.refined (t.nullOr (genSchema.declarationOf "host")) {
@@ -7255,7 +7319,7 @@ in
                 mkInstanceRegistry
                   {
                     inherit extraModules;
-                    refs.x = refs config.r;
+                    ${if own then "ownRefs" else "refs"}.x = if own then { } else config.r;
                   }
                   (evalSchema { } [
                     {
@@ -7340,10 +7404,7 @@ in
               { config, ... }:
               {
                 options.hosts = mkInstanceRegistry {
-                  refs.peer = {
-                    instances = config.hosts;
-                    deferred = true;
-                  };
+                  ownRefs.peer = { };
                 } peers;
                 config.hosts = hosts config.hosts;
               }
@@ -7777,10 +7838,7 @@ in
         expr =
           (ringed
             {
-              refs = r: {
-                instances = r;
-                deferred = true;
-              };
+              own = true;
               extraModules = [ (_: { options.x = genMerge.mkOption { apply = v: v; }; }) ];
             }
             (_: {
@@ -7798,10 +7856,7 @@ in
               field = {
                 type = genSchema.declarationOf "host";
               };
-              refs = r: {
-                instances = r;
-                deferred = true;
-              };
+              own = true;
             }
             (_: {
               a = { };
@@ -7833,10 +7888,7 @@ in
                 { config, ... }:
                 {
                   options.hosts = mkInstanceRegistry {
-                    refs.peer = {
-                      instances = config.hosts;
-                      deferred = true;
-                    };
+                    ownRefs.peer = { };
                   } sk;
                   config.hosts = {
                     a = {
@@ -7934,10 +7986,7 @@ in
                         message = "yes";
                       }
                     ];
-                    refs.peer = {
-                      instances = config.hosts;
-                      deferred = true;
-                    };
+                    ownRefs.peer = { };
                   } kinds.host;
                   config.hosts = {
                     a.peer = p.saved "host" "b";

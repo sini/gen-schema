@@ -322,10 +322,7 @@ let
                     mkInstanceRegistry
                       (
                         {
-                          refs.x = {
-                            instances = config.r;
-                            deferred = true;
-                          };
+                          ownRefs.x = { };
                         }
                         // options
                       )

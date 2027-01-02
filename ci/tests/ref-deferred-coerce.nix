@@ -33,16 +33,14 @@ let
 
   # --- Self-referential registry with deferred coerce ---
   # A trait's `needs` field references other traits in the same registry.
-  # Custom coerce adds a tag to prove it ran; deferred = true avoids infinite recursion.
+  # Custom coerce adds a tag to prove it ran; `ownRefs` resolves against the raw registry, which avoids infinite recursion.
   evalSelfRef = genMerge.evalModuleTree { } [
     {
       options.traits = mkInstanceRegistry {
-        refs.needs = {
-          instances = evalSelfRef.config.traits;
+        ownRefs.needs = {
           coerce =
             _registry: default: val:
             if builtins.isList default then default else [ default ];
-          deferred = true;
         };
       } traitSchema.trait;
       config.traits.base = {
@@ -63,8 +61,7 @@ let
   evalSelector = genMerge.evalModuleTree { } [
     {
       options.traits = mkInstanceRegistry {
-        refs.needs = {
-          instances = evalSelector.config.traits;
+        ownRefs.needs = {
           coerce =
             registry: default: val:
             if builtins.isAttrs val && val ? __selectByPriority then
@@ -76,7 +73,6 @@ let
               default
             else
               [ default ];
-          deferred = true;
         };
       } traitSchema.trait;
       config.traits.base = {
@@ -111,12 +107,10 @@ let
   evalSetOf = genMerge.evalModuleTree { } [
     {
       options.traits = mkInstanceRegistry {
-        refs.deps = {
-          instances = evalSetOf.config.traits;
+        ownRefs.deps = {
           coerce =
             _registry: default: val:
             if builtins.isList default then default else [ default ];
-          deferred = true;
         };
       } depsSchema.trait;
       config.traits.a = { };
@@ -187,12 +181,10 @@ let
       options.hosts = mkInstanceRegistry { } mixedSchema.host;
       options.services = mkInstanceRegistry {
         refs.host = evalMixed.config.hosts;
-        refs.depends = {
-          instances = evalMixed.config.services;
+        ownRefs.depends = {
           coerce =
             _registry: default: val:
             if builtins.isList default then default else [ default ];
-          deferred = true;
         };
       } mixedSchema.service;
       config.hosts.igloo = {

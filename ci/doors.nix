@@ -149,6 +149,7 @@
     options = [
       "extraModules"
       "refs"
+      "ownRefs"
       "refinements"
       "strict"
       "description"

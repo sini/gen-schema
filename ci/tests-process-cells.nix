@@ -254,10 +254,7 @@ let
             { config, ... }:
             {
               options.r = S.mkInstanceRegistry {
-                refs.x = {
-                  instances = config.r;
-                  deferred = true;
-                };
+                ownRefs.x = { };
                 extraModules = [
                   (
                     { config, ... }:

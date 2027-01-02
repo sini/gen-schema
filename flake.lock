@@ -173,11 +173,11 @@
         "gen-types": "gen-types"
       },
       "locked": {
-        "lastModified": 1798713891,
-        "narHash": "sha256-GGaeDIGh3XpI4oc0taaD6bkdyHi3GLT9RJLXW7+2rz4=",
+        "lastModified": 1798888196,
+        "narHash": "sha256-ar3VppNbm8j+NiNIFihaavfZW7xhSvhu2G0lxdQuEtE=",
         "owner": "sini",
         "repo": "gen-merge",
-        "rev": "6ac9fe4dfb214fb2425482f9bebb582516f3882d",
+        "rev": "ee9d97a00f2bcc7003636f7981e8db8e795425c2",
         "type": "github"
       },
       "original": {

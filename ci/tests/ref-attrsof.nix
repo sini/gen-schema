@@ -33,6 +33,7 @@ let
       type,
       value,
       bind ? (hosts: hosts),
+      inlet ? "refs",
       kindOf ? "host",
     }:
     let
@@ -51,7 +52,7 @@ let
           { config, ... }:
           {
             options.hosts = mkInstanceRegistry { } schema.host;
-            options.svcs = mkInstanceRegistry { refs.f = bind config.hosts; } schema.svc;
+            options.svcs = mkInstanceRegistry { ${inlet}.f = bind config.hosts; } schema.svc;
             config.hosts.a = { };
             config.hosts.b = { };
             config.svcs.s.f = value;
@@ -185,10 +186,8 @@ in
       expr = read {
         type = T.attrsOf (declarationOf "svc");
         value.x = "s";
-        bind = hosts: {
-          deferred = true;
-          instances = hosts;
-        };
+        inlet = "ownRefs";
+        bind = _: { };
       };
       expected.x = "s";
     };

@@ -653,24 +653,30 @@ The mark `coerce` sits on the option record, as `identity = false` does, and is 
 
 ### Deferred Coerce (Self-Referential Registries)
 
-Use `deferred = true` only for a reference back to this registry. Set `instances` to
-this option's own value, such as `config.traits` below. For another registry use
-`refs.needs = config.otherTraits;`. A deferred reference to a different kind is refused.
-
-A deferred binding to another registry of the same kind can silently give two answers.
-If both registries can answer a saved reference, a reader outside the entry gets a
-member of the registry being defined. A reader inside the entry gets a member of
-the registry named by `instances`. Use a direct binding for the other registry.
-
-When a registry's ref field points back to itself (e.g., a trait's `needs` referencing other traits in the same registry), standard coerce hooks cause infinite recursion — the coerce chain accesses the registry, which triggers `apply`, which runs the coerce chain again.
-
-Mark the field `coerce = true` in the kind, and set `deferred = true` to defer coercion to the `applyPipeline` (after all instances are evaluated). The coerce hook receives the raw materialized instances as its first argument, breaking the cycle:
+A registry whose field refers to its own members (a trait's `needs` naming other traits) states that field in
+`ownRefs`:
 
 ```nix
 options.traits = genSchema.mkInstanceRegistry {
-  refs.needs = {
-    instances = config.traits;
-    deferred = true;
+  ownRefs.needs = { };
+} config.schema.trait;
+```
+
+`ownRefs.<field>` takes nothing but an optional `coerce`; the registry is this one, so there is nothing to name. Bind a
+field that refers to another registry in `refs`, also one of the same kind: `refs.needs = config.otherTraits;`. A field
+whose type names another kind is refused under `ownRefs`, and so is a field stated in both.
+
+An own reference has one answer. Inside an instance, a saved reference is the member as this registry hands it out. A
+registry with `ownRefs` is a collection its entries can read (gen-merge's `types.collectionOf`, whose views are bound to
+the registry itself), so the instance reads it without a capture.
+
+Binding the field through `refs` to the registry's own value recurses where a standard hook is stated: the coerce chain
+reads the registry, which runs `apply`, which runs the chain again. `ownRefs` defers coercion to the `applyPipeline`, after
+the instances are merged. Mark the field `coerce = true` in the kind, and the hook receives the raw instances first:
+
+```nix
+options.traits = genSchema.mkInstanceRegistry {
+  ownRefs.needs = {
     # 3-arg signature: registry is the raw instances (not config.traits)
     coerce = registry: default: val:
       if isSelector val then resolveAgainst registry val
@@ -679,9 +685,15 @@ options.traits = genSchema.mkInstanceRegistry {
 } config.schema.trait;
 ```
 
-**Signature difference:** Non-deferred hooks take 2 args (`default: val:`). Deferred hooks take 3 args (`registry: default: val:`), where `registry` is the pre-apply instance attrset. gen-schema pre-applies the registry, so `mkCoerceChain` sees a standard 2-arg function internally.
+**Signature difference:** A hook in `refs` takes 2 args (`default: val:`). A hook in `ownRefs` takes 3 args (`registry: default: val:`), where `registry` is the pre-apply instance attrset. gen-schema pre-applies the registry, so `mkCoerceChain` sees a standard 2-arg function internally.
 
-Deferred coerce runs before validators in `applyPipeline`, so validators see resolved instances and can check properties like `.name` on referenced entries.
+**Moving from `deferred = true`.** The binding `refs.<field> = { instances = …; deferred = true; }` is refused by name. It
+looked the field up in this registry and read another inside the instance if `instances` named one, without a word. Write
+`ownRefs.<field> = { }` (with the same `coerce`, if there was one) where the field refers to this registry, and
+`refs.<field> = <registry>` where it refers to another. A kind that embeds a registry changes its identity, and its
+instances their `id_hash`, once, when that registry first states an own reference.
+
+Own references are resolved before validators in `applyPipeline`, so validators see resolved instances and can check properties like `.name` on referenced entries.
 
 To read the enclosing registry inside an entry, capture its value in the module
 that declares it. This example assumes the kind has a string option `neighbour`
@@ -1463,7 +1475,7 @@ For a field bound through `refs`, keep its list or attribute-set shape at every 
 
 On a kind with validators, reading any entry runs the applicable predicates on every patched entry after input validation. A failure still present after recovery is reported once. A repaired failure introduced again by the hook is reported again. Derive from the hook's argument. Reading the finished registry inside the hook can recurse through those predicates.
 
-A deferred reference can show different stages of the same member. Suppose
+An own reference (`ownRefs`) can show different stages of the same member. Suppose
 `a.x` refers to `b`, whose `tag` is initially `"raw"`. An option inside `a`
 reads `config.x.tag`, and `derive` sets `b.tag` to `"derived"`.
 
@@ -1777,17 +1789,16 @@ hosts.k.name = "n";                                                    # the key
 
 No entry stands at `n`, so every host is read, `a` included, whose check is running. The member given by value
 (`peer = config.hosts.k`) recurses there too; the key (`peer = "k"`) serves. Give the member a key equal to its name,
-or put `lazy = true` on the refinement of the referring field. In a registry that refers to itself, `deferred = true`
-on the binding serves the saved reference too. Set `instances` to that registry itself. A deferred binding looks a reference up in the registry's own members,
-so it is no way out for a ring of several registries. In such a ring a saved name that no member has ends in the same
-recursion, where elsewhere it is refused by name; a registry that refers to itself with `deferred = true` refuses it by
-name too.
+or put `lazy = true` on the refinement of the referring field. In a registry that refers to itself, `ownRefs` serves the
+saved reference too. It looks a reference up in the registry's own members, so it is no way out for a ring of several
+registries. In such a ring a saved name that no member has ends in the same recursion, where elsewhere it is refused by
+name; a registry that refers to itself through `ownRefs` refuses it by name too.
 
 **Limits.**
 
 - A member whose required identity field is computed from the result of resolving this very reference in the
-  same registry recurses uncatchably, with a deferred binding too. Declare that field independently.
-- Where another declaration of a **deferred** field states an `apply`, in the kind or in `extraModules`, a saved
+  same registry recurses uncatchably, under `ownRefs` too. Declare that field independently.
+- Where another declaration of an **own** reference field states an `apply`, in the kind or in `extraModules`, a saved
   reference is refused by name: the `apply` would be given the record. Move it to an option that reads the field, or
   write the member's key.
 
@@ -1803,10 +1814,10 @@ string. Printing, forcing or comparing the whole member reads no sibling through
 equals itself when finished, reached by reference or passed to `derive`. With this extra answer,
 even two evaluations of one registry can compare unequal, as can a configuration and its
 `extendModules` variant or a member and its JSON snapshot. `lib.collect builtins.isFunction`
-finds the functions of that entry. A kind's own module in a registry with a deferred binding
+finds the functions of that entry. A kind's own module in a registry with an own reference
 also sees a temporary entry in `config._identity` that prints as an empty string.
 
-A registry whose refs point back at itself takes `deferred = true` (see
+A registry whose references point back at itself states them in `ownRefs` (see
 [Deferred Coerce](#deferred-coerce-self-referential-registries)).
 
 #### Putting two registries together
@@ -2191,6 +2202,7 @@ used to abort (a `coerce` hook returning a non-instance included).
 mkInstanceRegistry {
   extraModules ? [],
   refs ? {},             # bindings for deferred refs (see below)
+  ownRefs ? {},          # fields that refer to this registry itself (see below)
   strict ? kindValue.strict,
   description ? "${kind} instances",
   derive ? null,         # { name → instance } → { name → attrset } — plain enrichment
@@ -2243,7 +2255,7 @@ A refusal would need an operand that is on no knot in either order, and no attrs
 can be one. The remedy is the options-first order, with the kind from a strictly earlier `evalSchema`
 pass. Pinned by `pre-l4-registry-call` in `ci/tests-error.nix`.
 
-`refs` binds deferred `declarationOf` fields to concrete registries. Three forms:
+`refs` binds deferred `declarationOf` fields to concrete registries, in two forms:
 
 ```nix
 # Simple — registry directly:
@@ -2254,20 +2266,20 @@ refs.host = {
   instances = config.fleet.hosts;
   coerce = default: val: ...;  # default is lazy thunk of standard result
 };
-
-# Deferred — only inside the declaration of traits itself (3-arg):
-refs.needs = {
-  instances = config.traits;
-  deferred = true;
-  coerce = registry: default: val: ...;  # registry = raw pre-apply instances
-};
 ```
 
-`deferred = true` runs coercion inside `applyPipeline` after instances are materialized.
-The optional hook receives the raw instances as `registry`. Set `instances` to the registry
-being defined. A different kind is refused. Another registry of the same kind cannot
-be detected and may give different members inside and outside the instance
-([Deferred Coerce](#deferred-coerce-self-referential-registries)). Bind it directly instead.
+`ownRefs` names the fields that refer to the registry being declared:
+
+```nix
+ownRefs.needs = { };
+
+# with custom coercion (3-arg):
+ownRefs.needs.coerce = registry: default: val: ...;  # registry = raw pre-apply instances
+```
+
+Their coercion runs inside `applyPipeline`, after the instances are merged
+([Deferred Coerce](#deferred-coerce-self-referential-registries)). `ownRefs = { }` is the same as leaving it out, the
+registry's identity included.
 
 ### `declarationOf`
 

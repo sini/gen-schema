@@ -104,14 +104,7 @@ let
             mkInstanceRegistry
               (
                 {
-                  refs.x =
-                    if deferred then
-                      {
-                        instances = config.r;
-                        deferred = true;
-                      }
-                    else
-                      config.r;
+                  ${if deferred then "ownRefs" else "refs"}.x = if deferred then { } else config.r;
                 }
                 // options
               )
@@ -576,10 +569,7 @@ let
                           (
                             chosen
                             // {
-                              refs.x = {
-                                instances = config.r;
-                                deferred = true;
-                              };
+                              ownRefs.x = { };
                             }
                           )
                           (evalSchema { } [
@@ -1317,13 +1307,8 @@ let
               binding =
                 {
                   direct = config.r;
-                  deferred = {
-                    instances = config.r;
-                    deferred = true;
-                  };
+                  deferred = { };
                   hooked = {
-                    instances = config.r;
-                    deferred = true;
                     coerce =
                       members: _: v:
                       if v == null then null else members.${v.name or v};
@@ -1344,7 +1329,7 @@ let
                 mkInstanceRegistry
                   (
                     {
-                      refs = {
+                      ${if who == "direct" then "refs" else "ownRefs"} = {
                         x = binding;
                         xs = if who == "hooked" then removeAttrs binding [ "coerce" ] else binding;
                       };

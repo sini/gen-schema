@@ -265,10 +265,7 @@ let
           options.r =
             mkInstanceRegistry
               {
-                refs.x = {
-                  instances = config.r;
-                  deferred = true;
-                };
+                ownRefs.x = { };
               }
               (evalSchema { } [
                 {

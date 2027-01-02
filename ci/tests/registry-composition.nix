@@ -255,10 +255,7 @@ let
                       message = "yes";
                     }
                   ];
-                  refs.peer = {
-                    instances = config.hosts;
-                    deferred = true;
-                  };
+                  ownRefs.peer = { };
                 } kinds.host;
                 config.hosts = {
                   a.peer = p.saved "host" "n";
@@ -292,7 +289,7 @@ let
             (
               { config, ... }:
               {
-                options.a = genSchema.mkInstanceRegistry { refs.x = bind config.b; } kinds.a;
+                options.a = genSchema.mkInstanceRegistry (bind config.b) kinds.a;
                 options.b = genSchema.mkInstanceRegistry { } kinds.b;
                 config.a.own.x = key;
                 config.b.theirs = { };
@@ -305,17 +302,24 @@ let
       "${engine}-deferred-does-not-reach-another-registry" =
         row
           [
-            (read engine (r: r) "theirs")
+            (read engine (r: { refs.x = r; }) "theirs")
+            (read engine (_: { ownRefs.x = { }; }) "theirs")
+            (read engine (_: { ownRefs.x = { }; }) "own")
+            # the old spelling
             (read engine (r: {
-              instances = r;
-              deferred = true;
+              refs.x = {
+                instances = r;
+                deferred = true;
+              };
             }) "theirs")
             (read engine (r: {
-              instances = r;
-              deferred = true;
+              refs.x = {
+                instances = r;
+                deferred = true;
+              };
             }) "own")
           ]
-          [ "theirs" "REFUSED" "REFUSED" ];
+          [ "theirs" "REFUSED" "REFUSED" "REFUSED" "REFUSED" ];
     });
 
   # the README's programs, as they are printed
