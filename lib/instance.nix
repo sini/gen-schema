@@ -182,6 +182,18 @@ let
     # derivation's, and a redeclaration's union. The door below refuses `config` first, in this
     # library's own words.
     let
+      tailImports = [
+        (
+          if strict then
+            mkStrictModule kind
+          # gen-merge reads `_module` only from `config`, so the non-strict freeform
+          # must live under `config` (a top-level `_module` is dropped).
+          else
+            { config._module.freeformType = merge.types.attrsOf merge.types.anything; }
+        )
+        identityModule
+      ]
+      ++ extraModules;
       refused = [
         "config"
         "options"
@@ -209,18 +221,7 @@ let
             [
               (builtins.seq _ importedKind)
             ]
-            ++ [
-              (
-                if strict then
-                  mkStrictModule kind
-                # gen-merge reads `_module` only from `config`, so the non-strict freeform
-                # must live under `config` (a top-level `_module` is dropped).
-                else
-                  { config._module.freeformType = merge.types.attrsOf merge.types.anything; }
-              )
-              identityModule
-            ]
-            ++ extraModules;
+            ++ tailImports;
           config._module.args.${kind} = config;
           # `name` stays an identity key in both modes (the key set closes at the kind boundary above); in
           # caller mode an instance whose modules declare no `name` is refused by name at `id_hash`.
